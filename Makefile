@@ -1,5 +1,5 @@
 CT ?= ct
-.PHONY: test test-lua test-ct plan screens stage check guard
+.PHONY: test test-lua test-ct plan screens stage check guard real
 test: test-lua test-ct
 test-lua:
 	@luajit tests/run.lua
@@ -15,6 +15,10 @@ plan: stage
 # Draws every screen into build/screens/index.html for a visual check.
 screens: stage
 	@"$(CT)" test build/stage/AttuneEndgame --tests tests/render --client forever --render build/screens
+# Plays whole routes on the chains of an installed Attune, read as text: make real ATTUNE=<folder>. Run it before every install.
+real:
+	@mkdir -p build; rm -f build/real.json; python3 -I tools/read_attune.py "$(ATTUNE)" build/real.lua > build/read.log
+	@luajit tests/real.lua && python3 tools/guard_facts.py stamp
 # The lessons learned, as Rego rules. Needs conftest and luajit.
 guard:
 	@mkdir -p build; python3 tools/guard_facts.py > build/guard-facts.json

@@ -34,7 +34,7 @@ return {
         questGivers = {
             [1001] = { 1455, 40, 50, "Ironforge Giver" }, [1002] = { 1428, 84, 69, "Steppes Giver" },
             [1003] = { 1452, 60, 38, "Winter Giver" }, [1004] = { 1428, 50, 50, "Closed Raid" },
-            [1005] = { 1455, 30, 60, "Hall Giver" }, [1006] = { 1428, 80, 60, "Camp Giver" },
+            [1005] = { 1455, 30, 60, "Hall Giver" }, [1007] = { 234, nil, nil, "Giver Inside" }, [1008] = { 1428, nil, nil, "Giver Somewhere" }, [1006] = { 1428, 80, 60, "Camp Giver" },
         },
     },
     -- In the shape of Data/Quests.lua.

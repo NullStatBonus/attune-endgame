@@ -74,15 +74,24 @@ function C.Read(o)
     -- One person is one place, also when two sources differ by a few yards.
     local met = {}
     local function person(map, x, y, name, zone)
+        -- Some rows of Attune name a map but no spot. A map that is no zone (a dungeon) tells nothing here.
+        if type(x) ~= "number" or type(y) ~= "number" then
+            local middle = T.Centre(map)
+            return middle and { key = "zone:" .. map, at = middle, name = name, map = map, approximate = true, unsure = true }
+        end
         local at = T.ToWorld(map, x / 100, y / 100)
         if not at then return end
-        local old = name and met[name]
-        if old and T.Distance(old.at, at) < 60 then return old end
+        local old
+        for _, spot in ipairs(name and met[name] or {}) do if T.Distance(spot.at, at) < 250 then old = spot end end
         -- Zones overlap at their edges. Attune's word for the zone wins when the spot is in it.
         local z = zone and o.zones[zone] and ns.TravelData.zones[o.zones[zone]]
         local here = z and z[1] == at[1] and at[2] >= z[2] and at[2] <= z[4] and at[3] >= z[3] and at[3] <= z[5]
+        if old then
+            if here and not old.zone then old.zone, old.map = zone, o.zones[zone] end
+            return old
+        end
         local spot = { key = ("%d:%.1f:%.1f"):format(map, x, y), at = at, name = name, zone = here and zone or nil, map = here and o.zones[zone] or map }
-        if name then met[name] = spot end
+        if name then met[name] = met[name] or {}; table.insert(met[name], spot) end
         return spot
     end
     local function known(spot, zone)
@@ -104,7 +113,7 @@ function C.Read(o)
         local learned = o.handins and o.handins[step.ref]
         if learned and not (give and give.at and T.Distance(give.at, learned) < 200) then
             give = nil
-            for _, spot in pairs(met) do if T.Distance(spot.at, learned) < 60 then give = spot end end
+            for _, spots in pairs(met) do for _, spot in ipairs(spots) do if T.Distance(spot.at, learned) < 60 then give = spot end end end
             give = give or { key = ("hand:%d"):format(step.ref), at = learned }
         end
         local work
@@ -128,7 +137,7 @@ function C.Read(o)
         local inside = byName[step.where]
         if inside then return within(inside) end
         local zone = o.zones[step.where]
-        local pinned = giver and (not zone or giver[1] == zone)
+        local pinned = giver and type(giver[2]) == "number" and type(giver[3]) == "number" and (not zone or giver[1] == zone)
         if pinned and (QUEST[step.type] or step.type == "Interact") then
             local at = T.ToWorld(giver[1], giver[2] / 100, giver[3] / 100)
             if at then

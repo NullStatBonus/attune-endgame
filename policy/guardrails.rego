@@ -8,7 +8,7 @@ import rego.v1
 shape := {
 	"toc": "object", "lua_files": "array", "changelog_top": "string", "change": "object", "pins": "array", "agents_checkthat": "string",
 	"private": "array", "copied": "array", "game_calls": "object", "names": "array", "credits": "array", "quests": "object",
-	"settings": "object", "tests": "array", "planner": "object",
+	"settings": "object", "tests": "array", "planner": "object", "real": "string",
 }
 
 deny contains msg if {
@@ -64,6 +64,12 @@ deny contains msg if {
 	msg := sprintf("G2: a plan costs %v instructions. The limit is 10000000.", [input.planner.warm.total])
 }
 
+# G10: invented data hides what Attune's own rows do. Version 0.2.0 could not plan at all because of five rows (#18).
+deny contains msg if {
+	not input.real in {"passed", "no Attune in CI"}
+	msg := sprintf("G10: whole routes on the installed Attune: %v. Run: make real ATTUNE=<folder>.", [input.real])
+}
+
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
 	"#7 a new time limit shows at once": "a time limit shows at once, also in combat",
@@ -80,6 +86,9 @@ lessons := {
 	"#17 never away from where the player stands": "the current stop is dropped when the best stop is right here",
 	"#17 no run before quests of other chains": "quests of another chain wait for the same run",
 	"#17 the hearthstone is kept for the big saving": "a teleport is kept for a leg that is worth its cooldown",
+	"#18 a row of Attune without a spot": "a quest giver without a spot does not stop the plan",
+	"#19 controls stay inside the window": "filters and the other controls stay inside the window",
+	"#19 every window follows Appearance": "every window follows the appearance settings and the theme",
 	"#17 a full log hands in first": "a full log hands in before it accepts, and a short talk quest needs a free place",
 	"#17 windows never stop inside a plan": "windows may ask for times while a plan is under way",
 	"#17 a dungeon quest ends in its dungeon": "a dungeon quest without a known hand-in ends in the dungeon",

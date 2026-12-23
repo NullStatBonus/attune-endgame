@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Collects the facts that policy/guardrails.rego judges, as JSON. This file only reports. The policy decides.
 
+"stamp" records that make real passed for the planner as it is now.
 Use: make guard   (base of the change: $GATE_BASE, else the merge base with origin/main)
 """
-import hashlib, json, os, pathlib, re, subprocess
+import hashlib, json, os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ADDON = ROOT / "AttuneEndgame"
@@ -25,15 +26,28 @@ def toc(client):
     return {"version": (re.search(r"^## Version: (\S+)", text, re.M) or [0, ""])[1], "files": files}
 
 
+lua = {str(p.relative_to(ADDON)): p.read_text() for p in ADDON.rglob("*.lua") if "Libs" not in p.parts}
+PLANNER = ("Travel.lua", "Chains.lua", "Route.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Instances.lua")
+planner_hash = hashlib.sha256("".join(lua[f] for f in PLANNER).encode()).hexdigest()
+if sys.argv[1:] == ["stamp"]:
+    (ROOT / "build" / "real.json").write_text(json.dumps({"planner": planner_hash}))
+    sys.exit()
+
 tracked = [f for f in git("ls-files", "-co", "--exclude-standard").split("\n") if f and (ROOT / f).is_file()]
 own = [f for f in tracked if "/Libs/" not in f]
 texts = {f: read(f) for f in own if not f.endswith((".tga", ".png", ".jpg", ".blp"))}
-lua = {str(p.relative_to(ADDON)): p.read_text() for p in ADDON.rglob("*.lua") if "Libs" not in p.parts}
 
 # Private details: only the file names are reported, never the text.
 PRIVATE = re.compile(r"/[U]sers/|/[h]ome/[a-z]|[\w.+-]+@(?!users\.noreply\.github\.com|noreply\.)[\w-]+\.[a-z]{2,}")
 GAME = re.compile(r"(?<![\w.:])(C_[A-Z]\w*|Unit[A-Z]\w*\s*\(|CreateFrame|(?:Get|Is|Has)[A-Z]\w*\s*\()")
 COPIED = re.compile(r"questGivers\"?\]?\s*=\s*\{|Attune_Data\s*=\s*\{")
+
+
+def real():
+    if os.environ.get("CI"):
+        return "no Attune in CI"
+    text = read("build/real.json")
+    return "passed" if text and json.loads(text)["planner"] == planner_hash else "not run for this planner"
 
 
 def quests():
@@ -81,5 +95,6 @@ facts = {
     "settings": {k: ("`%s`" % k) in commands for k in re.findall(r'(?:\["([\w.-]+)"\]|(\w+)) = \{', keys) for k in k if k and k != "KEYS"},
     "tests": re.findall(r'^(?:ct\.)?test\("([^"]+)"', "\n".join(t for f, t in texts.items() if f.startswith("tests/")), re.M),
     "planner": json.loads(measured),
+    "real": real(),
 }
 print(json.dumps(facts, indent=1, sort_keys=True))

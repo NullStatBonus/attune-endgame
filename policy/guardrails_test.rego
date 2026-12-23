@@ -15,6 +15,7 @@ good := {
 	"credits": ["THIRD_PARTY.md", "README.md", "docs/listing.md", "AttuneEndgame/Settings.lua"],
 	"quests": {"wanted": ["1"], "rows": {"1": {"take": true, "give": true}}, "untouched": true},
 	"settings": {"toast": true}, "tests": [test | some test in lessons],
+	"real": "passed",
 	"planner": {"cold": {"total": 1, "stretch": 1}, "warm": {"total": 1, "stretch": 1}},
 }
 
@@ -53,6 +54,7 @@ broken := [
 	["G8", {"lua_files": ["New.lua"]}],
 	["G9", {"change": {"files": ["AttuneEndgame/Route.lua", "CHANGELOG.md"]}}],
 	["G9", {"change": {"base_version": "2.0.0"}}],
+	["G10", {"real": "not run for this planner"}],
 	["G9", {"changelog_top": "1.0.0"}],
 	["G9", {"settings": {"toast": false}}],
 ]

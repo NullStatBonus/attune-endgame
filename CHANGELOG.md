@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- New: **Themes.** Choose one under Settings, Appearance. Black is the default.
+- Changed: The route and settings windows and the toast follow the opacity and size settings too.
+- Changed: Small detours together cost at most 5 minutes before the next important stop.
+- Fixed: **The route could not be planned** when Attune has no exact place for a quest giver.
+- Fixed: Show all was partly outside the window.
+- Fixed: One person could appear as two stops.
+
 ## 0.2.0
 
 - New: **Real quest places.** The route knows where a quest is taken, done and handed in. A quest accepted in Azshara and handed in in Darnassus is now planned that way.

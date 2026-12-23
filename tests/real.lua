@@ -1,0 +1,80 @@
+-- Plays whole routes on the chains of an installed Attune: make real ATTUNE=<folder>. Not part of CI, which has no Attune.
+-- Finds what invented data cannot: rows with odd shapes, stops that never end, steps nobody can reach.
+local ns = {}
+for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains", "Route" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
+local real, T, C, R = dofile("build/real.lua"), ns.Travel, ns.Chains, ns.Route
+local show = arg[1] == "show"
+if arg[2] then R[arg[1]] = tonumber(arg[2]) end -- try another value, such as: real.lua WAIT 1800
+local words = setmetatable({}, { __index = function(_, k) return k end })
+local all = {}
+for id in pairs(ns.TravelData.nodes) do all[id] = true end
+local failed, plans = 0, 0
+local function fail(...) failed = failed + 1; print("FAIL", ...) end
+local starts = { Alliance = { { 0, -4821, -1155 }, { 1, 7940, 2500 }, { 1, -7180, -3780 } }, Horde = { { 1, 1600, -4400 }, { 0, -6650, -2150 }, { 1, 6720, -4640 } } }
+
+for _, side in ipairs { "Alliance", "Horde" } do
+    for n, start in ipairs(starts[side]) do
+        for _, class in ipairs { ({ "WARRIOR", "MAGE", "DRUID" })[n] } do
+            for _, extras in ipairs { n == 3 } do
+                local who = ("%s %s start %d%s"):format(side, class, n, extras and " with extras" or "")
+                local ok, err = xpcall(function()
+                    local goals = {}
+                    for _, g in ipairs(C.Read { data = real.data, lang = words, faction = side, class = class, entries = ns.Instances, zones = real.zones, places = ns.Places, quests = ns.Quests,
+                        log = function(t, ...) if t:find("FAILED") then fail(who, t:format(...)) end end }) do
+                        if extras or g.entry.open ~= false and not g.entry.optional then goals[#goals + 1] = g end
+                    end
+                    -- The character is 60 and has every reputation. Items and kills come from the route.
+                    local told = {}
+                    local done = C.Finished(goals, function(s) return C.GATE[s.type] == true end)
+                    local travel, at, visits = T.New { faction = side, known = all }, start, 0
+                    local current, runs, clock, entered = nil, {}, 0, nil
+                    while visits < 400 do
+                        local r = R.Build { goals = goals, done = done, start = at, travel = travel, current = current, log = { have = 5, max = 20 } }
+                        plans = plans + 1
+                        if visits == 0 and show then
+                            print(("== %s: %d stops%s, %d min, %d waiting"):format(who, #r.stops, r.more and "+" or "", r.seconds / 60, #r.blocked))
+                            for i, s in ipairs(r.stops) do
+                                local o = {}
+                                for _, st in ipairs(s.steps) do o[#o + 1] = st.type .. " " .. tostring(st.ref) end
+                                local g = {}
+                                for k in pairs(s.goals) do g[#g + 1] = k end
+                                print(("%2d class %d %-34s %3d min away, %3d min  [%s] %s"):format(i, s.rank, (s.place.name or "?") .. "/" .. tostring(s.place.zone or s.place.map or ""), s.travel / 60, s.work / 60, table.concat(g, ","), table.concat(o, ", ")))
+                            end
+                        end
+                        local stop = r.stops[1]
+                        if not stop then
+                            for _, b in ipairs(r.blocked) do
+                                if not told[b.step.same] then told[b.step.same] = true; if show then print("   left:", b.goal.key, b.step.type, b.step.ref, b.step.where) end end
+                            end
+                            for _, g in ipairs(goals) do if #g.order > 0 and not C.Complete(g, done) and #r.blocked == 0 then fail(who, "never finished: " .. g.key) end end
+                            break
+                        end
+                        local fresh = {} -- as in the game: a new table for every plan
+                        for id in pairs(done) do fresh[id] = true end
+                        for _, id in ipairs(stop.ids) do fresh[id] = true end
+                        done = fresh
+                        if stop.place.instance then runs[stop.key] = (runs[stop.key] or 0) + 1 end
+                        local first = r.stops[1]
+                        clock = clock + first.travel + first.work
+                        if first.place.instance and not entered then entered = clock end
+                        if show and (visits < 60 or visits > 385) then
+                            local o2 = {}
+                            for _, st in ipairs(stop.steps) do o2[#o2 + 1] = st.type .. " " .. tostring(st.ref) end
+                            print("play", visits, stop.rank, stop.key, stop.place.name, table.concat(o2, ", "))
+                        end
+                        at, visits, current = stop.place.at, visits + 1, r.stops[2] and r.stops[2].key
+                    end
+                    local count = 0
+                    for _, c in pairs(runs) do count = count + c end
+                    print(("%-34s %3d stops, %4.1f h in all, first dungeon after %4.1f h, %2d dungeon visits"):format(who, visits, clock / 3600, (entered or 0) / 3600, count))
+                    if visits >= 400 then fail(who, "no end after 400 stops") end
+                    if show then for k, c in pairs(runs) do print("   runs", k, c) end; print("   stops played", visits) end
+                end, debug.traceback)
+                if not ok then fail(who, err) end
+                if show then return end
+            end
+        end
+    end
+end
+print(("real chains: %d plans, %d failed"):format(plans, failed))
+os.exit(failed == 0 and 0 or 1)

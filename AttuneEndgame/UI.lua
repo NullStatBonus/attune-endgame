@@ -68,7 +68,8 @@ function U.Tracker()
     if U.hud then return U.hud end
     local l = lib(17, "NewPanel", "NewControl", "ApplySurface", "FitPosition", "CapturePosition")
     if not l then return end
-    local h, surface = l.NewPanel(UIParent, BLACK)
+    local dress = ns.Dress {}
+    local h, surface = l.NewPanel(UIParent, dress.rgb, dress.style)
     U.hud, U.surface = h, surface
     h:SetWidth(300); h:SetFrameStrata("LOW"); h:SetClampedToScreen(true)
     h:SetMovable(true); h:EnableMouse(true); h:RegisterForDrag("LeftButton")
@@ -88,6 +89,28 @@ function U.Tracker()
     h.list.frame:SetPoint("TOPRIGHT", -30, -4); h.list.Refresh(24)
     h.more = assert(l.NewControl(h, { kind = "button", title = L["Add 1 hour"], width = 110, run = function() E.Budget((E.budget or 0) / 60 + 60) end }))
     return h
+end
+
+-- The appearance settings, for every window: background and text opacity, size and the theme's colors.
+function U.Look()
+    local t, l = profile().hud, ns.LTTProvider(17, "ApplySurface")
+    if not l then return end
+    if U.hud then
+        local style = ns.Dress({}).style or {}
+        local function paint(s, color, r, g, b) if type(color) == "table" then s:SetTextColor(color[1], color[2], color[3]) else s:SetTextColor(r, g, b) end end
+        for _, s in ipairs({ U.hud.name, U.hud.title }) do paint(s, style.heading, 1, 0.82, 0) end
+        for _, s in ipairs({ U.hud.where, U.hud.whom, U.hud.after }) do paint(s, style.muted, 0.67, 0.67, 0.67) end
+        paint(U.hud.now, style.text, 1, 1, 1); paint(U.hud.note, style.warning, 1, 0.7, 0.28)
+        U.hud:SetScale(t.scale / 100)
+        l.ApplySurface(U.surface, t.background / 100, 1, 1)
+    end
+    if U.window then
+        U.window.frame:SetScale(t.scale / 100)
+        l.ApplySurface(U.window.surface, t.background / 100, t.text / 100, 1)
+        U.window.body:SetAlpha(t.text / 100)
+    end
+    if ns.window then l.ApplySurface(ns.window.surface, t.background / 100, t.text / 100, 1) end
+    if U.menu then U.menu.SetOpacity(math.max(0.8, t.background / 100), 1, 1, 1) end
 end
 
 function U.DrawTracker()
@@ -129,8 +152,8 @@ function U.DrawTracker()
     end
     h.more.frame:SetShown(late == true)
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
-    h:SetHeight(-y + 5); h:SetScale(t.scale / 100)
-    ns.LTTProvider(17, "ApplySurface").ApplySurface(U.surface, t.background / 100, 1, 1)
+    h:SetHeight(-y + 5)
+    U.Look()
     for _, s in ipairs({ h.name, h.title, h.where, h.whom, h.now, h.after, h.note }) do s:SetAlpha(t.text / 100) end
     if not U.dragged then place() end
     h:Show()
@@ -350,12 +373,13 @@ local function render(body, width, _, height)
     if bar then
         local x = 0
         for i, k in ipairs(U.kinds) do
-            local w = i == 2 and 130 or 114
+            local w = math.floor((width - 146 - 12) * (i == 2 and 0.36 or 0.32))
             k.frame:ClearAllPoints(); k.frame:SetPoint("TOPLEFT", x, -y); k.Refresh(w); x = x + w + 4
         end
         U.where.frame:ClearAllPoints(); U.where.frame:SetPoint("TOPLEFT", x, -y); U.where.Refresh(146); x = x + 150
-        U.all.frame:ClearAllPoints(); U.all.frame:SetPoint("TOPLEFT", x, -y); U.all.Refresh(66)
+        U.edge = x - 4
         y = y + 34
+        U.all.frame:ClearAllPoints(); U.all.frame:SetPoint("TOPRIGHT", -174, -y); U.all.Refresh(76)
     end
 
     local title, more = U.Message()
@@ -384,7 +408,7 @@ local function render(body, width, _, height)
     end
     U.sum:SetShown(text ~= nil)
     if text then
-        U.sum:ClearAllPoints(); U.sum:SetPoint("TOPLEFT", 0, -y - 6); U.sum:SetWidth(width - (U.tab == "route" and 180 or 0)); U.sum:SetText(text)
+        U.sum:ClearAllPoints(); U.sum:SetPoint("TOPLEFT", 0, -y - 6); U.sum:SetWidth(width - (U.tab == "route" and (bar and E.Filtered() and 260 or 180) or 0)); U.sum:SetText(text)
         y = y + math.max(U.tab == "route" and 34 or 0, U.sum:GetStringHeight() + 14)
     elseif U.tab == "route" then y = y + 34 end
 
@@ -431,7 +455,7 @@ function U.Window()
     if U.window then return U.window end
     local l = lib(17, "NewWindow")
     if not l then return end
-    U.window = assert(l.NewWindow({ title = L["Attune Endgame"], width = 620, height = 600, rgb = BLACK, popupRgb = BLACK, render = render, actions = {
+    U.window = assert(l.NewWindow(ns.Dress { title = L["Attune Endgame"], width = 620, height = 600, render = render, actions = {
         { title = L["Skip"], disabled = none, run = function() aside() end },
         { title = L["Snooze 1 hour"], disabled = none, run = function() aside(3600) end },
         { title = L["Goal first..."], disabled = function() if U.demo or U.Message() then return L["There is no route yet."] end end, run = first },
@@ -446,7 +470,7 @@ function U.Open(tab)
     local w = U.Window()
     if not w then return end
     U.tab = tab or U.tab
-    w.Open(); w.Refresh()
+    w.Open(); w.Refresh(); U.Look()
     ns.Log("window: %s tab", U.tab)
 end
 function U.Toggle()
@@ -456,6 +480,7 @@ end
 function U.Refresh()
     if not ns.enabled then return end
     U.DrawTracker()
+    U.Look() -- also when the tracker is hidden
     if U.window and U.window.frame:IsShown() then U.window.Refresh() end
     if ns.window and ns.window.frame:IsShown() and ns.Settings.Status() ~= U.status then U.status = ns.Settings.Status(); ns.window.Refresh() end
 end
@@ -473,7 +498,10 @@ function U.Announce()
         if not l then return end
         U.anchor = CreateFrame("Frame", nil, UIParent)
         U.anchor:SetSize(300, 60); U.anchor:SetPoint("TOP", 0, -150)
-        U.toasts = assert(l.NewToastQueue(U.anchor, 300, 1, { duration = 4, fade = 0.4, limit = 1, appearance = function() return { color = BLACK } end }))
+        U.toasts = assert(l.NewToastQueue(U.anchor, 300, 1, { duration = 4, fade = 0.4, limit = 1, appearance = function()
+            local t, style = profile().hud, ns.Dress({}).style or {}
+            return { color = style["toast.panel.fill"] or style.surface or BLACK, background = t.background / 100, text = t.text / 100, scale = t.scale / 100 }
+        end }))
     end
     U.toasts.Push({ title = L["Next: %s"]:format(W.Title(stop)), subtitle = W.Place(stop), icon = ICON })
     ns.Log("toast: next stop %s", key)

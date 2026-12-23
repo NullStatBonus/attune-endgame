@@ -28,7 +28,7 @@ The planner SHALL prefer to collect the quests and items that a dungeon run need
 - **THEN** quests are collected for one dungeon at a time
 
 ### Requirement: Attunements come first
-The planner SHALL serve attunement and key chains first, then dungeon quests, then raid quests and optional chains. What a step is needed for SHALL decide, not where it happens. When a step serves several goals, the most important one counts. A less important stop SHALL come earlier only when it is a detour of at most about 10 minutes, or when it collects a quest for the dungeon that is entered next.
+The planner SHALL serve attunement and key chains first, then dungeon quests, then raid quests and optional chains. What a step is needed for SHALL decide, not where it happens. When a step serves several goals, the most important one counts. A less important stop SHALL come earlier only when all such detours since the last important stop cost at most 5 minutes together, or when it collects a quest for the dungeon that is entered next.
 
 #### Scenario: Attunement inside a dungeon
 - **WHEN** the chain for Onyxia's Lair needs a quest inside Blackrock Depths

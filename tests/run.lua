@@ -128,6 +128,26 @@ test("a budget marks the stops that do not fit", function()
     local r = build(goals { brd = true }, nil, { budget = 900 })
     eq(r.stops[1].beyond, false); eq(r.stops[#r.stops].beyond, true)
 end)
+-- An invented set: quests for two dungeons, each taken from its own person and handed in inside.
+local function errands(list)
+    local g = {}
+    for _, e in ipairs(list) do
+        local entry
+        for _, i in ipairs(ns.Instances) do if i.key == e.goal then entry = i end end
+        local goal = { key = e.goal, entry = entry, class = e.class or C.Class(entry), steps = {}, order = {} }
+        local function add(id, type, ref, needs, place) local s = { id = id, type = type, ref = ref, needs = needs, same = type .. ref, place = place }; goal.steps[id] = s; goal.order[#goal.order + 1] = s end
+        for n, spot in ipairs(e.spots) do
+            local into
+            for _, i in ipairs(ns.Instances) do if i.key == (e.into or e.goal) then into = i end end
+            local id = e.goal .. n
+            local ref = #g * 100 + n
+            add(id .. "~a", "Pick Up", ref, {}, { key = spot[1] .. ":" .. spot[2] .. ":" .. spot[3], at = T.ToWorld(spot[1], spot[2], spot[3]), name = id })
+            add(id, "Turn In", ref, { id .. "~a" }, { key = "in:" .. into.key, at = into.at or T.Centre(into.zone), name = into.name, instance = into })
+        end
+        g[#g + 1] = goal
+    end
+    return g
+end
 test("a finished chain adds nothing", function()
     local g = goals { brd = true }
     eq(#build(g, { ["Turn In1001"] = true, ["Turn In1002"] = true }).stops, 0)
@@ -190,30 +210,27 @@ test("outside only and inside only", function()
     assert(index(w, "Pick Up1005") and index(w, "Turn In1006"), "what a run needs stays: " .. table.concat(w, " "))
     eq(index(w, "Quest1003"), nil)
 end)
+test("a quest giver without a spot does not stop the plan", function()
+    local d = {}
+    for k, v in pairs(fix.data) do d[k] = v end
+    d.questGivers = setmetatable({ [1005] = fix.data.questGivers[1007], [1006] = fix.data.questGivers[1008] }, { __index = fix.data.questGivers })
+    for _, q in ipairs { {}, { [1005] = { give = 1006 }, [1006] = { give = 1005 } } } do
+        local g = goals({ ony = true }, q, { data = d })
+        assert(#build(g).stops > 0)
+    end
+end)
+test("small detours do not add up to a long one", function()
+    -- One attunement stop far down the road, and dungeon quests every few hundred yards beside it.
+    local side = {}
+    for i = 1, 12 do side[i] = { 1428, 0.95 - i * 0.07, 0.3 } end
+    local g = errands { { goal = "ony", into = "ony", spots = { { 1428, 0.9, 0.9 } } }, { goal = "brd", spots = side } }
+    local at = index(keys(build(g)), "1428:0.9:0.9")
+    assert(at <= 6, "attunement at stop " .. at)
+end)
 test("a learned hand-in replaces the data", function()
     local g = goals({ ony = true }, fix.quests, { handins = { [1005] = { 0, -8000, -2000 } } })
     eq(g[1].steps["40-10"].place.key, "hand:1005")
 end)
--- An invented set: quests for two dungeons, each taken from its own person and handed in inside.
-local function errands(list)
-    local g = {}
-    for _, e in ipairs(list) do
-        local entry
-        for _, i in ipairs(ns.Instances) do if i.key == e.goal then entry = i end end
-        local goal = { key = e.goal, entry = entry, class = e.class or C.Class(entry), steps = {}, order = {} }
-        local function add(id, type, ref, needs, place) local s = { id = id, type = type, ref = ref, needs = needs, same = type .. ref, place = place }; goal.steps[id] = s; goal.order[#goal.order + 1] = s end
-        for n, spot in ipairs(e.spots) do
-            local into
-            for _, i in ipairs(ns.Instances) do if i.key == (e.into or e.goal) then into = i end end
-            local id = e.goal .. n
-            local ref = #g * 100 + n
-            add(id .. "~a", "Pick Up", ref, {}, { key = spot[1] .. ":" .. spot[2] .. ":" .. spot[3], at = T.ToWorld(spot[1], spot[2], spot[3]), name = id })
-            add(id, "Turn In", ref, { id .. "~a" }, { key = "in:" .. into.key, at = into.at or T.Centre(into.zone), name = into.name, instance = into })
-        end
-        g[#g + 1] = goal
-    end
-    return g
-end
 local function runs(r, key) local n = 0; for _, s in ipairs(r.stops) do if s.key == key then n = n + 1 end end; return n end
 test("a nearly full log collects for one dungeon at a time", function()
     local a, b = {}, {}

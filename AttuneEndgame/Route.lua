@@ -8,7 +8,7 @@ R.WORK = { Quest = 60, Work = 480, ["Pick Up"] = 30, ["Turn In"] = 30, Interact 
 R.WAIT = 2700 -- the price of entering a dungeon while more of its quests can still be collected
 R.PIN = 100000
 R.CLASS = 50000 -- attunements first, then dungeon quests, then raid quests
-R.DETOUR = 600 -- a less important stop may still come first when it costs no more than this on the way
+R.DETOUR = 300 -- less important stops may still come first when all of them together cost no more than this on the way
 R.FULL = 7200 -- the price of a stop that puts more quests in the log than it holds
 R.VISIT = 1800 -- only talking to someone inside a dungeon is no full run
 R.STOPS, R.WINDOW, R.STICKY = 60, 9, 300
@@ -240,6 +240,7 @@ function R.Build(o)
     local function plan(first)
         local done, state, at, out = copy(o.done), o.travel.State(), o.start, {}
         local load = o.log and o.log.have or 0
+        local strayed = 0
         while #out < R.STOPS do
             local list = open(done)
             local best, score
@@ -248,17 +249,22 @@ function R.Build(o)
             -- When the log cannot hold every open quest, collect for one dungeon at a time.
             local focus, picks, need = nil, 0, load
             if room then
-                local score = {}
+                local score, worth = {}, {}
+                local function add(key, n, rank)
+                    score[key] = (score[key] or 0) + n
+                    worth[key] = math.max(worth[key] or 0, 9 - rank)
+                end
                 for _, stop in ipairs(list) do
                     if stop.net > 0 then need = need + stop.net end
                     if stop.place.instance then
-                        score[stop.key] = (score[stop.key] or 0) + #stop.ids * 1.01 + (9 - stop.rank) * 1000
-                    elseif stop.net > 0 then
-                        for _, id in ipairs(stop.ids) do for key in pairs(feeds[id] or {}) do score[key] = (score[key] or 0) + 1 end end
+                        add(stop.key, #stop.ids * 1.01, stop.rank)
+                    else
+                        for _, id in ipairs(stop.ids) do for key in pairs(feeds[id] or {}) do add(key, 1, stop.rank) end end
                     end
                 end
-                if need > room then
-                    for key, n in pairs(score) do if n > picks or n == picks and key < focus then focus, picks = key, n end end
+                for key, n in pairs(score) do
+                    n = n + worth[key] * 1000
+                    if n > picks or n == picks and key < focus then focus, picks = key, n end
                 end
             end
             for _, stop in ipairs(list) do
@@ -268,7 +274,9 @@ function R.Build(o)
                     stop.wait = early(done, stop)
                     if stop.wait then cost = cost + R.WAIT end
                     if full(load, stop) then cost = cost + R.FULL end
-                    if focus and stop.net > 0 and not leads(stop, focus) then cost = cost + R.FULL / 2 end
+                    if focus and need > room and stop.net > 0 and stop.key ~= focus and not leads(stop, focus) then
+                        cost = cost + R.FULL / 2
+                    end
                     stop.cost = cost - 60 * ((stop.goalCount or 1) - 1)
                     if stop.rank < top or stop.rank == top and stop.cost < aim.cost then top, aim = stop.rank, stop end
                 end
@@ -280,7 +288,8 @@ function R.Build(o)
                     -- Quests for the dungeon the player is about to enter belong to that run.
                     if not joins and aim.wait and leads(stop, aim.key) then joins = true end
                     if not joins and cost < aim.cost and not stop.place.instance then
-                        joins = stop.far + stop.work + o.travel.Cost(stop.place.at, aim.place.at, state) - aim.far <= R.DETOUR
+                        stop.stray = stop.far + stop.work + o.travel.Cost(stop.place.at, aim.place.at, state) - aim.far
+                        joins = strayed + stop.stray <= R.DETOUR
                         pause()
                     end
                     if not joins then cost = cost + R.CLASS * (stop.rank - top) end
@@ -290,6 +299,7 @@ function R.Build(o)
                 end
             end
             if not best then out.stranded = #list > 0; break end
+            strayed = best.rank == top and 0 or strayed + math.max(0, best.stray or 0)
             out[#out + 1] = best
             finish(done, best)
             -- Stay while something new opens here: do the objectives, hand in, take the next quest.

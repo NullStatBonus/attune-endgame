@@ -214,6 +214,39 @@ ct.test("the run sheet names the place where a quest is taken", { failOnError = 
     ctx.eq(found, "Burning Steppes")
 end)
 
+ct.test("filters and the other controls stay inside the window", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.UI.Open("route"); ns.Settings.Set("show.dungeon-quests", false); ctx.advance(3)
+    local body = ns.UI.window.body
+    local list = { ns.UI.where.frame, ns.UI.all.frame, ns.UI.time.frame }
+    for _, k in ipairs(ns.UI.kinds) do list[#list + 1] = k.frame end
+    for i, f in ipairs(list) do
+        ctx.ok(f:IsShown(), i)
+        ctx.ok(f:GetLeft() >= body:GetLeft() - 1 and f:GetRight() <= body:GetRight() + 1, i .. ": " .. f:GetLeft() .. "-" .. f:GetRight() .. " in " .. body:GetLeft() .. "-" .. body:GetRight())
+        for j = 1, i - 1 do
+            local o = list[j]
+            ctx.ok(f:GetRight() <= o:GetLeft() + 1 or o:GetRight() <= f:GetLeft() + 1 or f:GetTop() <= o:GetBottom() + 1 or o:GetTop() <= f:GetBottom() + 1, i .. " covers " .. j)
+        end
+    end
+end)
+
+ct.test("every window follows the appearance settings and the theme", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.UI.Open("route"); ns.OpenSettings("appearance")
+    ns.Settings.Set("tracker.background-opacity", 30); ns.Settings.Set("tracker.text-opacity", 50); ns.Settings.Set("tracker.scale", 120)
+    ctx.advance(1)
+    for name, view in pairs({ route = ns.UI.window, settings = ns.window }) do
+        ctx.ok(math.abs(view.surface.fill:GetAlpha() - 0.3) < 0.01, name .. " background " .. tostring(view.surface.fill:GetAlpha()))
+    end
+    ctx.ok(math.abs(ns.UI.window.frame:GetScale() - 1.2) < 0.01, "route scale")
+    ctx.ok(math.abs(ns.UI.window.body:GetAlpha() - 0.5) < 0.01, "route text")
+    ctx.eq(ns.Themes().Selected(), "black")
+    ctx.ok(ns.Settings.Set("theme", "frostguard"), "theme"); ctx.advance(2)
+    ctx.eq(ns.db.profile.theme, "frostguard")
+    ctx.ok(math.abs(ns.UI.window.surface.fill:GetAlpha() - 0.3) < 0.01, "opacity stays after a theme change")
+    ctx.ok(ns.Settings.Set("theme", "nothing") == false, "unknown theme refused")
+end)
+
 ct.test("a full quest log is announced in both windows", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ns.Adapter.questLog = function() return { have = 20, max = 20 } end
