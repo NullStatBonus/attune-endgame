@@ -73,8 +73,22 @@ Changes that come in bursts SHALL cause at most one plan every 5 seconds. During
 - **WHEN** bags change several times during combat
 - **THEN** one plan runs after combat
 
+### Requirement: Quests that come before another
+A quest SHALL be planned only after every quest that must be handed in before it, also when Attune does not name that quest or has it in another chain. A missing quest SHALL be added to the route. A quest that only points to another SHALL be named in the step, not required.
+
+#### Scenario: Not offered yet
+- **WHEN** Overmaster Pyron is not handed in
+- **THEN** the route does not ask for Incendius!
+
+### Requirement: An open stop at hand comes first
+When the player stands at a person with an open step and the quest log has room, that step SHALL come before the route leaves, whatever it is for.
+
+#### Scenario: Two camps
+- **WHEN** the player stands next to a quest giver of a less important goal
+- **THEN** that quest giver is the first stop
+
 ### Requirement: The current stop does not flicker
-After a change that the player did not choose, the current stop SHALL stay first unless another route is clearly better. After a player choice, the route SHALL be planned afresh.
+After a change that the player did not choose, the order the player saw SHALL stay unless another route is clearly better. After a player choice, the route SHALL be planned afresh.
 
 #### Scenario: Small move
 - **WHEN** another order saves only a little time

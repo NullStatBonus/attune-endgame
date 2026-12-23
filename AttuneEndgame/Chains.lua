@@ -156,11 +156,12 @@ function C.Read(o)
     for _, entry in ipairs(o.entries) do
         if o.pause then o.pause() end
         local goal = { key = entry.key, entry = entry, steps = {}, order = {} }
+        local offers, last = {}, {} -- the first step of every quest, and [quest] = the id of the step that hands it in
         for _, attune in ipairs(C.Ids(entry, o.faction, o.class)) do
             -- Attune names the faction of a chain. Never follow the other side's.
             local mine = side[attune] == nil or side[attune] == "Both" or side[attune] == o.faction
             if not mine and o.log then o.log("FAILED: chain %s is for the other faction", attune) end
-            for _, s in ipairs(mine and byAttune[attune] or {}) do
+            local function read(s)
                 local needs, any = follows(s.FOLLOWS)
                 for i, id in ipairs(needs) do needs[i] = attune .. "-" .. id end
                 local step = { id = attune .. "-" .. s.ID, attune = attune, type = s.TYPE, text = s.STEP, needs = needs, any = any,
@@ -183,7 +184,7 @@ function C.Read(o)
                         if give then step.place = give elseif step.place then step.place.unsure = true end
                     else
                         -- One Attune step can hide three: accept, do, hand in. The last one keeps Attune's id.
-                        local from = take or step.place
+                        local from = take or step.place or work or give
                         local to = give or from
                         if work and to and work.key == to.key and not work.instance then work = nil end
                         if from and to and (work or from.key ~= to.key) then
@@ -206,7 +207,10 @@ function C.Read(o)
                         end
                     end
                     -- What the character must have before the quest is offered.
+                    if step.type == "Turn In" or step.type == "Quest" then last[step.ref] = last[step.ref] or step.id end
                     if first.type ~= "Turn In" then
+                        offers[#offers + 1] = first
+                        first.lead = q.lead and { ref = q.lead, place = giver(q.lead) or known((quests[q.lead] or {}).take) } or nil
                         first.shut = q.side ~= nil and q.side ~= o.faction
                         if first.shut and o.log then o.log("quest %d is for the other faction", step.ref) end
                         local function gate(kind, ref, where)
@@ -222,6 +226,36 @@ function C.Read(o)
                 end
                 add(step)
             end
+            for _, s in ipairs(mine and byAttune[attune] or {}) do read(s) end
+            -- Attune leaves out some quests that must be handed in before another is offered. Add them, and what they need in turn.
+            -- Links between chains count too: Scholomance has a quest that only follows one from Blackrock Spire.
+            local function needs_it(id, target, seen)
+                if id == target then return true end
+                local step = goal.steps[id]
+                if not step or seen[id] then return false end
+                seen[id] = true
+                for _, list in ipairs({ step.needs, step.also or {} }) do
+                    for _, need in ipairs(list) do if needs_it(need, target, seen) then return true end end
+                end
+                return false
+            end
+            local i = 1
+            while offers[i] do
+                local first = offers[i]
+                for _, ref in ipairs((quests[first.ref] or {}).after or {}) do
+                    local q = quests[ref]
+                    if q and (q.side == nil or q.side == o.faction) then
+                        if not last[ref] then read({ ID_ATTUNE = attune, ID = "q" .. ref, TYPE = "Quest", STEP = "", ID_WOWHEAD = ref, FOLLOWS = "0", STAGE = first.order - 1 }) end
+                        -- Never both ways round: Attune's own order wins.
+                        if last[ref] and not needs_it(last[ref], first.id, {}) then
+                            first.also = first.also or {}
+                            first.also[#first.also + 1] = last[ref]
+                        end
+                    end
+                end
+                i = i + 1
+            end
+            offers = {}
         end
         table.sort(goal.order, function(a, b)
             if a.order ~= b.order then return a.order < b.order end

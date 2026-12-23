@@ -159,8 +159,12 @@ function W.Lines(stop, brief)
     if stop.lines then return stop.lines, {} end
     local out, whom = {}, {}
     local legs = stop.legs or {}
+    -- Once the player has arrived, the walk only comes back when they really leave: no flipping at the edge.
+    if stop.number == 1 and #legs == 1 then
+        if legs[1].secs < 5 then W.at = stop.key elseif legs[1].secs > 20 and W.at == stop.key then W.at = nil end
+    end
     for i, leg in ipairs(legs) do
-        if leg.secs >= 5 then out[#out + 1] = i == #legs and leg.kind == "walk" and W.Go(stop, leg, brief) or W.Leg(leg) end
+        if leg.secs >= 5 and not (#legs == 1 and stop.number == 1 and W.at == stop.key) then out[#out + 1] = i == #legs and leg.kind == "walk" and W.Go(stop, leg, brief) or W.Leg(leg) end
     end
     if stop.approximate and not stop.place.instance then out[#out + 1] = L["The arrow points to the area, not the exact spot"] end
     for _, s in ipairs(stop.steps) do
@@ -170,6 +174,11 @@ function W.Lines(stop, brief)
         if not brief and s.place and not s.place.instance and s.type ~= "Work" and not doubt(s) and s.place.name ~= W.Place(own) then
             out[#out] = (s.type == "Interact" or not s.place.name) and L["%s in %s"]:format(out[#out], W.Where(own))
                 or L["%s: %s in %s"]:format(out[#out], s.place.name, W.Where(own))
+        end
+        if not brief and s.lead and A.questDone(s.lead.ref) == false then
+            local from = { place = s.lead.place }
+            out[#out] = L["%s. If it is not offered, first do %s: %s"]:format(out[#out], A.questName(s.lead.ref) or tostring(s.lead.ref),
+                s.lead.place and (s.lead.place.name and L["%s in %s"]:format(s.lead.place.name, W.Where(from)) or W.Where(from)) or "?")
         end
         if s.unsure or s.place and s.place.unsure then out[#out] = L["%s. The exact place is not known. Check your quest log."]:format(out[#out]) end
         if (stop.goalCount or 1) > 1 then whom[#out] = W.For(stop, s) end

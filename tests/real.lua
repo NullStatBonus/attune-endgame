@@ -26,11 +26,31 @@ for _, side in ipairs { "Alliance", "Horde" } do
                     -- The character is 60 and has every reputation. Items and kills come from the route.
                     local told = {}
                     local done = C.Finished(goals, function(s) return C.GATE[s.type] == true end)
+                    for _, g in ipairs(goals) do for _, s in ipairs(g.order) do
+                        if C.QUEST[s.type] and not (s.place and s.place.at) then fail(who, g.key .. ": quest " .. tostring(s.ref) .. " has no place") end
+                    end end
                     local travel, at, visits = T.New { faction = side, known = all }, start, 0
-                    local current, runs, clock, entered = nil, {}, 0, nil
+                    local before, runs, clock, entered = nil, {}, 0, nil
+                    local moves, swaps, later, stood, sent = 0, 0, 0, 0, 0
                     while visits < 400 do
-                        local r = R.Build { goals = goals, done = done, start = at, travel = travel, current = current, log = { have = 5, max = 20 } }
+                        local r = R.Build { goals = goals, done = done, start = at, travel = travel, before = before, current = before and before[1], log = { have = 5, max = 20 } }
                         plans = plans + 1
+                        -- The player rides around and loots on the way: the same steps are open, so the order should stay.
+                        local shown = r
+                        for k = 1, visits < 60 and visits % 3 == 0 and r.stops[2] and 4 or 0 do
+                            local goal, part = r.stops[1].place.at, k / 5
+                            local from = goal[1] == at[1] and { at[1], at[2] + (goal[2] - at[2]) * part, at[3] + (goal[3] - at[3]) * part } or { at[1], at[2], at[3] }
+                            from[2], from[3] = from[2] + (k % 2 * 2 - 1) * 90, from[3] + (k > 2 and 90 or -90)
+                            local keys, place = {}, {}
+                            for i, s in ipairs(shown.stops) do keys[i] = s.key; place[s.key] = place[s.key] or i end
+                            local again = R.Build { goals = goals, done = done, start = from, travel = travel, before = keys, current = keys[1], log = { have = 5, max = 20 } }
+                            plans, moves = plans + 1, moves + 1
+                            if again.stops[1].key ~= keys[1] then swaps = swaps + 1 end
+                            for i = 2, math.min(7, #again.stops - 1) do
+                                if again.stops[i].key ~= keys[i] then later = later + 1; break end
+                            end
+                            shown = again
+                        end
                         if visits == 0 and show then
                             print(("== %s: %d stops%s, %d min, %d waiting"):format(who, #r.stops, r.more and "+" or "", r.seconds / 60, #r.blocked))
                             for i, s in ipairs(r.stops) do
@@ -39,6 +59,18 @@ for _, side in ipairs { "Alliance", "Horde" } do
                                 local g = {}
                                 for k in pairs(s.goals) do g[#g + 1] = k end
                                 print(("%2d class %d %-34s %3d min away, %3d min  [%s] %s"):format(i, s.rank, (s.place.name or "?") .. "/" .. tostring(s.place.zone or s.place.map or ""), s.travel / 60, s.work / 60, table.concat(g, ","), table.concat(o, ", ")))
+                            end
+                        end
+                        -- Whoever stands at an open stop does it before leaving.
+                        for i = 2, visits % 15 == 0 and visits < 60 and math.min(#r.stops, 9) or 0 do
+                            local s = r.stops[i]
+                            local first = R.Build { goals = goals, done = done, start = s.place.at, travel = travel, log = { have = 12, max = 20 } }.stops[1]
+                            plans = plans + 1
+                            local open = false
+                            for _, id in ipairs(s.ids) do for _, g in ipairs(goals) do if g.steps[id] and not open and C.Ready(g, g.steps[id], done) and C.Wanted(g, done)[id] then open = true end end end
+                            if open and not s.place.instance then
+                                stood = stood + 1
+                                if first.key ~= s.key and travel.Cost(s.place.at, first.place.at, travel.State()) > R.HERE then sent = sent + 1 end
                             end
                         end
                         local stop = r.stops[1]
@@ -64,11 +96,14 @@ for _, side in ipairs { "Alliance", "Horde" } do
                             for _, st in ipairs(stop.steps) do o2[#o2 + 1] = st.type .. " " .. tostring(st.ref) end
                             print("play", visits, stop.rank, stop.key, stop.place.name, table.concat(o2, ", "))
                         end
-                        at, visits, current = stop.place.at, visits + 1, r.stops[2] and r.stops[2].key
+                        at, visits, before = stop.place.at, visits + 1, {}
+                        for i = 2, #r.stops do before[i - 1] = r.stops[i].key end
                     end
                     local count = 0
                     for _, c in pairs(runs) do count = count + c end
-                    print(("%-34s %3d stops, %4.1f h in all, first dungeon after %4.1f h, %2d dungeon visits"):format(who, visits, clock / 3600, (entered or 0) / 3600, count))
+                    print(("%-34s %3d stops, %4.1f h in all, first dungeon after %4.1f h, %2d dungeon visits; %d moves: first stop changed %d times, a later one %d; sent away from %d of %d open stops"):format(who, visits, clock / 3600, (entered or 0) / 3600, count, moves, swaps, later, sent, stood))
+                    if swaps > moves / 20 then fail(who, "the current stop keeps changing") end
+                    if sent > 0 then fail(who, "sent away from a stop with open steps") end
                     if visits >= 400 then fail(who, "no end after 400 stops") end
                     if show then for k, c in pairs(runs) do print("   runs", k, c) end; print("   stops played", visits) end
                 end, debug.traceback)

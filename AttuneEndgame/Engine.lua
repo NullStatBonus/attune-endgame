@@ -241,11 +241,12 @@ local function plan(why)
     end
     local from = start()
     if not from then return end
-    local current = E.route and E.route.stops[1] and E.route.stops[1].key
+    local before = {}
+    for i, stop in ipairs(E.route and E.route.stops or {}) do before[i] = stop.key end
     local fresh = E.fresh
     E.fresh = nil
     local route = ns.Route.Build({ goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
-        budget = E.budget, current = not fresh and current or nil,
+        budget = E.budget, before = not fresh and before or nil,
         travel = network(), log = A.questLog(), onQuest = A.onQuest, hide = hide(),
         pause = pause })
     -- Steps of whole types that are switched off count as hidden too, unless a shown goal has them.
@@ -399,6 +400,7 @@ end
 
 E.events = {
     PLAYER_ENTERING_WORLD = E.Entered, ZONE_CHANGED_NEW_AREA = E.Entered, TAXIMAP_OPENED = E.Flights, HEARTHSTONE_BOUND = E.Bound,
+    UI_SCALE_CHANGED = function() ns.UI.Rescaled() end, DISPLAY_SIZE_CHANGED = function() ns.UI.Rescaled() end,
     QUEST_ACCEPTED = function() E.Refresh("quest accepted") end, QUEST_TURNED_IN = function(_, quest) E.HandedIn(quest) end,
     QUEST_REMOVED = function() E.Refresh("quest removed") end, PLAYER_LEVEL_UP = function() E.Refresh("level") end,
     PLAYER_REGEN_ENABLED = function()

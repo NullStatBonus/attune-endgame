@@ -20,6 +20,9 @@ ct.test("screens", {}, function(ctx)
     ns.Engine.Refresh("test"); ctx.advance(3)
     ctx.capture("tracker")
     for _, tab in ipairs({ "route", "sheet", "goals", "done" }) do ns.UI.Open(tab); ctx.advance(0.2); ctx.capture("window-" .. tab) end
+    local route = ns.Engine.route
+    ns.Engine.route, ns.UI.began = nil, GetTime(); ns.UI.Refresh(); ctx.advance(0.3); ctx.capture("loading")
+    ns.Engine.route = route; ns.UI.Refresh()
     ns.Settings.Set("show.raid-quests", false); ns.Settings.Set("tracker.background-opacity", 45); ns.UI.Open("route"); ctx.advance(3); ctx.capture("window-filtered")
     ns.Settings.Set("theme", "frostguard"); ctx.advance(2); ctx.capture("window-theme")
     ns.Settings.Set("theme", "black"); ns.Settings.Set("show.raid-quests", true); ns.Settings.Set("tracker.background-opacity", 80); ctx.advance(2)

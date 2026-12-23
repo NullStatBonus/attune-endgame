@@ -32,6 +32,7 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 - **Prerequisites and branches.** The planner respects chain order. When a chain finishes, or when one branch of an either-or choice is completed, the remaining branches drop off the route.
 - **Dungeon quests first.** The planner prefers to collect quests and items needed for a dungeon before routing the dungeon run itself.
 - **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Dungeon run times, quest step times, and travel times are averages.
+- **Quests in the right order.** The route knows which quest must be handed in before another is offered, also where Attune leaves it out, and adds missing ones. A quest that only points you to another is mentioned in the step.
 - **Automatic updates.** The route plans again when you change zone, complete or pick up quests, change items, level up, gain reputation, learn flight points, bind your hearthstone, or move far enough from where it was planned. Short moves refresh only the travel times without reordering stops.
 - **Stable and combat-safe.** To avoid flickering, the current stop stays first after automatic updates unless another order is clearly better. Planning runs in small slices across frames and waits during combat unless you make a direct change yourself.
 

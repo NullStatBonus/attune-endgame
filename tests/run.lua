@@ -248,6 +248,63 @@ test("small detours do not add up to a long one", function()
     local at = index(keys(build(g)), "1428:0.9:0.9")
     assert(at <= 6, "attunement at stop " .. at)
 end)
+test("a quest waits for the quest that must be handed in before it", function()
+    -- 1005 needs 7001, which no chain has, and 7001 needs 7000.
+    local q = {}
+    for k, v in pairs(fix.quests) do q[k] = v end
+    local old = q[1005] or {}
+    q[1005] = { take = old.take, work = old.work, give = old.give, after = { 7001 } }
+    q[7001] = { after = { 7000 }, take = { 1428, 80, 60, "Second" }, give = { 1428, 80, 60, "Second" } }
+    q[7000] = { take = { 1428, 20, 60, "First" }, give = { 1428, 80, 60, "Second" } }
+    local g = goals({ ony = true }, q)
+    local at = {}
+    for i, s in ipairs(build(g).stops) do for _, st in ipairs(s.steps) do
+        if st.ref then at[st.type .. st.ref] = at[st.type .. st.ref] or i; at[st.ref] = at[st.ref] or i end
+    end end
+    assert(at[7000] and at[7001] and at[1005], "all three are planned")
+    assert(at[7000] < at[7001] and at[7001] <= at[1005], ("%d %d %d"):format(at[7000], at[7001], at[1005]))
+    -- Handed in already: nothing is added to the route.
+    for _, s in ipairs(build(g, { ["Turn In7001"] = true, Quest7001 = true, ["Turn In7000"] = true, Quest7000 = true, ["Pick Up7000"] = true, ["Pick Up7001"] = true }).stops) do
+        for _, st in ipairs(s.steps) do assert(st.ref ~= 7000 and st.ref ~= 7001, "asked again for " .. tostring(st.ref)) end
+    end
+end)
+test("quests that wait for one another do not stop the plan", function()
+    local q = {}
+    for k, v in pairs(fix.quests) do q[k] = v end
+    q[7000] = { after = { 7001 }, take = { 1428, 20, 60, "First" } }
+    q[7001] = { after = { 7000 }, take = { 1428, 80, 60, "Second" } }
+    q[1005] = { take = q[1005] and q[1005].take, work = q[1005] and q[1005].work, give = q[1005] and q[1005].give, after = { 7001 } }
+    assert(#build(goals({ ony = true }, q)).stops > 0)
+end)
+test("people near one another do not swap places", function()
+    local spots = {}
+    for i = 1, 6 do spots[i] = { 1428, 0.80 + (i % 3) * 0.012, 0.60 + math.floor(i / 3) * 0.015 } end
+    local g = errands { { goal = "brd", spots = spots } }
+    local home = T.ToWorld(1428, 0.81, 0.61)
+    local seen_first = keys(build(g, nil, { start = home }))
+    for i = 1, 12 do
+        local start = { home[1], home[2] + 60 * math.cos(i), home[3] + 60 * math.sin(i) }
+        local again = keys(build(g, nil, { start = start, before = seen_first }))
+        eq(table.concat(again, " "), table.concat(seen_first, " "), "after move " .. i)
+    end
+end)
+test("an open stop right here comes before the way to another", function()
+    local g = errands { { goal = "ony", into = "ony", spots = { { 1428, 0.2, 0.3 } } }, { goal = "brd", spots = { { 1428, 0.8, 0.6 } } } }
+    eq(keys(build(g, nil, { start = T.ToWorld(1428, 0.8, 0.6) }))[1], "1428:0.8:0.6")
+end)
+test("the order seen before never strands a stop or overfills the log", function()
+    local g = errands { { goal = "brd", spots = { { 1428, 0.8, 0.6 }, { 1428, 0.7, 0.5 }, { 1428, 0.6, 0.6 } } } }
+    local free = build(g, nil, { log = { have = 17, max = 20 } })
+    local back = {}
+    for i, k in ipairs(keys(free)) do back[#free.stops + 1 - i] = k end
+    eq(build(g, nil, { log = { have = 17, max = 20 }, before = back }).over, free.over)
+    -- One way out by teleport, no boats: what is here has to come first.
+    local two = errands { { goal = "brd", spots = { { 1428, 0.8, 0.6 }, { 1452, 0.6, 0.4 } } } }
+    local travel = T.New { faction = "Alliance", known = all, boats = false, teleports = { hearth(0) } }
+    local first = build(two, nil, { travel = travel })
+    local again = build(two, nil, { travel = travel, before = { "1452:0.6:0.4", "1428:0.8:0.6" } })
+    eq(again.stranded, first.stranded)
+end)
 test("a learned hand-in replaces the data", function()
     local g = goals({ ony = true }, fix.quests, { handins = { [1005] = { 0, -8000, -2000 } } })
     eq(g[1].steps["40-10"].place.key, "hand:1005")
@@ -263,7 +320,7 @@ end)
 test("the current stop is dropped when the best stop is right here", function()
     local g = errands { { goal = "brd", spots = { { 1455, 0.4, 0.5 }, { 1428, 0.8, 0.6 } } } }
     local here = T.ToWorld(1428, 0.8, 0.6)
-    eq(build(g, nil, { start = here, current = "1455:0.4:0.5" }).stops[1].key, "1428:0.8:0.6")
+    eq(build(g, nil, { start = here, before = { "1455:0.4:0.5", "1428:0.8:0.6" } }).stops[1].key, "1428:0.8:0.6")
 end)
 test("quests of another chain wait for the same run", function()
     local g = errands { { goal = "ony", into = "brd", spots = { { 1428, 0.8, 0.6 } } }, { goal = "set2", into = "brd", spots = { { 1446, 0.5, 0.3 } } } }
@@ -337,7 +394,7 @@ test("a full-size plan is valid, in slices, and quick", function()
     local function timed() local now = os.clock(); worst = math.max(worst, now - last); last = now end
     for round = 1, 2 do
         last, worst, t = os.clock(), 0, os.clock()
-        build(g, nil, { travel = travel, current = "none", pause = timed })
+        build(g, nil, { travel = travel, before = {}, pause = timed })
         print(("  round %d with a kept network: %.0f ms, longest stretch %.1f ms"):format(round, (os.clock() - t) * 1000, worst * 1000))
     end
 end)

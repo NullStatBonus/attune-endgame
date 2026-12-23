@@ -12,8 +12,10 @@ R.DETOUR = 300 -- less important stops may still come first when all of them tog
 R.FULL = 7200 -- the price of a stop that puts more quests in the log than it holds
 R.VISIT = 1800 -- only talking to someone inside a dungeon is no full run
 R.STOPS, R.WINDOW, R.STICKY = 60, 9, 300
--- STICKY: seconds the route may be longer to keep the current stop, at most a tenth of the route. HERE: closer than this, the player is there.
-R.HERE = 60
+-- STICKY: seconds the route may be longer to keep the order the player saw, at most a tenth of the route for the current stop.
+-- KEEP: the same for keeping the whole order.
+-- HERE: seconds within which the player is at a stop. NEAR: a current stop this close is not left for another.
+R.HERE, R.NEAR, R.KEEP = 10, 60, 900
 local Chains = ns.Chains
 
 -- What each goal has open, kept with the done table it was worked out for.
@@ -58,7 +60,7 @@ function R.Time(route, travel, start, budget)
     R.Fit(route, budget)
 end
 
--- o: goals (enabled only), done, travel, start, skip = { [step.same] = true }, pin = goal key, current = stop key, budget = seconds,
+-- o: goals (enabled only), done, travel, start, skip = { [step.same] = true }, pin = goal key, before = { stop keys in the order the player saw }, budget = seconds,
 --    log = { have, max } quests in the log now and at most, onQuest = function(quest) true when it is in the log, hide = function(step) true for a step the player filtered out
 --    pause = function called between units of work (a coroutine yield keeps the game smooth)
 function R.Build(o)
@@ -78,9 +80,13 @@ function R.Build(o)
                 into[key] = true
                 goal.feeds[id] = into
                 for _, need in ipairs(step.needs) do lead(need, key) end
+                for _, need in ipairs(step.also or {}) do lead(need, key) end
             end
             for _, step in ipairs(goal.order) do
-                if step.place and step.place.instance then for _, need in ipairs(step.needs) do lead(need, step.place.key) end end
+                if step.place and step.place.instance then
+                    for _, need in ipairs(step.needs) do lead(need, step.place.key) end
+                    for _, need in ipairs(step.also or {}) do lead(need, step.place.key) end
+                end
             end
             pause()
         end
@@ -237,7 +243,10 @@ function R.Build(o)
         return false
     end
 
-    local function plan(first)
+    -- first: this stop comes first. follow: the stops the player already saw keep their order; only new ones are placed.
+    local function plan(first, follow)
+        local left = {}
+        for i, key in ipairs(follow or {}) do left[i] = key end
         local done, state, at, out = copy(o.done), o.travel.State(), o.start, {}
         local load = o.log and o.log.have or 0
         local strayed = 0
@@ -274,7 +283,7 @@ function R.Build(o)
                     stop.wait = early(done, stop)
                     if stop.wait then cost = cost + R.WAIT end
                     if full(load, stop) then cost = cost + R.FULL end
-                    if focus and need > room and stop.net > 0 and stop.key ~= focus and not leads(stop, focus) then
+                    if focus and need > room and stop.net > 0 and stop.key ~= focus and stop.far >= R.HERE and not leads(stop, focus) then
                         cost = cost + R.FULL / 2
                     end
                     stop.cost = cost - 60 * ((stop.goalCount or 1) - 1)
@@ -287,18 +296,30 @@ function R.Build(o)
                     local cost, joins = stop.cost, stop.rank == top
                     -- Quests for the dungeon the player is about to enter belong to that run.
                     if not joins and aim.wait and leads(stop, aim.key) then joins = true end
-                    if not joins and cost < aim.cost and not stop.place.instance then
+                    if not joins and (cost < aim.cost or first and #out == 0 and stop.key == first) and not stop.place.instance then
                         stop.stray = stop.far + stop.work + o.travel.Cost(stop.place.at, aim.place.at, state) - aim.far
                         joins = strayed + stop.stray <= R.DETOUR
                         pause()
                     end
+                    -- Whoever stands right here is served before the player leaves, whatever it is for.
+                    local at_hand = stop.far < R.HERE and not stop.place.instance and not full(load, stop)
+                    stop.hand = at_hand
+                    if at_hand then joins, stop.stray = true, 0; cost = cost - R.CLASS end
                     if not joins then cost = cost + R.CLASS * (stop.rank - top) end
                     if pin and not stop.goals[o.pin] then cost = cost + R.PIN * 3 end
                     if first and #out == 0 and stop.key == first then cost = -math.huge end
-                    if not best or cost < score then best, score = stop, cost; stop.turn = joins and top or stop.rank end
+                    stop.turn = joins and top or stop.rank
+                    if not best or cost < score then best, score = stop, cost end
                 end
             end
             if not best then out.stranded = #list > 0; break end
+            local old = false
+            for _, key in ipairs(left) do old = old or key == best.key end
+            for i = 1, old and #left or 0 do
+                local found
+                for _, stop in ipairs(list) do if stop.key == left[i] and stop.far < math.huge then found = stop end end
+                if found then best = found; table.remove(left, i); break end
+            end
             strayed = best.rank == top and 0 or strayed + math.max(0, best.stray or 0)
             out[#out + 1] = best
             finish(done, best)
@@ -371,25 +392,38 @@ function R.Build(o)
     end
 
     local function total(order)
-        local state, at = o.travel.State(), o.start
+        local state, at, load, late = o.travel.State(), o.start, o.log and o.log.have or 0, 0
         for _, stop in ipairs(order) do
+            if full(load, stop) then late = late + R.FULL end
+            load = load + stop.net
             o.travel.Go(at, stop.place.at, state)
             state.clock = state.clock + stop.work
             at = stop.place.at
         end
-        return state.clock
+        return state.clock + late
     end
 
     local order = plan()
-    improve(order)
-    -- Keep the player's current stop unless the new route is clearly better.
-    local rank
-    for _, stop in ipairs((open(o.done))) do if stop.key == o.current then rank = stop.rank end end
-    if rank and order[1] and order[1].key ~= o.current and rank <= order[1].turn and o.travel.Cost(o.start, order[1].place.at, o.travel.State()) >= R.HERE then
-        local kept = plan(o.current)
-        if kept[1] and kept[1].key == o.current then
-            improve(kept, true)
-            if #kept == #order and total(kept) <= total(order) + math.min(total(order) * 0.1 + 60, R.STICKY) then order = kept end
+    improve(order, order[1] and order[1].hand)
+    -- What the player already saw keeps its order, unless another order is clearly better. Otherwise people who stand
+    -- near one another would swap places with every plan.
+    local was, current = {}, nil
+    for i, key in ipairs(o.before or {}) do was[key] = was[key] or i end
+    for _, stop in ipairs((open(o.done))) do if was[stop.key] and (not current or was[stop.key] < was[current.key]) then current = stop end end
+    local function far(stop) return o.travel.Cost(o.start, stop.place.at, o.travel.State()) end
+    local function close(other, most)
+        local same = #other == #order or not other.more and not order.more
+        return same and (order.stranded or not other.stranded) and total(other) <= total(order) + math.min(total(order) * 0.1 + 60, most)
+    end
+    -- A stop that is new may come first, and so may one the player stands at while the current one is a ride away.
+    local leave = not current or not order[1] or order[1].key ~= current.key and far(order[1]) < R.HERE and far(current) >= R.NEAR
+    local same = not leave and plan(nil, o.before)
+    if same and same[1] and same[1].turn <= order[1].turn and close(same, R.KEEP) then order = same
+    elseif not leave and order[1].key ~= current.key and was[order[1].key] then
+        local other = plan(current.key)
+        if other[1] and other[1].key == current.key and other[1].turn <= order[1].turn then
+            improve(other, true)
+            if close(other, R.STICKY) then order = other end
         end
     end
 

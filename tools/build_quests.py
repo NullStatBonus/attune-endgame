@@ -27,6 +27,7 @@ LINKS = {
     3373: {"give": "The Temple of Atal'Hakkar"}, 3446: {"give": "The Temple of Atal'Hakkar"}, 3447: {"give": "The Temple of Atal'Hakkar"},
     3802: {"give": BRD}, 3982: {"give": BRD}, 4982: {"give": "Lower Blackrock Spire"}, 5001: {"give": "Lower Blackrock Spire"},
     4903: {"take": (1427, 85.2, 38.8, "Warlord Goretooth")}, 5125: {"give": "Stratholme"}, 5463: {"give": "Stratholme"},
+    5464: {"take": "Stratholme", "work": None}, # from the same object that takes 5463
     5528: {"give": "Dire Maul"}, 7703: {"give": "Dire Maul"}, 7761: {"work": "Upper Blackrock Spire", "give": "Upper Blackrock Spire"},
     6402: {"give": (*GATE, "Squire Rowe")}, 6403: {"take": (*GATE, "Reginald Windsor")},
     92345: {"give": 92344}, 92346: {"give": 92343}, 86752: {"give": 86798}, 86797: {"give": 86798},
@@ -41,6 +42,8 @@ LINKS = {
 }
 
 
+# What the source does not say about the order of quests: all three of Tirion's first quests come before Redemption.
+AFTER = {5742: [5542, 5543, 5544]}
 FACTIONS = {"Argent Dawn": 529}
 STANDING = {"Honored": 9000, "Revered": 21000, "Exalted": 42000}
 
@@ -108,8 +111,9 @@ def main():
     quests = {}
     for q in table("quests"):
         for v in [q] + (q.get("variants") or []):
-            if v.get("id"):
-                quests[v["id"]] = v
+            if v.get("id"): # quests that share a name are listed below one of them, without it
+                own = {k: x for k, x in v.items() if x not in (None, "", [])}
+                quests[v["id"]] = {**q, **own} if v["id"] == q["id"] else dict(v, name=v.get("name") or q["name"], slug=v.get("slug") or q["slug"])
     people = table("npcs") + table("creatures")
     by_name, by_slug, names = {}, {}, {}
     for n in people:
@@ -166,8 +170,48 @@ def main():
         text = "{ %d, %.1f, %.1f" % v[:3]
         return text + (", " + json.dumps(v[3], ensure_ascii=False) if len(v) > 3 and v[3] else "") + " }"
 
+    slugs = {}
+    for i, q in quests.items():
+        name = q.get("slug") or re.sub(r"[^a-z0-9]+", "-", (q.get("name") or "").lower().replace("'", "")).strip("-")
+        for s in {name, re.sub(r"-\d+$", "", name)}:
+            slugs.setdefault(s, set()).add(i)
+
+    def side_of(q):
+        return q.get("side") or (q["sides"][0] if len(q.get("sides") or []) == 1 else None)
+
+    def before(i):
+        """The quests that must be handed in before this one is offered, and one that only leads to it."""
+        q, need, lead = quests.get(i) or {}, [], None
+        for s in q.get("prerequisite_quests") or []:
+            m = re.search(r"-(\d+)$", s)
+            found = [int(m[1])] if m and int(m[1]) in quests else sorted(p for p in slugs.get(s, ()) if p != i)
+            if len(found) > 1:
+                found = [p for p in found if quests[p].get("next_id") == i] or found
+            if len(found) > 1:
+                found = [p for p in found if side_of(quests[p]) in (side_of(q), "Both", None)] or found
+            if len(found) != 1:
+                print("before", i, q.get("name"), "unclear:", s, found)
+                continue
+            p = quests[found[0]]
+            # "Go and see X" by someone else, with nothing before it: such a quest is an invitation, not a condition.
+            if p.get("next_id") == i and not p.get("objectives") and not p.get("prerequisite_quests") \
+                    and (p.get("giver") or {}).get("npc_slug") != (q.get("giver") or {}).get("npc_slug"):
+                lead = found[0]
+            else:
+                need += found
+        return AFTER.get(i, sorted(set(need))), lead
+
+    todo, every = list(IDS), set()
+    while todo:
+        i = todo.pop()
+        if i not in every:
+            every.add(i)
+            need, lead = before(i)
+            todo += need + ([lead] if lead else [])
+    print("added for their order:", sorted(every - set(IDS)))
+
     lines, stats = [], {"take": 0, "give": 0, "work": 0}
-    for i in sorted(IDS):
+    for i in sorted(every):
         q, link = quests.get(i), LINKS.get(i, {})
         row = {}
         if q:
@@ -185,6 +229,11 @@ def main():
             need = re.search(r"must (?:also )?be (Honored|Revered|Exalted) with the (Argent Dawn)", q.get("objectives_text") or "")
             if need:
                 parts.append("rep = { %d, %d }" % (FACTIONS[need[2]], STANDING[need[1]]))
+        need, lead = before(i)
+        if need:
+            parts.append("after = { %s }" % ", ".join(map(str, need)))
+        if lead:
+            parts.append("lead = %d" % lead)
         for k in ("take", "work", "give"):
             if row.get(k) is not None:
                 stats[k] += 1
@@ -196,6 +245,7 @@ def main():
 --   take, give  { uiMapID, x, y, name }, an instance by its name in Data/Instances.lua,
 --               or for give a quest id: the one who gives that quest
 --   side        only this faction can take it. level: from this level. rep: { faction id, reputation }, Neutral starts at 0
+--   after       quests that must be handed in before this one is offered. lead: a quest that only points to this one
 --   work        the same, a uiMapID when only the zone is known, or true when no place is known
 -- A part that is missing is not known, except work: then there is nothing to do between taking and handing in.
 local _, ns = ...
@@ -205,7 +255,7 @@ ns.Quests = {
 """ % "\n".join(lines)
     out += "-- sha256 %s\n" % hashlib.sha256(out.encode()).hexdigest()
     (ROOT / "AttuneEndgame" / "Data" / "Quests.lua").write_text(out)
-    print(len(lines), "of", len(IDS), "quests", stats)
+    print(len(lines), "of", len(every), "quests", stats)
 
 
 main()

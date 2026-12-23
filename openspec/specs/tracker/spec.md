@@ -20,7 +20,7 @@ The tracker SHALL have an icon that opens the Route tab.
 - **THEN** the route window opens on the Route tab
 
 ### Requirement: Every state has a sentence
-The tracker SHALL explain a finished route, a failed update, unreadable Attune data, unknown flight points, and a time limit with no room left, each with a next action.
+While the first route is worked out, the tracker and the route window SHALL show a loading cover for at most 15 seconds. The tracker SHALL not appear before the game has its final scale. The tracker SHALL explain a finished route, a failed update, unreadable Attune data, unknown flight points, and a time limit with no room left, each with a next action.
 
 #### Scenario: Time is up
 - **WHEN** no stop fits the time limit

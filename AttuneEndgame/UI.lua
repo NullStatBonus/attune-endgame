@@ -144,7 +144,26 @@ function U.Look()
     if U.menu then U.menu.SetOpacity(math.max(0.8, t.background / 100), 1, 1, 1) end
 end
 
+-- While the first route is worked out, LibThatThat's loading cover says so. After a while the text takes over,
+-- so that a plan that cannot start (combat, no position) never locks the window.
+U.PATIENCE = 15
+function U.Waiting()
+    return not U.demo and not E.route and not E.problem and not E.failed and U.began ~= nil and GetTime() - U.began < U.PATIENCE
+end
+function U.Cover(id, parent, on)
+    U.covers = U.covers or {}
+    local cover = U.covers[id]
+    if on and not cover then
+        local l = ns.LTTProvider(20, "NewLoading")
+        cover = l and l.NewLoading(parent, ns.Dress { text = L["Finding the best route..."] })
+        U.covers[id] = cover
+    end
+    if cover then if on then cover.Open() else cover.Close() end end
+    return on and cover ~= nil
+end
+
 function U.DrawTracker()
+    if not U.ready then return end
     if not profile().tracker and not U.moving then if U.hud then U.hud:Hide() end; return end
     local h = U.Tracker()
     if not h then return end
@@ -172,6 +191,8 @@ function U.DrawTracker()
             title, where = L["No more stops fit tonight."], L["Next would be: %s, %s."]:format(W.Title(stop), W.Time(stop.travel + stop.work))
         end
     end
+    local waiting = U.Waiting() and ns.LTTProvider(20, "NewLoading") ~= nil
+    if waiting then title, now = nil, nil end -- the cover says it
     local y = -28
     for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.whom, whom }, { h.now, now }, { h.after, after }, { h.note, U.TrackerNote() } }) do
         local s, text = pair[1], pair[2]
@@ -183,11 +204,12 @@ function U.DrawTracker()
     end
     h.more.frame:SetShown(late == true)
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
-    h:SetHeight(-y + 5)
+    h:SetHeight(waiting and 110 or -y + 5)
     U.Look()
     for _, s in ipairs({ h.name, h.title, h.where, h.whom, h.now, h.after, h.note }) do s:SetAlpha(t.text / 100) end
     if not U.dragged then place() end
     h:Show()
+    U.Cover("tracker", h, waiting)
 end
 
 -- Route window --------------------------------------------------------------------------------------------
@@ -486,6 +508,7 @@ function U.Window()
     if U.window then return U.window end
     local l = lib(17, "NewWindow")
     if not l then return end
+    U.fresh = true
     U.window = assert(l.NewWindow(ns.Dress { title = L["Attune Endgame"], width = 620, height = 600, render = render, actions = {
         { title = L["Skip"], disabled = none, run = function() aside() end },
         { title = L["Snooze 1 hour"], disabled = none, run = function() aside(3600) end },
@@ -501,9 +524,18 @@ function U.Open(tab)
     local w = U.Window()
     if not w then return end
     U.tab = tab or U.tab
-    if not w.frame:IsShown() then U.Scale("route", w); U.Settle("route", w) end
-    w.Open(); w.Refresh(); U.Look()
+    -- A new window is put in its place before it is seen.
+    if U.fresh or not w.frame:IsShown() then U.fresh = nil; U.Scale("route", w); U.Settle("route", w) end
+    w.Open(); w.Refresh(); U.Look(); U.CoverWindow()
     ns.Log("window: %s tab", U.tab)
+end
+function U.CoverWindow()
+    if U.window and U.window.frame:IsShown() then U.Cover("route", U.window.body, U.Waiting() and (U.tab == "route" or U.tab == "sheet")) end
+end
+-- The game sets its final scale after login. Places worked out before that would be wrong.
+function U.Rescaled()
+    if not U.ready then return end
+    U.SettleAll(); U.DrawTracker()
 end
 function U.Toggle()
     if U.window and U.window.frame:IsShown() then U.window.Close() else U.Open() end
@@ -514,6 +546,7 @@ function U.Refresh()
     U.DrawTracker()
     U.Look() -- also when the tracker is hidden
     if U.window and U.window.frame:IsShown() then U.window.Refresh() end
+    U.CoverWindow()
     if ns.window and ns.window.frame:IsShown() and ns.Settings.Status() ~= U.status then U.status = ns.Settings.Status(); ns.window.Refresh() end
 end
 
@@ -587,8 +620,11 @@ end
 
 function U.Start()
     E.OnChange(function() U.Announce(); U.Refresh() end)
-    U.Minimap(); U.Refresh()
-    if profile().loginWindow then A.after(2, function() if ns.enabled then U.Open("route"); ns.Log("window: opened at login") end end) end
+    U.Minimap()
+    U.began = GetTime()
+    A.after(0.5, function() U.ready = true; U.Refresh() end)
+    A.after(U.PATIENCE + 0.1, U.Refresh)
+    if profile().loginWindow then A.after(1, function() if ns.enabled then U.Open("route"); ns.Log("window: opened at login") end end) end
 end
 function U.Stop()
     if U.hud then U.hud:Hide() end

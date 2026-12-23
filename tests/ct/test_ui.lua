@@ -282,6 +282,42 @@ ct.test("numbered steps say where a person is", { failOnError = true }, function
     ctx.ok(text:find("%(%d+, %d+%)"), text)
 end)
 
+ct.test("the tracker does not flip between the walk and the task", { failOnError = true }, function(ctx)
+    local W, stop = stage(ctx).Words, ctx.ns.Engine.route.stops[1]
+    local walk = { kind = "walk", name = stop.place.name, at = stop.place.at, secs = 30 }
+    local one = setmetatable({ legs = { walk }, number = 1 }, { __index = stop })
+    local function now(secs) walk.secs = secs; return W.Lines(one, true)[1] end
+    local far = now(30)
+    local near = now(3)
+    ctx.ok(far ~= near, near)
+    ctx.eq(now(6), near); ctx.eq(now(12), near)
+    ctx.eq(now(30), far); ctx.eq(now(6), far)
+end)
+
+ct.test("a loading cover shows until the first route is ready", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E = ns.UI, ns.Engine
+    local route = E.route
+    U.Open("route")
+    ctx.ok(not U.Waiting(), "a route is no reason to wait")
+    E.route, U.began = nil, GetTime()
+    U.Refresh()
+    ctx.ok(U.covers.tracker.frame:IsShown() and U.covers.route.frame:IsShown(), "both are covered")
+    U.Open("goals")
+    ctx.ok(not U.covers.route.frame:IsShown(), "goals need no route")
+    U.Open("route")
+    E.route = route; U.Refresh()
+    ctx.ok(not U.covers.tracker.frame:IsShown() and not U.covers.route.frame:IsShown(), "uncovered with the route")
+    -- A plan that never comes does not lock the window.
+    E.route, U.began = nil, GetTime() - U.PATIENCE - 1
+    U.Refresh()
+    ctx.ok(not U.covers.route.frame:IsShown(), "the text takes over")
+    E.route = route
+    -- Nothing is drawn before the game has settled.
+    U.ready = nil; U.hud:Hide(); U.Refresh()
+    ctx.ok(not U.hud:IsShown(), "no tracker before the game is ready")
+end)
+
 ct.test("windows come back where they were after a reload", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ns.UI.Open("route"); ns.OpenSettings("home")
