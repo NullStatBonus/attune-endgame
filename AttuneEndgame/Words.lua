@@ -34,6 +34,13 @@ function W.Step(step)
     local kind, ref = step.type, step.ref
     if ns.Chains.QUEST[kind] then
         local quest = ref and A.questName(ref) or L["a quest"]
+        if step.drop and (kind == "Pick Up" or kind == "Quest") then
+            local item, from = step.item and A.itemName(step.item) or L["the quest item"], step.drop ~= true and npc(step.drop)
+            if step.item and (A.inBags(step.item) or 0) > 0 then return L["Use %s from your bags to start the quest %s"]:format(item, quest) end
+            if step.item and (A.itemCount(step.item) or 0) > 0 then return L["Take %s from your bank, then use it to start the quest %s"]:format(item, quest) end
+            return from and L["Kill %s, loot %s, then use it to start the quest %s"]:format(from, item, quest)
+                or L["Loot %s from the enemies inside, then use it to start the quest %s"]:format(item, quest)
+        end
         if kind == "Pick Up" then return L["Accept %s"]:format(quest) end
         if kind == "Turn In" then return L["Hand in %s"]:format(quest) end
         if kind == "Work" then return L["Do the objectives of %s"]:format(quest) end
@@ -175,6 +182,9 @@ function W.Lines(stop, brief)
             out[#out] = (s.type == "Interact" or not s.place.name) and L["%s in %s"]:format(out[#out], W.Where(own))
                 or L["%s: %s in %s"]:format(out[#out], s.place.name, W.Where(own))
         end
+        if not brief and s.drop and not (s.item and (A.itemCount(s.item) or 0) > 0) then
+            out[#out] = L["%s. It may not drop every time, so you may need another run."]:format(out[#out])
+        end
         if not brief and s.lead and A.questDone(s.lead.ref) == false then
             local from = { place = s.lead.place }
             out[#out] = L["%s. If it is not offered, first do %s: %s"]:format(out[#out], A.questName(s.lead.ref) or tostring(s.lead.ref),
@@ -186,39 +196,175 @@ function W.Lines(stop, brief)
     return out, whom
 end
 
+-- The steps a goal still needs. Kept while the finished steps are the same table.
+local wants = setmetatable({}, { __mode = "k" })
+local function wanted(goal)
+    local done, w = ns.Engine.done, wants[goal]
+    if not w or w.done ~= done then w = { done = done, want = ns.Chains.Wanted(goal, done) }; wants[goal] = w end
+    return w.want
+end
+-- The stop of each step on the route, by id, and by what is done there: goals share quests.
+local function where(route)
+    local at = {}
+    for i, stop in ipairs(route.stops) do
+        for _, id in ipairs(stop.ids or {}) do at[id] = at[id] or i end
+        for _, s in ipairs(stop.steps or {}) do if s.same then at[s.same] = at[s.same] or i end end
+    end
+    return at
+end
+
+-- How far a goal is, counted in quests: done is handed in, log is taken, collect is still to be taken before the next run.
+-- stops and secs: what the route still has for it. run: the first dungeon stop for it. ready: nothing is left to collect before that run.
+function W.Progress(goal, route)
+    local E, C = ns.Engine, ns.Chains
+    local p, quests, order, at = { all = 0, done = 0, log = 0, collect = 0, slept = 0, stops = 0, secs = 0 }, {}, {}, where(route)
+    for i, stop in ipairs(route.stops) do
+        if stop.goals[goal.key] then
+            p.stops, p.secs = p.stops + 1, p.secs + stop.travel + stop.work
+            if stop.place.instance and not p.run then p.run, p.at = stop, i end
+        end
+    end
+    local want, slept = wanted(goal), {}
+    for _, b in ipairs(route.blocked or {}) do if b.skipped then slept[b.step.same] = true end end
+    for _, s in ipairs(goal.order) do
+        if C.QUEST[s.type] and s.ref then
+            local q = quests[s.ref]
+            if not q then q = { ref = s.ref }; quests[s.ref] = q; order[#order + 1] = q end
+            local done = E.done[s.id]
+            if s.type == "Pick Up" then q.taken = q.taken or done elseif s.type ~= "Work" then q.hand = true; q.done = q.done or done end
+            q.want = q.want or want[s.id] and not s.shut
+            -- A long route is planned only so far. What lies after it is not in the time.
+            if route.more and want[s.id] and not s.shut and not at[s.id] and not at[s.same] then p.cut = true end
+            if (s.type == "Pick Up" or s.type == "Quest") and not done and not (s.place and s.place.instance) then
+                q.stop = q.stop or at[s.id] or at[s.same]
+                q.slept = q.slept or slept[s.same]
+            end
+        end
+    end
+    for _, q in ipairs(order) do
+        -- Some goals only list taking the quest. Once it has left the log, it is handed in.
+        if q.taken and not q.hand and not A.onQuest(q.ref) then q.done = true end
+        if q.done or q.want or q.taken and not q.hand then
+            p.all = p.all + 1
+            if q.done then p.done = p.done + 1
+            elseif q.taken or A.onQuest(q.ref) then p.log = p.log + 1
+            elseif q.slept or q.stop and q.stop < (p.at or math.huge) then
+                p.collect = p.collect + 1
+                if q.slept then p.slept = p.slept + 1 end
+            end
+        end
+    end
+    p.ready = p.run ~= nil and p.collect == 0
+    return p
+end
+
+-- The time and the stops left, in words. "Over" when the route ends before the goal does.
+function W.Left(p)
+    if p.stops == 0 then return "", "" end
+    if p.cut then return L["over %s"]:format(W.Time(p.secs)), L["%d+ stops"]:format(p.stops) end
+    return W.Time(p.secs), p.stops == 1 and L["1 stop"] or L["%d stops"]:format(p.stops)
+end
+-- Two short lines on what is next for a goal, and the kind: "ready", "open" or "wait". "later" can still be put first.
+function W.Status(goal, route, p)
+    if p.ready then
+        local own = p.run.place.instance.key == goal.key
+        return L["Ready to enter"], own and L["all quests collected"] or p.run.place.name, "ready"
+    end
+    if p.slept > 0 and p.slept == p.collect then return L["Snoozed"], L["%d of its quests"]:format(p.slept), "wait" end
+    if p.collect > 0 then return L["Collect %d more"]:format(p.collect), p.run and L["then enter"] or L["on your route"], "open" end
+    if p.stops > 0 then return L["On your route"], nil, "open" end
+    if route.more then
+        local want = wanted(goal)
+        for _, s in ipairs(goal.order) do
+            if want[s.id] and s.place and s.place.at and not s.shut and not ns.Chains.GATE[s.type] and ns.Chains.Ready(goal, s, ns.Engine.done) then
+                return L["Later"], L["put it first to start now"], "later"
+            end
+        end
+    end
+    for _, b in ipairs(route.blocked) do
+        if b.goal.key == goal.key then
+            if b.skipped then return L["Snoozed"], nil, "wait" end
+            return L["Waiting"], W.Gate(b.step, goal), "wait"
+        end
+    end
+    return L["Not on your route"], nil, "wait"
+end
+
+-- Whether a quest of the checklist is collected. The quest log is asked each time, as a plan can wait for a fight to end.
+function W.Have(n)
+    if not ns.Chains.QUEST[n.step.type] then return n.done end
+    if A.onQuest(n.step.ref) then return true end
+    return n.done and A.questDone(n.step.ref) ~= false -- given up since the last plan
+end
+-- Whether the player can go into the dungeon of this stop: one sentence, true when so, and how many quests are collected.
+local kept = setmetatable({}, { __mode = "k" })
+function W.Ready(route, stop)
+    if not stop.place.instance or stop.lines then return end
+    local sheet, left, log, missed, got = kept[stop], 0, 0, 0, 0
+    if not sheet then sheet = W.Sheet(route, stop); kept[stop] = sheet end
+    for _, n in ipairs(sheet.collect) do
+        if W.Have(n) then
+            got = got + 1
+            if A.onQuest(n.step.ref) then log = log + 1 end
+        elseif n.done or n.stop and n.stop < stop.number then left = left + 1
+        else missed = missed + 1 end
+    end
+    if left > 0 then return L["Collect %d more quests before you enter"]:format(left), false, got end
+    if missed > 0 then return L["%d quests for this run would be missed"]:format(missed), false, got end
+    if log > 0 then return L["Ready to enter: %d quests in your log"]:format(log), true, got end
+    return L["Ready to enter: nothing to collect first"], true, got
+end
+
 -- What a dungeon run needs: quests to collect, things to bring, and the tasks inside.
 function W.Sheet(route, stop)
     local E, sheet, seen = ns.Engine, { collect = {}, bring = {}, run = {}, missed = 0, got = 0 }, {}
-    local function number(step)
-        for i, s in ipairs(route.stops) do for _, id in ipairs(s.ids or {}) do if id == step.id then return i end end end
+    local at, listed, slept = where(route), {}, {}
+    for _, b in ipairs(route.blocked or {}) do if b.skipped then slept[b.step.same] = true end end
+    local function list(need)
+        local n = listed[need.same]
+        if not n then
+            n = { step = need }
+            listed[need.same] = n
+            local to = need.type == "Item" and sheet.bring or sheet.collect
+            to[#to + 1] = n
+        end
+        n.done, n.stop = n.done or E.done[need.id], n.stop or at[need.id] or at[need.same]
     end
-    for _, goal in ipairs(E.active or {}) do
-        local function before(step)
-            for _, id in ipairs(step.needs) do
-                local need = goal.steps[id]
-                if need and not seen[id] then
-                    seen[id] = true
-                    local outside = not (need.place and need.place.key == stop.key)
-                    if outside and (need.type == "Pick Up" or need.type == "Item") and not seen[need.same] then
-                        seen[need.same] = true
-                        local done, at = E.done[need.id], number(need)
-                        local list = need.type == "Item" and sheet.bring or sheet.collect
-                        list[#list + 1] = { step = need, done = done, stop = at }
-                        if list == sheet.collect then
-                            if done then sheet.got = sheet.got + 1 elseif not at or at > stop.number then sheet.missed = sheet.missed + 1 end
+    -- First what this visit does, with all it needs. Then what could be part of it, for quests the player would miss.
+    -- Work of another visit to this dungeon, and quests that nobody offers yet, belong to neither.
+    for _, missing in ipairs({ false, true }) do
+        for _, goal in ipairs(E.active or {}) do
+            local want, walked = wanted(goal), {}
+            local function before(step)
+                for _, id in ipairs(step.needs) do
+                    local need = goal.steps[id]
+                    -- When one way of an either-or is done, the other ways are not needed.
+                    if need and not walked[id] and (want[id] or E.done[id]) then
+                        walked[id] = true
+                        local outside = not (need.place and need.place.key == stop.key)
+                        if outside and (need.type == "Pick Up" or not missing and need.type == "Item") then
+                            local on = at[need.id] or at[need.same]
+                            if not missing or not E.done[id] and not (on and on < stop.number) and (slept[need.same] or ns.Chains.Ready(goal, need, E.done)) then list(need) end
                         end
+                        before(need)
                     end
-                    before(need)
+                end
+            end
+            for _, step in ipairs(goal.order) do
+                local on = at[step.id] or at[step.same]
+                if step.place and step.place.key == stop.key and not E.done[step.id] and want[step.id] then
+                    if missing then
+                        if not on then before(step) end
+                    elseif on == stop.number then
+                        if not seen[step.same] then seen[step.same] = true; sheet.run[#sheet.run + 1] = step end
+                        before(step)
+                    end
                 end
             end
         end
-        for _, step in ipairs(goal.order) do
-            if step.place and step.place.key == stop.key and not E.done[step.id] and not seen[step.same] then
-                seen[step.same] = true
-                sheet.run[#sheet.run + 1] = step
-                before(step)
-            end
-        end
+    end
+    for _, n in ipairs(sheet.collect) do
+        if n.done then sheet.got = sheet.got + 1 elseif not n.stop or n.stop > stop.number then sheet.missed = sheet.missed + 1 end
     end
     return sheet
 end

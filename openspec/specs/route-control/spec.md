@@ -5,19 +5,23 @@ Let the player overrule the planned route and fit it to the time they have.
 
 ## Requirements
 
-### Requirement: Skip and snooze
-The player SHALL be able to set a stop aside until they bring it back, or for one hour. The Route tab SHALL list what is set aside and offer to bring each one back.
+### Requirement: Snooze
+The player SHALL be able to snooze a stop for 1, 4, 8 or 24 hours. The Route tab SHALL offer to undo the last snooze at the top, list the other snoozed stops, and offer to bring each one back. A stop SHALL NOT be set aside for good.
 
 #### Scenario: Snooze ends
-- **WHEN** an hour has passed
+- **WHEN** the chosen time has passed
 - **THEN** the stop returns without any action
 
 #### Scenario: Bring back
-- **WHEN** the player brings a skipped stop back
+- **WHEN** the player brings a snoozed stop back
 - **THEN** only that stop returns
 
 ### Requirement: One goal first
-The player SHALL be able to choose one goal by name to put before all others, and to undo that in the same place.
+The player SHALL be able to choose one goal to put before all others from a table. For each unfinished goal the table SHALL show the quests handed in, the quests in the log, the time and stops left on the route, and what is next or what it waits on. It SHALL sort by each column and filter by kind. The chosen goal SHALL show above the stops and on the tracker with one bar for quests handed in and in the log, and a way to clear it.
+
+#### Scenario: Nothing to do yet
+- **WHEN** a goal has no stop on the route
+- **THEN** it comes last, cannot be chosen, and says why
 
 #### Scenario: Goal first
 - **WHEN** a goal is set first

@@ -210,6 +210,7 @@ function C.Read(o)
                     if step.type == "Turn In" or step.type == "Quest" then last[step.ref] = last[step.ref] or step.id end
                     if first.type ~= "Turn In" then
                         offers[#offers + 1] = first
+                        first.drop, first.item = q.drop, q.item
                         first.lead = q.lead and { ref = q.lead, place = giver(q.lead) or known((quests[q.lead] or {}).take) } or nil
                         first.shut = q.side ~= nil and q.side ~= o.faction
                         if first.shut and o.log then o.log("quest %d is for the other faction", step.ref) end

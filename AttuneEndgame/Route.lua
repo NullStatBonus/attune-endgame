@@ -9,6 +9,7 @@ R.WAIT = 2700 -- the price of entering a dungeon while more of its quests can st
 R.PIN = 100000
 R.CLASS = 50000 -- attunements first, then dungeon quests, then raid quests
 R.DETOUR = 300 -- less important stops may still come first when all of them together cost no more than this on the way
+R.SLACK = 150 -- seconds more for the stop the player is already on the way to
 R.FULL = 7200 -- the price of a stop that puts more quests in the log than it holds
 R.VISIT = 1800 -- only talking to someone inside a dungeon is no full run
 R.STOPS, R.WINDOW, R.STICKY = 60, 9, 300
@@ -298,7 +299,9 @@ function R.Build(o)
                     if not joins and aim.wait and leads(stop, aim.key) then joins = true end
                     if not joins and (cost < aim.cost or first and #out == 0 and stop.key == first) and not stop.place.instance then
                         stop.stray = stop.far + stop.work + o.travel.Cost(stop.place.at, aim.place.at, state) - aim.far
-                        joins = strayed + stop.stray <= R.DETOUR
+                        -- The stop the player is on the way to does not drop out for a few yards.
+                        local slack = #out == 0 and o.before and o.before[1] == stop.key and R.SLACK or 0
+                        joins = strayed + stop.stray <= R.DETOUR + slack
                         pause()
                     end
                     -- Whoever stands right here is served before the player leaves, whatever it is for.

@@ -76,6 +76,8 @@ Changes that come in bursts SHALL cause at most one plan every 5 seconds. During
 ### Requirement: Quests that come before another
 A quest SHALL be planned only after every quest that must be handed in before it, also when Attune does not name that quest or has it in another chain. A missing quest SHALL be added to the route. A quest that only points to another SHALL be named in the step, not required.
 
+A quest that starts from a dropped item SHALL be taken where the item drops, and the step SHALL say whom to kill when that is known, what to loot, that the item may not drop every time, and that using it starts the quest.
+
 #### Scenario: Not offered yet
 - **WHEN** Overmaster Pyron is not handed in
 - **THEN** the route does not ask for Incendius!

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- New: **Choose the goal that comes first from a table.** It shows quests done, quests in your log, time left and what is next for each goal. Sort by any column, or show only attunements, keys or dungeons.
+- New: **Ready to enter.** The tracker, the route and the dungeon checklist say when you have every quest you can collect before a dungeon.
+- New: One bar for the goal you put first: gold is handed in, blue is in your quest log.
+- New: Snooze a stop for 1, 4, 8 or 24 hours, with Undo at the top of the route.
+- Changed: The run sheet is now called **Dungeon checklist**. It opens at the dungeon stop you have open.
+- Changed: Dungeon Set 2 is also named Tier 0.5.
+- Removed: Skip. Stops you skipped before are back on the route.
+- Fixed: Quests that start from a dropped item, such as General Drakkisath's Command, were shown at the person who takes them in. The step now says whom to kill, what to loot, and that you use the item to start the quest.
+- Fixed: Riding a few yards could replace the current stop with one far away.
+
 ## 0.2.1
 
 - New: **Themes.** Choose one under Settings, Appearance. Black is the default.

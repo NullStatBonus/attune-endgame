@@ -34,11 +34,11 @@ Common questions, known limits, and how to report a problem.
 
 **Why are some raids listed under Goals with no steps on my route?** Raids that are not open yet are shown with a note and do not add steps until an update opens them. Some open raids (such as Barrow Deeps and Hyjal Summit) currently have no quest chains listed in Attune.
 
-## Time limits, skips, and waypoints
+## Time limits, snoozes, and waypoints
 
 **Why did my time limit disappear after logging in or reloading?** The time limit is for your current session only. It resets at login or `/reload`, and it does not count down as time passes.
 
-**How do I bring back a skipped or snoozed stop?** Open the route window (`/aeg`), scroll to the **Set aside** section at the bottom of the Route tab, and click the stop to bring it back. Snoozed stops also return automatically after one hour.
+**How do I bring back a snoozed stop?** Click **Undo** at the top of the Route tab right after you snooze. Later, scroll to **Snoozed** at the bottom and click the stop. It also returns by itself when its time ends.
 
 **Why is there no arrow for the current step?** When the first instruction is to use a teleport (such as your hearthstone), the addon shows no arrow. Check also that **Point to the next place** is on under **Settings > Navigation**.
 

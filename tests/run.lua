@@ -248,6 +248,17 @@ test("small detours do not add up to a long one", function()
     local at = index(keys(build(g)), "1428:0.9:0.9")
     assert(at <= 6, "attunement at stop " .. at)
 end)
+test("the stop on the way does not drop out at the edge of the detour limit", function()
+    local g = errands { { goal = "ony", into = "ony", spots = { { 1428, 0.9, 0.9 } } }, { goal = "brd", spots = { { 1428, 0.2, 0.3 } } } }
+    local side, kept, dropped = "1428:0.2:0.3", 0, 0
+    for i = 0, 60 do
+        local start = T.ToWorld(1428, 0.2 + i * 0.012, 0.3 + i * 0.01)
+        local free = build(g, nil, { start = start }).stops[1].key
+        local held = build(g, nil, { start = start, before = { side, "1428:0.9:0.9" } }).stops[1].key
+        if free ~= side then if held == side then kept = kept + 1 else dropped = dropped + 1 end end
+    end
+    assert(kept > 0 and dropped > 0, kept .. " kept, " .. dropped .. " dropped")
+end)
 test("a quest waits for the quest that must be handed in before it", function()
     -- 1005 needs 7001, which no chain has, and 7001 needs 7000.
     local q = {}
@@ -304,6 +315,16 @@ test("the order seen before never strands a stop or overfills the log", function
     local first = build(two, nil, { travel = travel })
     local again = build(two, nil, { travel = travel, before = { "1452:0.6:0.4", "1428:0.8:0.6" } })
     eq(again.stranded, first.stranded)
+end)
+test("a quest from a drop is taken where the item drops, not from the one who takes it in", function()
+    local Q = ns.Quests
+    eq(Q[5089].take, "Lower Blackrock Spire"); eq(Q[5262].take, "Stratholme"); eq(Q[4264].take, "Blackrock Depths")
+    -- Attune names the one who takes it in as the giver. The data wins.
+    local q = {}
+    for k, v in pairs(fix.quests) do q[k] = v end
+    q[1005] = { take = "Blackrock Depths", drop = 1, give = 1005 }
+    local steps = goals({ ony = true }, q)[1].steps
+    eq(steps["40-10~a"].place.key, "in:brd"); eq(steps["40-10~a"].drop, 1); eq(steps["40-10"].place.key, "1455:30.0:60.0")
 end)
 test("a learned hand-in replaces the data", function()
     local g = goals({ ony = true }, fix.quests, { handins = { [1005] = { 0, -8000, -2000 } } })

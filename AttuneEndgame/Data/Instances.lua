@@ -33,7 +33,7 @@ ns.Instances = {
     { key = "scholokey", kind = "key", name = "Scholomance Key", levels = "58-60", attune = { Alliance = "150", Horde = "140" } },
 
     { key = "quintessence", kind = "extra", name = "Aqual Quintessence", levels = "60", attune = { Alliance = "80", Horde = "80" }, optional = true },
-    { key = "set2", kind = "extra", name = "Dungeon Set 2", levels = "60", classSets = true, optional = true },
+    { key = "set2", kind = "extra", name = "Dungeon Set 2", title = "Dungeon Set 2 (Tier 0.5)", levels = "60", classSets = true, optional = true },
 }
 
 -- Attune places that are not a map of their own: { continent, x, y }.

@@ -31,11 +31,11 @@ Attune Endgame plans a route through your level 60 attunements, dungeons, raids,
 
 - **One route for all enabled goals.** Groups steps that share a location into one numbered stop, respects prerequisites, and updates as you move or complete steps.
 - **Travel-aware planning.** Estimates travel using your mount speed, discovered flight points, boats, zeppelins, the Deeprun Tram, and teleports (hearthstone, class teleports, and owned teleport items) with their real cooldowns.
-- **On-screen tracker and full route window.** The tracker shows the current stop, coordinates when exact, which goals the stop serves, the first step, and what comes next. Click the map icon or type `/aeg` to open the full route, run sheets, goals, and completed steps.
-- **Run sheets.** Lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns when needed quests would be missed.
-- **Flexible controls.** Toggle individual dungeons, raids, keys, and optional chains. Skip or snooze stops, put one goal first, or set a session time limit.
+- **On-screen tracker and full route window.** The tracker shows the current stop, coordinates when exact, which goals the stop serves, the first step, and what comes next. Click the map icon or type `/aeg` to open the full route, dungeon checklists, goals, and completed steps.
+- **Dungeon checklists.** Lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns when needed quests would be missed.
+- **Flexible controls.** Toggle individual dungeons, raids, keys, and optional chains. Snooze stops, put one goal first, or set a session time limit.
 - **Waypoints.** Works with TomTom, WaypointUI, or the game's own map waypoint, and restores your own map pin when done.
-- **Party needs.** Optionally shares only which dungeons and raids you still need with your group and displays the group count on the run sheet.
+- **Party needs.** Optionally shares only which dungeons and raids you still need with your group and displays the group count on the dungeon checklist.
 - **Configurable UI.** Movable, scalable, dimmable tracker, optional toast notifications, minimap button (can be hidden), optional open-at-login setting, and profiles.
 
 ### Getting started

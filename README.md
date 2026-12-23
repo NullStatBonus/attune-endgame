@@ -15,10 +15,10 @@ Attune Endgame is currently released for **WoW Forever**. Classic Era support is
 - **Filters and warnings.** Show only attunements, dungeon quests or raid quests, inside or outside dungeons. The addon warns before your quest log gets too full, and names the level or reputation a quest waits for.
 - **Travel-aware ordering.** Travel times account for your mount speed, discovered flight points, boats, zeppelins, the Deeprun Tram, and teleports with their real cooldowns. A teleport on cooldown is used only when waiting is still faster than travelling.
 - **Tracker and route window.** A movable on-screen tracker shows your current stop, coordinates when exact, which goals the stop serves, the first step, and what comes next. Click the map icon on the tracker or type `/aeg` to open the full route window.
-- **Run sheets.** The Run sheet tab lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns if quests would be missed.
+- **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. It lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns if quests would be missed.
 - **Waypoints.** The addon points to the next place you must walk to using TomTom, WaypointUI, or the game's own map waypoint. Your own map pin is restored when the route no longer needs it.
-- **Route control.** Turn individual dungeons, raids, keys, and optional chains on or off. Skip or snooze stops, put one goal first, or set a time limit for your session.
-- **Party needs.** In a group, the addon shares only which dungeons and raids you still need and shows on the run sheet how many group members need the same place.
+- **Route control.** Turn individual dungeons, raids, keys, and optional chains on or off. Snooze stops, put one goal first, or set a time limit for your session.
+- **Party needs.** In a group, the addon shares only which dungeons and raids you still need and shows on the dungeon checklist how many group members need the same place.
 
 ## Quick start
 
@@ -42,7 +42,7 @@ Click the minimap button to open or close the route window, right-click it for s
 
 ## Documentation
 
-- **[Player Guide](docs/guide.md)** — How route planning, travel, the tracker, run sheets, goals, route controls, party needs, and profiles work.
+- **[Player Guide](docs/guide.md)** — How route planning, travel, the tracker, dungeon checklists, goals, route controls, party needs, and profiles work.
 - **[Commands & Settings](docs/commands.md)** — Every `/aeg` slash command, every settings key and default, and all settings pages.
 - **[FAQ & Troubleshooting](docs/faq.md)** — Common questions, known limits, and how to report a problem.
 - **[Changelog](CHANGELOG.md)** — Release history.

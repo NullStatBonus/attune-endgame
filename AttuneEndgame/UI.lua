@@ -17,6 +17,8 @@ end
 local function profile() return ns.db.profile end
 local function gold(text) return "|cffffd100" .. text .. "|r" end
 local function amber(text) return "|cffffb347" .. text .. "|r" end
+local function green(text) return "|cff7fd48b" .. text .. "|r" end
+local function blue(text) return "|cff8fc4ee" .. text .. "|r" end
 local function dim(text) return "|cff808080" .. text .. "|r" end
 local function label(parent, font, r, g, b)
     local s = parent:CreateFontString(nil, "OVERLAY", font)
@@ -51,6 +53,40 @@ function U.TrackerNote()
     return U.FlightNote() or not U.demo and E.Filtered() and dim(L["Your filters hide some steps."]) or nil
 end
 
+-- One bar for a goal's quests: gold is handed in, blue is in the quest log, dark is still to collect.
+local function newBar(parent)
+    local f, parts = CreateFrame("Frame", nil, parent), {}
+    f:SetHeight(6)
+    for i, c in ipairs({ { 0.15, 0.14, 0.11 }, { 0.85, 0.65, 0.18 }, { 0.25, 0.56, 0.82 } }) do
+        parts[i] = f:CreateTexture(nil, "ARTWORK", nil, i)
+        parts[i]:SetColorTexture(c[1], c[2], c[3], 1)
+    end
+    parts[1]:SetAllPoints()
+    f.done, f.log = parts[2], parts[3]
+    function f.Paint(width, p)
+        f:SetWidth(width)
+        local all, x = math.max(1, p.all), 0
+        for _, part in ipairs({ { f.done, p.done }, { f.log, p.log } }) do
+            local w = width * part[2] / all
+            part[1]:SetShown(w > 0)
+            if w > 0 then part[1]:ClearAllPoints(); part[1]:SetPoint("TOPLEFT", x, 0); part[1]:SetSize(w, 6) end
+            x = x + w
+        end
+    end
+    return f
+end
+local TINT = { ready = green, open = blue, wait = amber, later = blue }
+local function goalOf(key) for _, g in ipairs(E.active or {}) do if g.key == key then return g end end end
+-- The goal the player put first, and how far it is.
+function U.First()
+    local goal = not U.demo and E.route and ns.db.char.pin and goalOf(ns.db.char.pin)
+    if goal then return goal, W.Progress(goal, E.route) end
+end
+local function state(goal, p)
+    local head, _, kind = W.Status(goal, E.route, p)
+    return TINT[kind](head)
+end
+
 -- Tracker -------------------------------------------------------------------------------------------------
 
 local function place()
@@ -77,6 +113,10 @@ function U.Tracker()
     h:SetScript("OnDragStop", function() h:StopMovingOrSizing(); if not U.moving then keep() end end)
     h:SetScript("OnMouseUp", function() if U.dragged then U.dragged = nil else U.Open("route") end end)
     h.name = label(h, "GameFontNormalSmall", 1, 0.82, 0); h.name:SetPoint("TOPLEFT", 10, -8); h.name:SetText(L["Attune Endgame"])
+    h.first = label(h, "GameFontHighlightSmall", 1, 0.81, 0.48)
+    h.bar = newBar(h)
+    h.clear = assert(l.NewControl(h, { kind = "button", title = "x", tip = L["Back to the best route"], width = 24, minWidth = 24, emphasis = "quiet", run = function() U.Choose(nil) end }))
+    h.ready = label(h, "GameFontHighlightSmall", 1, 1, 1)
     h.title = label(h, "GameFontNormal", 1, 0.82, 0)
     h.where = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     h.whom = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
@@ -169,7 +209,7 @@ function U.DrawTracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
     local title, where, now, after = U.Message()
-    local late, whom
+    local late, whom, ready
     if title then
         now, where = where, nil
     else
@@ -182,6 +222,10 @@ function U.DrawTracker()
             title = L["%d. %s"]:format(stop.number, W.Title(stop))
             where = L["%s · about %s away"]:format(W.Where(stop), W.Time(stop.travel))
             whom = W.For(stop)
+            if not U.demo then
+                local text, yes = W.Ready(route, stop)
+                ready = text and (yes and green(text) or amber(text))
+            end
             if stop.place.instance then where = L["%s · %s run"]:format(where, W.Time(stop.work)) end
             now = lines[1]
             after = L["Step 1 of %d"]:format(#lines)
@@ -194,7 +238,18 @@ function U.DrawTracker()
     local waiting = U.Waiting() and ns.LTTProvider(20, "NewLoading") ~= nil
     if waiting then title, now = nil, nil end -- the cover says it
     local y = -28
-    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.whom, whom }, { h.now, now }, { h.after, after }, { h.note, U.TrackerNote() } }) do
+    local goal, p = U.First()
+    if waiting then goal = nil end
+    h.first:SetShown(goal ~= nil); h.bar:SetShown(goal ~= nil); h.clear.frame:SetShown(goal ~= nil)
+    if goal then
+        h.first:ClearAllPoints(); h.first:SetPoint("TOPLEFT", 10, y); h.first:SetWidth(252)
+        h.first:SetText(L["First: %s"]:format(W.Goal(goal.entry)) .. (p.stops > 0 and " · " .. W.Left(p) or "") .. "\n" .. L["%d done · %d in your log · %d in all"]:format(p.done, p.log, p.all) .. " · " .. state(goal, p))
+        h.clear.Refresh(24); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -4, y + 4)
+        y = y - h.first:GetStringHeight() - 4
+        h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p)
+        y = y - 14
+    end
+    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.ready, ready }, { h.whom, whom }, { h.now, now }, { h.after, after }, { h.note, U.TrackerNote() } }) do
         local s, text = pair[1], pair[2]
         s:SetShown(text ~= nil)
         if text then
@@ -206,7 +261,7 @@ function U.DrawTracker()
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
     h:SetHeight(waiting and 110 or -y + 5)
     U.Look()
-    for _, s in ipairs({ h.name, h.title, h.where, h.whom, h.now, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.first, h.bar, h.ready, h.title, h.where, h.whom, h.now, h.after, h.note }) do s:SetAlpha(t.text / 100) end
     if not U.dragged then place() end
     h:Show()
     U.Cover("tracker", h, waiting)
@@ -232,10 +287,16 @@ local function routeRows()
     local rows, route = {}, U.Route()
     local late
     local _, open = opened()
+    for _, s in ipairs(U.demo and {} or E.Aside()) do
+        if s.key == U.snoozed then rows[1] = { id = "back:" .. s.key, title = L["Snoozed: %s"]:format(s.name), trailing = gold(L["Undo"]) } end
+    end
     for i, stop in ipairs(not U.Message() and route.stops or {}) do
         local paint = stop.beyond and dim or i == 1 and gold or tostring
         if stop.beyond and not late then late = true; rows[#rows + 1] = { id = "late", title = L["Does not fit tonight"], separator = true } end
-        rows[#rows + 1] = { id = "s" .. i, title = paint(L["%d. %s"]:format(i, W.Title(stop))), detail = W.For(stop) and L["%s · %s"]:format(W.Where(stop), W.For(stop)) or W.Where(stop),
+        local where, ready, yes = W.Where(stop), nil, nil
+        if not U.demo then ready, yes = W.Ready(route, stop) end
+        if ready then where = yes and green(ready) or amber(ready) end
+        rows[#rows + 1] = { id = "s" .. i, title = paint(L["%d. %s"]:format(i, W.Title(stop))), detail = W.For(stop) and L["%s · %s"]:format(where, W.For(stop)) or where,
             trailing = (i == 1 and L["%s away"] or L["then %s travel"]):format(W.Time(stop.travel)),
             expand = { title = L["Show the steps"], expanded = open == i } }
         if open == i then
@@ -265,42 +326,52 @@ local function routeRows()
             end
         end
     end
-    for i, s in ipairs(U.demo and {} or E.Aside()) do
-        if i == 1 then rows[#rows + 1] = { id = "aside", title = L["Set aside"], separator = true } end
-        rows[#rows + 1] = { id = "back:" .. s.key, title = s.name, trailing = L["Bring back"],
-            detail = s.till and L["Back at %s"]:format(date("%H:%M", s.till)) or L["Skipped until you bring it back"] }
+    local slept
+    for _, s in ipairs(U.demo and {} or E.Aside()) do
+        if s.key ~= U.snoozed then
+            if not slept then slept = true; rows[#rows + 1] = { id = "aside", title = L["Snoozed"], separator = true } end
+            local today = date("%j", s.till) == date("%j")
+            rows[#rows + 1] = { id = "back:" .. s.key, title = s.name, trailing = L["Bring back"],
+                detail = (today and L["Back at %s"] or L["Back tomorrow at %s"]):format(date("%H:%M", s.till)) }
+        end
     end
     return rows
 end
 
+-- The dungeon stop of the checklist, by its name: the route can visit a dungeon twice.
+local function checked()
+    local first
+    for i, s in ipairs(E.route.stops) do
+        if s.place.instance then
+            if nameOf(E.route, i) == U.sheet then return s, U.sheet end
+            first = first or i
+        end
+    end
+    if first then return E.route.stops[first], nameOf(E.route, first) end
+end
+
 local function sheetRows()
-    local rows, route, runs = {}, U.Route(), {}
+    local rows, route = {}, U.Route()
     if U.Message() or U.demo then return rows end
-    for _, s in ipairs(route.stops) do if s.place.instance then runs[#runs + 1] = s end end
-    local chosen
-    for _, s in ipairs(runs) do if s.key == U.sheet then chosen = s; break end end
-    chosen = chosen or runs[1]
+    local chosen, called = checked()
     if not chosen then return rows end
-    U.sheet = chosen.key
+    U.sheet = called
     local seen = {}
-    for _, s in ipairs(#runs > 1 and runs or {}) do
-        if s ~= chosen and not seen[s.key] then
+    for i, s in ipairs(route.stops) do
+        if s.place.instance and s ~= chosen and not seen[s.key] then
             seen[s.key] = true
-            rows[#rows + 1] = { id = "run:" .. s.key, title = L["Show %s instead"]:format(s.place.name), trailing = L["stop %d"]:format(s.number) }
+            rows[#rows + 1] = { id = "run:" .. nameOf(route, i), title = L["Show %s instead"]:format(s.place.name), trailing = L["stop %d"]:format(s.number) }
         end
     end
     local sheet = W.Sheet(route, chosen)
     local function head(id, text) rows[#rows + 1] = { id = id, title = text, separator = true } end
     head("h1", L["%s · stop %d · about %s"]:format(chosen.place.name, chosen.number, W.Time(chosen.work)))
-    if sheet.missed > 0 then rows[#rows + 1] = { id = "missed", title = amber(L["%d quests would be missed on this route."]:format(sheet.missed)) }
-    elseif #sheet.collect > 0 then
-        rows[#rows + 1] = { id = "ready", title = (sheet.got == #sheet.collect and L["All %d quests collected."] or L["%d of %d quests collected. The rest come before this stop."]):format(sheet.got, #sheet.collect) }
-    end
+    if sheet.missed > 0 then rows[#rows + 1] = { id = "missed", title = amber(L["%d quests would be missed on this route."]:format(sheet.missed)) } end
     local function need(id, list, title)
         if #list > 0 then head(id, title) end
         for i, n in ipairs(list) do
             rows[#rows + 1] = { id = id .. i, title = W.Step(n.step), detail = n.step.place and W.Place(n.step) or n.step.where,
-                trailing = n.done and L["Done"] or n.stop and L["stop %d"]:format(n.stop) or amber(L["Not on the route"]) }
+                trailing = W.Have(n) and L["Done"] or n.stop and L["stop %d"]:format(n.stop) or amber(L["Not on the route"]) }
         end
     end
     need("c", sheet.collect, L["Collect first"])
@@ -372,7 +443,7 @@ local SOURCE = { route = routeRows, sheet = sheetRows, done = doneRows }
 
 local function pick(id)
     id = tostring(id)
-    if id:match("^back:") then E.Unskip(id:sub(6)); return end
+    if id:match("^back:") then U.snoozed = nil; E.Wake(id:sub(6)); return end
     if id:match("^run:") then U.sheet = id:sub(5); U.Refresh(); return end
     local i, route = tonumber(id:match("^s(%d+)$")), U.Route()
     if U.tab ~= "route" or not i or not route or not route.stops[i] then return end
@@ -383,12 +454,113 @@ end
 
 U.Pick = pick
 
+-- The table to choose which goal comes first ---------------------------------------------------------------
+
+function U.Choose(key)
+    U.open, U.picking = nil, nil
+    E.Pin(key)
+    U.Refresh()
+end
+
+local KIND = { key = L["Key"], dungeon = L["Dungeon"], raid = L["Attunement"], extra = L["Optional"] }
+local COLUMNS = { { id = "goal", title = L["Goal"], weight = 3, sortable = true }, { id = "quests", title = L["Quests"], weight = 3.6, sortable = true },
+    { id = "left", title = L["Time left"], weight = 1.8, sortable = true }, { id = "status", title = L["Status"], weight = 2.9, sortable = true } }
+function U.GoalRows()
+    local rows, route = {}, E.route
+    local function add(goal, dead)
+        local e = goal.entry
+        if #goal.order == 0 or ns.Chains.Complete(goal, E.done) or U.kind ~= "all" and U.kind ~= e.kind then return end
+        local p = W.Progress(goal, route)
+        local head, more, kind
+        if dead then head, kind = dead, "wait" else head, more, kind = W.Status(goal, route, p) end
+        local count = L["%d done · %d in log · %d in all"]:format(p.done, p.log, p.all)
+        local time, stops = W.Left(p)
+        local off = dead or p.stops == 0 and kind == "wait"
+        rows[#rows + 1] = { id = goal.key, p = p, name = W.Goal(e), what = KIND[e.kind], count = count, head = TINT[kind](head), more = more,
+            time = time, stops = stops, off = off and true or false,
+            by = { goal = W.Goal(e), quests = p.all > 0 and (p.done + p.log) / p.all or 0, left = p.secs + (p.cut and 1e6 or 0), status = (kind == "ready" and 0 or kind == "open" and 1 or kind == "later" and 2 or 3) * 1000 + p.collect },
+            tip = W.Goal(e) .. "\n" .. count .. "\n" .. head .. (more and ": " .. more or ""), disabledReason = off and (more or head) or nil }
+    end
+    for _, goal in ipairs(E.goals or {}) do
+        if E.Enabled(goal.entry) then
+            add(goal, goal.entry.open == false and L["Not open yet"] or ns.db.profile.show[goal.class] == false and L["Hidden by your filters"] or nil)
+        end
+    end
+    local id, down = U.sort[1], U.sort[2] == "desc"
+    table.sort(rows, function(a, b)
+        -- Goals that cannot be chosen come last either way, and those without a stop just before them.
+        if a.off ~= b.off then return b.off end
+        if (a.p.stops == 0) ~= (b.p.stops == 0) then return b.p.stops == 0 end
+        local x, y = a.by[id], b.by[id]
+        if x == y then return a.name < b.name end
+        if down then return x > y end
+        return x < y
+    end)
+    return rows
+end
+U.kind, U.sort = "all", { "left", "asc" }
+
+-- Each cell has two lines, so the row draws them itself.
+local function bind(b, row, width)
+    if not b.aeg then
+        b.aeg = { bar = newBar(b) }
+        for i = 1, 7 do b.aeg[i] = label(b, "GameFontHighlightSmall", i % 2 == 1 and 1 or 0.62, i % 2 == 1 and 1 or 0.62, i % 2 == 1 and 1 or 0.62); b.aeg[i]:SetMaxLines(1) end
+    end
+    local x, total, cells = 0, 0, b.aeg
+    for _, c in ipairs(COLUMNS) do total = total + c.weight end
+    local text = { row.name, row.what, row.count, nil, row.time, row.stops, row.head }
+    local function put(s, at, y, w, value) s:ClearAllPoints(); s:SetPoint("TOPLEFT", at + 5, y); s:SetWidth(w - 10); s:SetText(value or "") end
+    for i, c in ipairs(COLUMNS) do
+        local w = width * c.weight / total
+        if i == 2 then
+            put(cells[3], x, -5, w, text[3])
+            cells.bar:ClearAllPoints(); cells.bar:SetPoint("TOPLEFT", x + 5, -23); cells.bar.Paint(w - 16, row.p)
+        elseif i == 4 then put(cells[7], x, -5, w, row.head); put(cells[4], x, -20, w, row.more)
+        else put(cells[i * 2 - 1], x, -5, w, text[i * 2 - 1]); put(cells[i * 2], x, -20, w, text[i * 2]) end
+        x = x + w
+    end
+end
+
+-- room: the height for the table, or false to hide it.
+function U.Goals(body, width, y, room)
+    if not U.goalTable then
+        if not room then return end
+        local l = lib(15, "NewDataTable", "NewControl")
+        U.back = assert(l.NewControl(body, { kind = "button", title = L["Back"], width = 76, minWidth = 60, run = function() U.picking = nil; U.window.Refresh() end }))
+        U.best = assert(l.NewControl(body, { kind = "button", title = L["Best route"], width = 110, selected = function() return ns.db.char.pin == nil end, run = function() U.Choose(nil) end }))
+        U.kindBar = assert(l.NewControl(body, { kind = "segments", choices = { { id = "all", title = L["All"] }, { id = "raid", title = L["Attunements"] }, { id = "key", title = L["Keys"] }, { id = "dungeon", title = L["Dungeons"] }, { id = "extra", title = L["Optional"] } },
+            get = function() return U.kind end, set = function(id) U.kind = id; U.window.Refresh() end }))
+        U.ask = label(body, "GameFontNormal", 1, 0.82, 0); U.ask:SetText(L["Which goal first?"])
+        U.goalTable = assert(l.NewDataTable(body, { columns = COLUMNS, rowHeight = 38, rowSeparator = true, empty = L["No goals of this kind."], bind = bind,
+            select = function(id) U.Choose(id) end, selected = function() return ns.db.char.pin end,
+            sorted = function() return U.sort[1], U.sort[2] end, sort = function(id, dir) U.sort = { id, dir }; U.window.Refresh() end }))
+    end
+    for _, c in ipairs({ U.back, U.best, U.kindBar, U.goalTable }) do c.frame:SetShown(room and true or false) end
+    U.ask:SetShown(room and true or false)
+    if not room then return end
+    U.back.Refresh(76); U.back.frame:ClearAllPoints(); U.back.frame:SetPoint("TOPLEFT", 0, -y)
+    U.ask:ClearAllPoints(); U.ask:SetPoint("TOPLEFT", 88, -y - 7)
+    U.best.Refresh(110); U.best.frame:ClearAllPoints(); U.best.frame:SetPoint("TOPRIGHT", 0, -y)
+    U.kindBar.Refresh(math.min(width, 540)); U.kindBar.frame:ClearAllPoints(); U.kindBar.frame:SetPoint("TOPLEFT", 0, -y - 34)
+    U.goalTable.frame:ClearAllPoints(); U.goalTable.frame:SetPoint("TOPLEFT", 0, -y - 70)
+    assert(U.goalTable.Render(U.GoalRows(), width, math.max(124, room - 70)))
+end
+
 local function render(body, width, _, height)
     local l = lib(17, "NewControl", "NewTracker", "NewForm")
     if not U.tabs then
-        U.tabs = assert(l.NewControl(body, { kind = "tabs", tabStyle = "underline", choices = { { id = "route", title = L["Route"] }, { id = "sheet", title = L["Run sheet"] },
-            { id = "goals", title = L["Goals"] }, { id = "done", title = L["Completed"] } }, get = function() return U.tab end, set = function(id) U.tab = id; U.window.Refresh() end }))
+        U.tabs = assert(l.NewControl(body, { kind = "tabs", tabStyle = "underline", choices = { { id = "route", title = L["Route"] }, { id = "sheet", title = L["Dungeon checklist"] },
+            { id = "goals", title = L["Goals"] }, { id = "done", title = L["Completed"] } }, get = function() return U.tab end, set = function(id)
+                -- The checklist opens at the dungeon stop that is open on the Route tab, or at the next one.
+                local stop, i = opened()
+                if id == "sheet" and U.tab == "route" then U.sheet = stop and stop.place.instance and not U.demo and nameOf(E.route, i) or nil end
+                U.tab, U.picking = id, nil; U.window.Refresh()
+            end }))
         U.tabs.frame:SetPoint("TOPLEFT")
+        U.pick = assert(l.NewControl(body, { kind = "button", title = L["Goal first: %s"]:format(L["Best route"]), width = 300, indicator = true, align = "left", tip = L["Choose the goal your route serves first."],
+            disabled = function() if U.demo or U.Message() then return L["There is no route yet."] end end, run = function() U.picking = true; U.window.Refresh() end }))
+        U.clear = assert(l.NewControl(body, { kind = "button", title = L["Clear"], width = 76, minWidth = 60, run = function() U.Choose(nil) end }))
+        U.about, U.bar = label(body, "GameFontHighlightSmall", 0.9, 0.9, 0.9), newBar(body)
         U.time = assert(l.NewControl(body, { kind = "dropdown", width = 170, choices = { { id = "0", title = L["No time limit"] }, { id = "60", title = L["1 hour"] },
             { id = "120", title = L["2 hours"] }, { id = "180", title = L["3 hours"] } },
             get = function() return tostring((E.budget or 0) / 60) end,
@@ -417,12 +589,16 @@ local function render(body, width, _, height)
     local y = 0
     U.tabs.Refresh(width)
     y = y + U.tabs.frame:GetHeight() + 8
-    for id, list in pairs(U.lists) do list.frame:SetShown(id == U.tab) end
+    local picking = U.tab == "route" and U.picking and not U.demo and not U.Message()
+    for id, list in pairs(U.lists) do list.frame:SetShown(id == U.tab and not picking) end
     U.goals.frame:SetShown(U.tab == "goals"); U.gates:SetShown(U.tab == "goals")
-    U.time.frame:SetShown(U.tab == "route")
-    local bar = U.tab == "route" and not U.demo
+    U.time.frame:SetShown(U.tab == "route" and not picking); U.pick.frame:SetShown(U.tab == "route" and not picking)
+    U.about:Hide(); U.bar:Hide(); U.clear.frame:Hide()
+    local bar = U.tab == "route" and not U.demo and not picking
     for _, k in ipairs(U.kinds) do k.frame:SetShown(bar) end
     U.where.frame:SetShown(bar); U.all.frame:SetShown(bar and E.Filtered())
+    U.Goals(body, width, y, picking and math.max(160, (height or 420) - y - 4))
+    if picking then U.sum:Hide(); return math.max(y + 160, height or 420) end
     if bar then
         local x = 0
         for i, k in ipairs(U.kinds) do
@@ -432,7 +608,36 @@ local function render(body, width, _, height)
         U.where.frame:ClearAllPoints(); U.where.frame:SetPoint("TOPLEFT", x, -y); U.where.Refresh(146); x = x + 150
         U.edge = x - 4
         y = y + 34
-        U.all.frame:ClearAllPoints(); U.all.frame:SetPoint("TOPRIGHT", -174, -y); U.all.Refresh(76)
+    end
+    -- The goal bar: for the goal the player put first, and on the checklist for the dungeon itself.
+    local function about(p, text, clear)
+        U.about:Show(); U.bar:Show(); U.clear.frame:SetShown(clear)
+        U.about:ClearAllPoints(); U.about:SetPoint("TOPLEFT", 0, -y - 4); U.about:SetWidth(width - (clear and 90 or 0)); U.about:SetText(text)
+        if clear then U.clear.Refresh(76); U.clear.frame:ClearAllPoints(); U.clear.frame:SetPoint("TOPRIGHT", 0, -y) end
+        y = y + math.max(clear and 30 or 0, U.about:GetStringHeight() + 10)
+        U.bar:ClearAllPoints(); U.bar:SetPoint("TOPLEFT", 0, -y); U.bar.Paint(width, p)
+        y = y + 14
+    end
+    if U.tab == "route" then
+        local goal, p = U.First()
+        U.pick.SetText(L["Goal first: %s"]:format(goal and W.Goal(goal.entry) or L["Best route"]))
+        U.pick.Refresh(math.min(320, width - 180)); U.pick.frame:ClearAllPoints(); U.pick.frame:SetPoint("TOPLEFT", 0, -y)
+        U.time.Refresh(170); U.time.frame:ClearAllPoints(); U.time.frame:SetPoint("TOPRIGHT", 0, -y)
+        y = y + 34
+        if goal then
+            about(p, gold(L["%s first"]:format(W.Goal(goal.entry))) .. " · " .. L["%d done · %d in your log · %d in all"]:format(p.done, p.log, p.all)
+                .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. W.Left(p) or ""), true)
+        end
+        if bar then U.all.frame:ClearAllPoints(); U.all.frame:SetPoint("TOPRIGHT", 0, -y); U.all.Refresh(76) end
+    elseif U.tab == "sheet" and not U.demo and not U.Message() then
+        local run = checked()
+        if run then
+            -- Everything this run needs, also for other goals.
+            local sheet, text, yes, got = W.Sheet(E.route, run), W.Ready(E.route, run)
+            text = yes and green(text) or amber(text)
+            if #sheet.collect > 0 then text = text .. " · " .. L["%d of %d quests collected"]:format(got, #sheet.collect) end
+            about({ all = #sheet.collect, done = 0, log = got }, text, false)
+        end
     end
 
     local title, more = U.Message()
@@ -447,7 +652,6 @@ local function render(body, width, _, height)
             text = fit > 0 and gold(L["%d of %d stops fit in %s"]:format(fit, #route.stops, W.Time(E.budget))) .. " " .. L["· done in about %s"]:format(W.Time(last))
                 or gold(L["No stop fits in %s"]:format(W.Time(E.budget)))
         end
-        for _, e in ipairs(ns.Instances) do if route.pinned and e.key == ns.db.char.pin then text = L["%s · %s first"]:format(text, W.Goal(e)) end end
         if route.stranded then text = text .. "\n" .. amber(L["More stops are across the sea. Boats and zeppelins are off."]) end
         if not U.demo and route.hidden > 0 then text = text .. " " .. dim(L["· %d steps hidden by your filters"]:format(route.hidden)) end
         if not U.demo and W.Full(route) then text = text .. "\n" .. amber(W.Full(route)) end
@@ -456,14 +660,11 @@ local function render(body, width, _, height)
     elseif U.tab == "done" and E.problem then text = L["Progress is unavailable while Attune cannot be read. Nothing was lost."]
     elseif U.tab == "done" then text = L["%d steps finished, including those from before you installed the addon."]:format((select(2, doneRows())))
     elseif U.tab == "goals" or (U.tab == "sheet" and not E.problem) then text = nil end
-    if U.tab == "route" then
-        U.time.Refresh(170); U.time.frame:ClearAllPoints(); U.time.frame:SetPoint("TOPRIGHT", 0, -y)
-    end
     U.sum:SetShown(text ~= nil)
     if text then
-        U.sum:ClearAllPoints(); U.sum:SetPoint("TOPLEFT", 0, -y - 6); U.sum:SetWidth(width - (U.tab == "route" and (bar and E.Filtered() and 260 or 180) or 0)); U.sum:SetText(text)
-        y = y + math.max(U.tab == "route" and 34 or 0, U.sum:GetStringHeight() + 14)
-    elseif U.tab == "route" then y = y + 34 end
+        U.sum:ClearAllPoints(); U.sum:SetPoint("TOPLEFT", 0, -y - 6); U.sum:SetWidth(width - (bar and E.Filtered() and 84 or 0)); U.sum:SetText(text)
+        y = y + math.max(bar and E.Filtered() and 34 or 0, U.sum:GetStringHeight() + 14)
+    end
 
     if U.tab == "goals" then
         U.goals.frame:ClearAllPoints(); U.goals.frame:SetPoint("TOPLEFT", 0, -y)
@@ -478,30 +679,21 @@ local function render(body, width, _, height)
     return y + room
 end
 
-local function chosen() if U.tab == "route" and not U.demo then return (opened()) end end
+local function chosen() if U.tab == "route" and not U.picking and not U.demo then return (opened()) end end
 local function none() if not chosen() then return L["Open a stop on the Route tab."] end end
-local function aside(seconds)
-    local stop = chosen()
-    if stop then U.open = nil; E.Skip(stop, seconds, W.Title(stop)) end
-end
 
--- Names every goal the route still works on, so the choice is never a guess and can be undone.
-local function first()
-    local l = lib(6, "NewActionMenu")
-    if not l or not E.route then return end
+local HOURS = { 1, 4, 8, 24 }
+local function hours(n) return n == 1 and L["1 hour"] or L["%d hours"]:format(n) end
+local function snooze()
+    local l, stop = lib(6, "NewActionMenu"), chosen()
+    if not l or not stop then return end
     U.menu = U.menu or assert(l.NewActionMenu(U.window.frame))
-    local on, stop, entries = {}, chosen(), {}
-    for _, s in ipairs(E.route.stops) do for key in pairs(s.goals) do on[key] = true end end
-    local function add(here)
-        for _, e in ipairs(ns.Instances) do
-            if on[e.key] and (stop ~= nil and stop.goals[e.key] == true) == here then
-                entries[#entries + 1] = { id = e.key, title = W.Goal(e), mark = "radio", checked = ns.db.char.pin == e.key, section = here and L["This stop"] or L["Other goals"] }
-            end
-        end
-    end
-    entries[1] = { id = "none", title = L["Best route, no goal first"], mark = "radio", checked = ns.db.char.pin == nil }
-    add(true); add(false)
-    U.menu.Open(U.window.buttons[3], entries, function(id) U.open = nil; E.Pin(id ~= "none" and id or nil) end, 260)
+    local entries = {}
+    for i, n in ipairs(HOURS) do entries[i] = { id = tostring(n), title = hours(n) } end
+    U.menu.Open(U.window.buttons[1], entries, function(id)
+        U.open, U.snoozed = nil, stop.key
+        E.Snooze(stop, tonumber(id) * 3600, W.Title(stop))
+    end, 180)
 end
 
 function U.Window()
@@ -510,11 +702,7 @@ function U.Window()
     if not l then return end
     U.fresh = true
     U.window = assert(l.NewWindow(ns.Dress { title = L["Attune Endgame"], width = 620, height = 600, render = render, actions = {
-        { title = L["Skip"], disabled = none, run = function() aside() end },
-        { title = L["Snooze 1 hour"], disabled = none, run = function() aside(3600) end },
-        { title = L["Goal first..."], disabled = function() if U.demo or U.Message() then return L["There is no route yet."] end end, run = first },
-        { title = L["Run sheet"], disabled = function() local s = chosen(); if not (s and s.place.instance) then return L["Open a dungeon stop first."] end end,
-            run = function() U.sheet = chosen().key; U.Open("sheet") end },
+        { title = L["Snooze..."], disabled = none, run = snooze },
         { title = L["Settings"], settings = true, run = function() ns.OpenSettings("home") end },
     } }))
     return U.window
@@ -523,7 +711,7 @@ end
 function U.Open(tab)
     local w = U.Window()
     if not w then return end
-    U.tab = tab or U.tab
+    U.tab, U.picking, U.snoozed = tab or U.tab, nil, nil
     -- A new window is put in its place before it is seen.
     if U.fresh or not w.frame:IsShown() then U.fresh = nil; U.Scale("route", w); U.Settle("route", w) end
     w.Open(); w.Refresh(); U.Look(); U.CoverWindow()

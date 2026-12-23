@@ -31,15 +31,15 @@ function E.SetEnabled(key, on)
     E.Refresh("goals")
 end
 
--- Sets every step of a stop aside: for some seconds, or until the player brings it back.
-function E.Skip(stop, seconds, name)
+-- Sets every step of a stop aside for some seconds. The player can bring it back earlier.
+function E.Snooze(stop, seconds, name)
     char().skip = char().skip or {}
     for _, step in ipairs(stop.steps) do
-        char().skip[step.same] = { till = seconds and time() + seconds or nil, name = name, stop = stop.key }
+        char().skip[step.same] = { till = time() + seconds, name = name, stop = stop.key }
     end
     E.Refresh("skip")
 end
-function E.Unskip(key)
+function E.Wake(key)
     for same, s in pairs(char().skip or {}) do if s.stop == key then char().skip[same] = nil end end
     E.Refresh("skip")
 end
@@ -47,7 +47,7 @@ end
 function E.Aside()
     local out, seen = {}, {}
     for _, s in pairs(char().skip or {}) do
-        if not seen[s.stop] then seen[s.stop] = true; out[#out + 1] = { key = s.stop, name = s.name, till = s.till } end
+        if s.till and not seen[s.stop] then seen[s.stop] = true; out[#out + 1] = { key = s.stop, name = s.name, till = s.till } end
     end
     table.sort(out, function(a, b) return a.key < b.key end)
     return out
@@ -68,7 +68,8 @@ end
 local function skipped()
     local out = {}
     for same, s in pairs(char().skip or {}) do
-        if not s.till or s.till > time() then out[same] = true else char().skip[same] = nil end
+        -- Before 0.3.0 a stop could be set aside for good. Those come back.
+        if s.till and s.till > time() then out[same] = true else char().skip[same] = nil end
     end
     return out
 end

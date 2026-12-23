@@ -78,11 +78,11 @@ The filters above the list choose what is planned: **Attunements**, **Dungeon qu
 
 The summary says how many steps are hidden, and **Show all** removes the filters. **Waiting on** at the end of the list names attunements that need hidden steps, and quests that wait for a level or a reputation.
 
-Stops set aside with Skip or Snooze appear at the bottom under **Set aside**; click one to bring it back.
+A dungeon stop says **Ready to enter** when you have every quest you can collect before it, or how many are still missing. Snoozed stops appear at the bottom under **Snoozed**; click one to bring it back.
 
-### Run sheet
+### Dungeon checklist
 
-Shows a preparation checklist for a dungeon on your route. If more than one dungeon is on your route, click another dungeon at the top to switch sheets.
+Shows a preparation checklist for a dungeon on your route. If more than one dungeon is on your route, click another dungeon at the top to switch. The bar shows how many quests for this run you have collected.
 
 - **Collect first.** Quests outside the dungeon that you still need, with whether each is done, which earlier stop collects it, or a warning if it is not on the route.
 - **Bring.** Items needed from outside the dungeon.
@@ -94,7 +94,7 @@ Shows a preparation checklist for a dungeon on your route. If more than one dung
 
 Lists all level 60 dungeons, raids, keys, and optional chains grouped by category.
 
-- **Defaults.** Dungeons, raids, and keys are on by default. Optional chains (**Aqual Quintessence** and **Dungeon Set 2**) are off until you turn them on.
+- **Defaults.** Dungeons, raids, and keys are on by default. Optional chains (**Aqual Quintessence** and **Dungeon Set 2**, also called Tier 0.5) are off until you turn them on.
 - **Unopened raids.** Raids that are not open yet are listed with a note and do not add steps until an update opens them.
 - **Waiting on.** Requirements the route cannot walk to, such as a character level or reputation threshold, are listed at the bottom of the Goals tab with your current progress and what is needed.
 
@@ -106,11 +106,10 @@ Lists every finished step grouped by goal, including steps finished before you i
 
 ## Controlling your route
 
-Use the buttons at the bottom of the route window or slash commands to overrule the planner:
+Use the buttons in the route window or slash commands to overrule the planner:
 
-- **Skip.** Sets the open stop aside until you bring it back from the **Set aside** section of the Route tab.
-- **Snooze 1 hour.** Sets the open stop aside for one hour. It returns automatically when the hour ends, or earlier if you bring it back.
-- **Goal first...** Opens a menu to prioritize one goal ahead of all others, or choose **Best route, no goal first** to clear the pin.
+- **Snooze...** Sets the open stop aside for 1, 4, 8 or 24 hours. It returns by itself, or earlier if you bring it back. **Undo** at the top of the list takes the last snooze back.
+- **Goal first.** The button above the list opens a table of your goals: quests done, quests in your log, time left on the route, and what is next. Click a column to sort, and a row to put that goal first. A bar above the stops then shows the goal: gold is handed in, blue is in your log. **Clear** or **Best route** goes back to the best route.
 - **Time limit.** Use the dropdown on the Route tab (**No time limit**, **1 hour**, **2 hours**, **3 hours**) or `/aeg time <minutes>` (`0` removes the limit). The summary shows immediately how many stops fit, even in combat. Stops that do not fit are placed under **Does not fit tonight** rather than removed. The time limit resets at login or `/reload` and does not count down as time passes.
 
 ---
@@ -129,7 +128,7 @@ When **Point to the next place** is on, Attune Endgame sets a waypoint to the fi
 
 When **Share needs with my party** is on and you are in a party or raid, Attune Endgame sends an addon message to your group containing only the keys of the dungeons and raids you still need. It sends no character name, progress detail, or location, and sends at most once every 10 seconds.
 
-If someone leaves the group, the addon forgets previous counts and collects fresh answers from the remaining group. The run sheet shows how many members also need a dungeon and how many did not share their needs. Turn party sharing off under **Settings > Home** or with `/aeg set party off`.
+If someone leaves the group, the addon forgets previous counts and collects fresh answers from the remaining group. The dungeon checklist shows how many members also need a dungeon and how many did not share their needs. Turn party sharing off under **Settings > Home** or with `/aeg set party off`.
 
 ---
 

@@ -50,6 +50,8 @@ function A.questLog()
 end
 function A.questName(id) return call("GetQuestInfo", from(C_QuestLog, "GetQuestInfo") or from(C_QuestLog, "GetTitleForQuestID"), id) end
 function A.itemCount(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id, true) end
+-- Bags only, without the bank.
+function A.inBags(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id) end
 function A.itemName(id) return (call("GetItemInfo", from(C_Item, "GetItemInfo") or GetItemInfo, id)) end
 
 local names = {}

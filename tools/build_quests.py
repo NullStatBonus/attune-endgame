@@ -7,7 +7,7 @@ Nothing here comes from Attune, which has no license. LINKS holds what the quest
 
 Use: python3 tools/build_quests.py
 """
-import hashlib, json, math, pathlib, re, time, urllib.request
+import hashlib, json, math, pathlib, re, sys, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CACHE = ROOT / "build" / "metaforge"
@@ -24,11 +24,15 @@ BMH, BRD, SHAPER = "Blackmaw Hold", "Blackrock Depths", "The Shapers Terrace"
 # The second part fills known gaps of the source with common knowledge of the game: where the quest is handed in.
 GATE = (1453, 74.1, 90.3)
 LINKS = {
-    3373: {"give": "The Temple of Atal'Hakkar"}, 3446: {"give": "The Temple of Atal'Hakkar"}, 3447: {"give": "The Temple of Atal'Hakkar"},
-    3802: {"give": BRD}, 3982: {"give": BRD}, 4982: {"give": "Lower Blackrock Spire"}, 5001: {"give": "Lower Blackrock Spire"},
-    4903: {"take": (1427, 85.2, 38.8, "Warlord Goretooth")}, 5125: {"give": "Stratholme"}, 5463: {"give": "Stratholme"},
+    3373: {"take": "The Temple of Atal'Hakkar", "give": "The Temple of Atal'Hakkar", "drop": 5709, "item": 10454}, 3446: {"give": "The Temple of Atal'Hakkar"}, 3447: {"give": "The Temple of Atal'Hakkar"},
+    3802: {"give": BRD}, 3982: {"take": BRD, "give": BRD}, 4001: {"take": BRD}, 4264: {"take": BRD, "drop": True, "item": 11446},
+    4982: {"take": "Lower Blackrock Spire", "give": "Lower Blackrock Spire"}, 5001: {"take": "Lower Blackrock Spire", "give": "Lower Blackrock Spire"},
+    # Taken from an item or a person inside, handed in outside. Nothing is left to do after taking them.
+    5047: {"take": "Upper Blackrock Spire", "work": None}, 5089: {"take": "Lower Blackrock Spire", "work": None, "drop": 9568, "item": 12780},
+    5262: {"take": "Stratholme", "work": None, "drop": 10813, "item": 13250}, 5582: {"take": "Scholomance", "work": None, "drop": True, "item": 13920},
+    4903: {"take": (1427, 85.2, 38.8, "Warlord Goretooth")}, 5125: {"take": "Stratholme", "give": "Stratholme"}, 5463: {"give": "Stratholme"},
     5464: {"take": "Stratholme", "work": None}, # from the same object that takes 5463
-    5528: {"give": "Dire Maul"}, 7703: {"give": "Dire Maul"}, 7761: {"work": "Upper Blackrock Spire", "give": "Upper Blackrock Spire"},
+    5528: {"take": "Dire Maul", "give": "Dire Maul"}, 7703: {"take": "Dire Maul", "give": "Dire Maul"}, 7761: {"drop": 9046, "item": 18987, "work": "Upper Blackrock Spire", "give": "Upper Blackrock Spire"},
     6402: {"give": (*GATE, "Squire Rowe")}, 6403: {"take": (*GATE, "Reginald Windsor")},
     92345: {"give": 92344}, 92346: {"give": 92343}, 86752: {"give": 86798}, 86797: {"give": 86798},
     86798: {"give": 87346}, 86814: {"give": 86798}, 86796: {"give": 86792}, 86791: {"give": 86792},
@@ -229,6 +233,10 @@ def main():
             need = re.search(r"must (?:also )?be (Honored|Revered|Exalted) with the (Argent Dawn)", q.get("objectives_text") or "")
             if need:
                 parts.append("rep = { %d, %d }" % (FACTIONS[need[2]], STANDING[need[1]]))
+        if q and q.get("start_item") and not q.get("giver") and not row.get("take") and not row.get("drop"):
+            sys.exit("%d %s starts from an item. Say in LINKS where it drops." % (i, q.get("name")))
+        if row.get("drop"):
+            parts.append("drop = %s, item = %d" % (lua(row["drop"]), row["item"]))
         need, lead = before(i)
         if need:
             parts.append("after = { %s }" % ", ".join(map(str, need)))
@@ -246,6 +254,7 @@ def main():
 --               or for give a quest id: the one who gives that quest
 --   side        only this faction can take it. level: from this level. rep: { faction id, reputation }, Neutral starts at 0
 --   after       quests that must be handed in before this one is offered. lead: a quest that only points to this one
+--   drop        the quest starts from an item: the creature that drops it, or true when several do. item: that item
 --   work        the same, a uiMapID when only the zone is known, or true when no place is known
 -- A part that is missing is not known, except work: then there is nothing to do between taking and handing in.
 local _, ns = ...

@@ -52,15 +52,17 @@ ct.test("every tab draws, and completed steps are listed", { failOnError = true 
     ctx.ok(sheet:find("Collect first", 1, true) and sheet:find("Collect Item 5001 (0 of 3)", 1, true), sheet)
 end)
 
-ct.test("skipped and snoozed stops can be brought back", { failOnError = true }, function(ctx)
+ct.test("snoozed stops can be brought back", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local stop = ns.Engine.route.stops[1]
-    ns.Engine.Skip(stop, nil, "Sample"); ctx.advance(3)
+    ns.db.char.skip = { old = { stop = "old", name = "Old" } } -- set aside for good before 0.3.0
+    ns.Engine.Snooze(stop, 3600, "Sample"); ctx.advance(3)
+    ctx.eq(ns.db.char.skip.old, nil)
     ctx.ok(ns.Engine.route.stops[1].key ~= stop.key, "left the route")
     ctx.eq(#ns.Engine.Aside(), 1)
-    ns.Engine.Unskip(stop.key); ctx.advance(3)
+    ns.Engine.Wake(stop.key); ctx.advance(3)
     ctx.eq(ns.Engine.route.stops[1].key, stop.key)
-    ns.Engine.Skip(stop, 60, "Sample"); ctx.advance(3)
+    ns.Engine.Snooze(stop, 60, "Sample"); ctx.advance(3)
     ctx.ok(ns.Engine.route.stops[1].key ~= stop.key, "snoozed")
     ctx.advance(70)
     ctx.eq(#ns.Engine.Aside(), 0)
@@ -74,12 +76,129 @@ ct.test("the buttons act on the open stop, and custom time limits are shown", { 
     ctx.ok(list.items[1].title:find("cffffd100", 1, true), "the current stop is gold")
     local second = ns.Engine.route.stops[2].key
     ns.UI.Pick("s2")
-    ns.UI.window.buttons[1]:Click(); ctx.advance(3)
+    ns.UI.window.buttons[1]:Click()
+    ctx.eq(#ns.UI.menu.buttons, 4)
+    ns.UI.menu.buttons[2]:Click(); ctx.advance(3)
     ctx.eq(ns.Engine.Aside()[1].key, second)
+    ctx.ok(math.abs(ns.Engine.Aside()[1].till - time() - 4 * 3600) < 10, "4 hours")
+    ctx.ok(list.items[1].title:find("Snoozed", 1, true) and list.items[1].trailing:find("Undo", 1, true), "undo comes first")
+    ns.UI.Pick(list.items[1].id); ctx.advance(3)
+    ctx.eq(#ns.Engine.Aside(), 0)
     ctx.slash("/aeg time 240"); ctx.advance(3)
     ctx.eq(ns.Words.Time(ns.Engine.budget), "4 h")
-    ns.UI.window.buttons[3]:Click()
-    ctx.ok(ns.UI.menu.frame:IsShown(), "goal menu opens")
+end)
+
+ct.test("the goal table sorts, filters, and puts a goal first", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U = ns.UI
+    U.Open("route"); U.pick.buttons[1]:Click()
+    ctx.ok(U.goalTable.frame:IsShown() and not U.lists.route.frame:IsShown(), "the table takes the place of the list")
+    local rows = U.GoalRows()
+    ctx.ok(#rows > 1, "goals")
+    local seen
+    for i, r in ipairs(rows) do
+        ctx.ok(r.p.done + r.p.log + r.p.collect <= r.p.all, r.id .. " adds up")
+        if r.off then seen = true; ctx.ok(r.disabledReason, r.id) else ctx.ok(not seen, "goals without a stop come last"); ctx.ok(i == 1 or rows[i - 1].by.left <= r.by.left, "least time first") end
+    end
+    for _, id in ipairs({ "goal", "quests", "left", "status" }) do for _, dir in ipairs({ "asc", "desc" }) do U.sort = { id, dir }; U.window.Refresh() end end
+    U.window.buttons[1]:Click()
+    ctx.ok(not (U.menu and U.menu.frame:IsShown()), "no snooze while the stops are hidden")
+    U.kind = "dungeon"
+    for _, r in ipairs(U.GoalRows()) do ctx.eq(r.what, "Dungeon") end
+    U.kind = "all"
+    U.Choose("brd"); ctx.advance(3)
+    ctx.eq(ns.db.char.pin, "brd")
+    ctx.ok(not U.goalTable.frame:IsShown() and U.bar:IsShown() and U.clear.frame:IsShown(), "the bar shows above the stops")
+    ctx.ok(U.hud.first:IsShown() and U.hud.first:GetText():find("First: Blackrock Depths", 1, true), tostring(U.hud.first:GetText()))
+    U.clear.buttons[1]:Click(); ctx.advance(3)
+    ctx.eq(ns.db.char.pin, nil)
+    ctx.ok(not U.bar:IsShown() and not U.hud.first:IsShown(), "cleared")
+end)
+
+ct.test("a dungeon says ready to enter once its quests are collected", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local function run() for _, s in ipairs(ns.Engine.route.stops) do if s.place.instance and s.place.instance.key == "brd" then return s end end end
+    local goal
+    for _, g in ipairs(ns.Engine.goals) do if g.key == "brd" then goal = g end end
+    local p = ns.Words.Progress(goal, ns.Engine.route)
+    ctx.ok(p.collect > 0 and not p.ready, "quests are missing")
+    local text, yes = ns.Words.Ready(ns.Engine.route, run())
+    ctx.ok(not yes and text:find("before you enter", 1, true), text)
+    -- A snoozed quest is still missing.
+    for _, s in ipairs(ns.Engine.route.stops) do if not s.place.instance and s.goals.brd then ns.Engine.Snooze(s, 3600, "Sample"); break end end
+    ctx.advance(3)
+    ctx.ok(not ns.Words.Progress(goal, ns.Engine.route).ready, "snoozed is not collected")
+    ns.db.char.skip = nil; ns.Engine.Refresh("test"); ctx.advance(3)
+    -- Taken in a fight: no new plan yet, but the sentence knows.
+    ns.Adapter.onQuest = function() return true end
+    ctx.ok(select(2, ns.Words.Ready(ns.Engine.route, run())), "asks the quest log each time")
+    ns.Engine.Refresh("test"); ctx.advance(3)
+    p = ns.Words.Progress(goal, ns.Engine.route)
+    ctx.ok(p.ready and p.collect == 0 and p.log > 0 and p.done == 0, ("%d collect, %d in log"):format(p.collect, p.log))
+    text, yes = ns.Words.Ready(ns.Engine.route, run())
+    ctx.ok(yes and text:find("Ready to enter", 1, true), text)
+    ns.Adapter.onQuest = function() return false end
+    ctx.ok(not select(2, ns.Words.Ready(ns.Engine.route, run())), "a quest given up in a fight is missing")
+end)
+
+ct.test("the checklist skips ways not taken and finds quests that goals share", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    world.quests[1] = true
+    local brd
+    for _, e in ipairs(ns.Instances) do if e.key == "brd" then brd = e end end
+    local spot, inside = { key = "a", at = { 0, 0, 0 } }, { key = "in:brd", at = { 0, 9, 9 }, instance = brd, name = "Blackrock Depths" }
+    local function goal(key, list)
+        local g = { key = key, entry = brd, steps = {}, order = {} }
+        for _, s in ipairs(list) do s.needs = s.needs or {}; s.ref = s.ref or 1; g.steps[s.id] = s; g.order[#g.order + 1] = s end
+        return g
+    end
+    local function pickup(id, ref) return { id = id, type = "Pick Up", ref = ref, same = "Pick Up:" .. ref, place = spot } end
+    local one = goal("one", { pickup("a1", 1), pickup("a2", 2), pickup("a3", 3), { id = "a4", type = "Kill", same = "k1", needs = { "a5", "a3" }, place = inside },
+        { id = "a5", type = "Spacer", same = "s", any = true, needs = { "a1", "a2" } } })
+    local two = goal("two", { pickup("b3", 3), { id = "b4", type = "Kill", same = "k2", needs = { "b3" }, place = inside } })
+    ns.Engine.active, ns.Engine.done = { one, two }, { a1 = true }
+    local run = { number = 2, key = "in:brd", place = inside, steps = {}, ids = { "a4", "b4" }, goals = { one = true, two = true }, travel = 1, work = 1 }
+    -- Only the second goal's copy of quest 3 is on the route.
+    local route = { stops = { { number = 1, key = "a", place = spot, steps = {}, ids = { "b3" }, goals = { two = true }, travel = 1, work = 1 }, run }, blocked = {} }
+    local sheet = ns.Words.Sheet(route, run)
+    ctx.eq(#sheet.collect, 2); ctx.eq(sheet.got, 1); ctx.eq(sheet.missed, 0)
+    ctx.ok(ns.Words.Ready(route, run):find("Collect 1 more", 1, true), ns.Words.Ready(route, run))
+    -- A later visit is another run: its quest is offered only after this one. A snoozed quest would be missed.
+    local again = pickup("c2", 5); again.needs = { "c1" }
+    local late = goal("late", { { id = "c1", type = "Kill", same = "k3", place = inside }, again, { id = "c3", type = "Kill", same = "k4", needs = { "c2" }, place = inside } })
+    ns.Engine.active = { late }
+    run.ids = { "c1" }
+    for _, more in ipairs({ true, false }) do
+        route.stops[3] = more and { number = 3, key = "a", place = spot, steps = {}, ids = { "c2" }, goals = { late = true }, travel = 1, work = 1 } or nil
+        route.stops[4] = more and { number = 4, key = "in:brd", place = inside, steps = {}, ids = { "c3" }, goals = { late = true }, travel = 1, work = 1 } or nil
+        sheet = ns.Words.Sheet(route, run)
+        ctx.eq(#sheet.collect, 0); ctx.eq(#sheet.run, 1); ctx.eq(sheet.missed, 0)
+    end
+    again.needs = {}
+    route.blocked = { { goal = late, step = again, skipped = true } }
+    ctx.eq(ns.Words.Sheet(route, run).missed, 1)
+    ctx.eq((ns.Words.Status(late, route, ns.Words.Progress(late, route))), "Snoozed")
+    -- Beyond the end of a long route: the time says so, and the goal can still be chosen.
+    route.blocked, route.more, run.goals.late = {}, true, true
+    local cut = ns.Words.Progress(late, route)
+    ctx.ok(cut.cut and ns.Words.Left(cut):find("over", 1, true), "not all of it is planned")
+    local none = { stops = {}, blocked = {}, more = true }
+    ctx.eq(select(3, ns.Words.Status(late, none, ns.Words.Progress(late, none))), "later")
+    route.more, ns.Engine.active = nil, { one, two }
+    -- A goal that only lists taking a quest still counts it once it is handed in.
+    local p = ns.Words.Progress(one, route)
+    ctx.eq(p.done, 1); ctx.eq(p.all, 2)
+end)
+
+ct.test("a quest from a drop says kill, loot and use", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local step = { type = "Pick Up", ref = 5089, drop = 9568, item = 12780 }
+    ctx.eq(ns.Words.Step(step), "Kill Boss 9568, loot Item 12780, then use it to start the quest Quest 5089")
+    ctx.ok(ns.Words.Lines({ steps = { step }, legs = {} })[1]:find("may not drop every time", 1, true), "warns")
+    ns.Adapter.itemCount, ns.Adapter.inBags = function() return 1 end, function() return 0 end
+    ctx.eq(ns.Words.Step(step), "Take Item 12780 from your bank, then use it to start the quest Quest 5089")
+    ns.Adapter.inBags = function() return 1 end
+    ctx.eq(ns.Words.Step(step), "Use Item 12780 from your bags to start the quest Quest 5089")
 end)
 
 ct.test("a time limit shows at once, also in combat", { failOnError = true }, function(ctx)
@@ -220,7 +339,7 @@ ct.test("filters and the other controls stay inside the window", { failOnError =
     local ns = stage(ctx)
     ns.UI.Open("route"); ns.Settings.Set("show.dungeon-quests", false); ctx.advance(3)
     local body = ns.UI.window.body
-    local list = { ns.UI.where.frame, ns.UI.all.frame, ns.UI.time.frame }
+    local list = { ns.UI.where.frame, ns.UI.all.frame, ns.UI.time.frame, ns.UI.pick.frame }
     for _, k in ipairs(ns.UI.kinds) do list[#list + 1] = k.frame end
     for i, f in ipairs(list) do
         ctx.ok(f:IsShown(), i)
