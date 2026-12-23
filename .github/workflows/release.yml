@@ -23,7 +23,8 @@ jobs:
       - run: .checkthat/tools/ct setup
       - run: make check test plan CT=$PWD/.checkthat/tools/ct
       - name: The tag matches both TOC files
-        run: for c in Vanilla Camelot; do grep -qx "## Version: ${GITHUB_REF_NAME#v}" "AttuneEndgame/AttuneEndgame_$c.toc"; done
+        run: |
+          for c in Vanilla Camelot; do grep -qx "## Version: ${GITHUB_REF_NAME#v}" "AttuneEndgame/AttuneEndgame_$c.toc"; done
       - uses: BigWigsMods/packager@v2
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
