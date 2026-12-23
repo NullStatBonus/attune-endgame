@@ -33,6 +33,7 @@ function U.Message()
     if E.failed and not E.route then return L["The route could not be planned."], L["Type /aeg log and send the report."] end
     if not E.route then return L["Finding the best route..."] end
     if #E.route.stops > 0 then return end
+    if E.Filtered() and E.route.hidden > 0 then return L["No stops match your filters."], L["Choose more on the Route tab, or press Show all."] end
     if E.route.stranded then return L["The rest is across the sea."], L["Turn on Boats and zeppelins under Settings, Navigation."] end
     if #E.Aside() > 0 then return L["No stops left."], L["Bring back the stops you set aside in the route window."] end
     if #E.route.blocked > 0 then return L["Everything left is waiting on something."], L["See Goals in the route window."] end
@@ -42,6 +43,12 @@ end
 function U.FlightNote()
     if not U.demo and E.failed then return L["The last update failed. This route may be old. Type /aeg log and send the report."] end
     if not U.demo and not ns.db.char.flights then return L["Flight points unknown. Open any flight master's map once. Riding times are shown until then."] end
+end
+
+-- What the tracker adds below the step: a full quest log first, then missing flight points, then active filters.
+function U.TrackerNote()
+    if not U.demo and E.route and W.Full(E.route) then return amber(W.Full(E.route)) end
+    return U.FlightNote() or not U.demo and E.Filtered() and dim(L["Your filters hide some steps."]) or nil
 end
 
 -- Tracker -------------------------------------------------------------------------------------------------
@@ -112,7 +119,7 @@ function U.DrawTracker()
         end
     end
     local y = -28
-    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.whom, whom }, { h.now, now }, { h.after, after }, { h.note, U.FlightNote() } }) do
+    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.whom, whom }, { h.now, now }, { h.after, after }, { h.note, U.TrackerNote() } }) do
         local s, text = pair[1], pair[2]
         s:SetShown(text ~= nil)
         if text then
@@ -160,6 +167,28 @@ local function routeRows()
             for j, line in ipairs(lines) do rows[#rows + 1] = { id = ("s%d.%d"):format(i, j), title = ("%d.%d  %s"):format(i, j, line), detail = for_[j], indent = 22 } end
         end
     end
+    -- Why something is missing: attunements the filter cuts off, then everything that waits on a level or a reputation.
+    local head
+    local function waits(id, title, detail)
+        if not head then head = true; rows[#rows + 1] = { id = "waits", title = L["Waiting on"], separator = true } end
+        rows[#rows + 1] = { id = id, title = dim(title), detail = detail }
+    end
+    if not U.demo and route and not E.problem then
+        for _, e in ipairs(ns.Instances) do
+            if route.held and route.held[e.key] then
+                waits("held:" .. e.key, L["%s attunement needs steps your filter hides"]:format(W.Goal(e)), L["Set Where to Both to plan them."])
+            end
+        end
+        local told = {}
+        for class = 1, 3 do
+            for _, b in ipairs(route.blocked) do
+                if b.goal.class == class and not b.skipped and not told[b.step.same] then
+                    told[b.step.same] = true
+                    waits("gate:" .. b.goal.key .. b.step.id, W.Gate(b.step, b.goal), W.Goal(b.goal.entry))
+                end
+            end
+        end
+    end
     for i, s in ipairs(U.demo and {} or E.Aside()) do
         if i == 1 then rows[#rows + 1] = { id = "aside", title = L["Set aside"], separator = true } end
         rows[#rows + 1] = { id = "back:" .. s.key, title = s.name, trailing = L["Bring back"],
@@ -194,7 +223,7 @@ local function sheetRows()
     local function need(id, list, title)
         if #list > 0 then head(id, title) end
         for i, n in ipairs(list) do
-            rows[#rows + 1] = { id = id .. i, title = W.Step(n.step), detail = n.step.where,
+            rows[#rows + 1] = { id = id .. i, title = W.Step(n.step), detail = n.step.place and W.Place(n.step) or n.step.where,
                 trailing = n.done and L["Done"] or n.stop and L["stop %d"]:format(n.stop) or amber(L["Not on the route"]) }
         end
     end
@@ -227,7 +256,7 @@ local function doneRows()
         end
         if #list > 0 then
             rows[#rows + 1] = { id = goal.key, title = L["%s · %d of %d"]:format(W.Goal(goal.entry), #list, all), separator = true }
-            for _, s in ipairs(list) do rows[#rows + 1] = { id = goal.key .. s.id, title = W.Step(s), detail = s.where, trailing = L["Done"] } end
+            for _, s in ipairs(list) do rows[#rows + 1] = { id = goal.key .. s.id, title = W.Step(s), detail = s.place and W.Place(s) or s.where, trailing = L["Done"] } end
         end
     end
     return rows, total
@@ -256,7 +285,7 @@ local function gateText()
         local s = b.step
         if not b.skipped and not seen[s.same] then
             seen[s.same] = true
-            out[#out + 1] = W.Goal(b.goal.entry) .. ": " .. W.Gate(s)
+            out[#out + 1] = W.Goal(b.goal.entry) .. ": " .. W.Gate(s, b.goal)
         end
     end
     return #out > 0 and L["Waiting on"] .. "\n" .. table.concat(out, "\n") or ""
@@ -288,6 +317,17 @@ local function render(body, width, _, height)
             { id = "120", title = L["2 hours"] }, { id = "180", title = L["3 hours"] } },
             get = function() return tostring((E.budget or 0) / 60) end,
             format = function() return E.budget and W.Time(E.budget) or L["No time limit"] end, set = function(id) E.Budget(id ~= "0" and tonumber(id) or nil) end }))
+        -- The filters: what kind of quests, and where they are done.
+        U.kinds = {}
+        for i, kind in ipairs({ { "show.attunements", L["Attunements"] }, { "show.dungeon-quests", L["Dungeon quests"] }, { "show.raid-quests", L["Raid quests"] } }) do
+            U.kinds[i] = assert(l.NewControl(body, { kind = "toggle", title = kind[2], get = function() return ns.Settings.Get(kind[1]) end,
+                set = function(on) U.open = nil; ns.Settings.Set(kind[1], on) end }))
+        end
+        U.where = assert(l.NewControl(body, { kind = "dropdown", width = 150, choices = { { id = "both", title = L["Where: Both"], tip = L["Quests inside and outside dungeons and raids."] },
+            { id = "outside", title = L["Where: Outside only"], tip = L["Only quests you can finish without entering a dungeon or raid."] },
+            { id = "inside", title = L["Where: Inside only"], tip = L["Dungeon and raid runs, and every step they need."] } },
+            get = function() return profile().where end, set = function(id) U.open = nil; ns.Settings.Set("show.where", id) end }))
+        U.all = assert(l.NewControl(body, { kind = "button", title = L["Show all"], width = 80, minWidth = 70, emphasis = "quiet", run = function() E.ShowAll() end }))
         U.sum = label(body, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
         U.gates = label(body, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
         U.lists = {}
@@ -304,12 +344,26 @@ local function render(body, width, _, height)
     for id, list in pairs(U.lists) do list.frame:SetShown(id == U.tab) end
     U.goals.frame:SetShown(U.tab == "goals"); U.gates:SetShown(U.tab == "goals")
     U.time.frame:SetShown(U.tab == "route")
+    local bar = U.tab == "route" and not U.demo
+    for _, k in ipairs(U.kinds) do k.frame:SetShown(bar) end
+    U.where.frame:SetShown(bar); U.all.frame:SetShown(bar and E.Filtered())
+    if bar then
+        local x = 0
+        for i, k in ipairs(U.kinds) do
+            local w = i == 2 and 130 or 114
+            k.frame:ClearAllPoints(); k.frame:SetPoint("TOPLEFT", x, -y); k.Refresh(w); x = x + w + 4
+        end
+        U.where.frame:ClearAllPoints(); U.where.frame:SetPoint("TOPLEFT", x, -y); U.where.Refresh(146); x = x + 150
+        U.all.frame:ClearAllPoints(); U.all.frame:SetPoint("TOPLEFT", x, -y); U.all.Refresh(66)
+        y = y + 34
+    end
 
     local title, more = U.Message()
     local text = title and (more and title .. " " .. more or title)
     if U.tab == "route" and not text then
         local route = U.Route()
         text = L["%d stops · about %s in total"]:format(#route.stops, W.Time(route.seconds))
+        if route.more then text = L["The first %s"]:format(text) .. " " .. L["· more after that"] end
         if E.budget and not U.demo then
             local fit, last = 0, 0
             for _, s in ipairs(route.stops) do if s.beyond then break end; fit, last = fit + 1, s.finish end
@@ -318,6 +372,8 @@ local function render(body, width, _, height)
         end
         for _, e in ipairs(ns.Instances) do if route.pinned and e.key == ns.db.char.pin then text = L["%s · %s first"]:format(text, W.Goal(e)) end end
         if route.stranded then text = text .. "\n" .. amber(L["More stops are across the sea. Boats and zeppelins are off."]) end
+        if not U.demo and route.hidden > 0 then text = text .. " " .. dim(L["· %d steps hidden by your filters"]:format(route.hidden)) end
+        if not U.demo and W.Full(route) then text = text .. "\n" .. amber(W.Full(route)) end
         local note = U.FlightNote()
         if note then text = text .. "\n" .. amber(note) end
     elseif U.tab == "done" and E.problem then text = L["Progress is unavailable while Attune cannot be read. Nothing was lost."]

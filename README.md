@@ -1,27 +1,53 @@
-# Attune Endgame
+# Attune Endgame — Overview
 
-The best next step toward every level 60 attunement, dungeon and raid. A companion to [Attune](https://www.curseforge.com/wow/addons/attune), which must be installed.
+**Overview** · **[Player Guide](docs/guide.md)** · **[Commands & Settings](docs/commands.md)** · **[FAQ & Troubleshooting](docs/faq.md)** · **[Changelog](CHANGELOG.md)**
 
-- **One route for everything.** Quests that share a city or a dungeon are done in one visit. The route changes when you move, finish a step or change a goal.
-- **Real travel.** Known flight points, boats, zeppelins, distance, your hearthstone and other teleports. A teleport on cooldown is used only when waiting is still faster.
-- **Numbered steps.** A small tracker shows what to do now. `/aeg` opens the full route, the run sheet, your goals and every completed step.
-- **An arrow** through TomTom, WaypointUI or the game's own waypoint.
-- **Your choice.** Turn each dungeon and raid on or off, skip or snooze a stop, put a goal first, or set the time you have tonight.
+---
 
-## Start
+Attune Endgame plans a route through your level 60 attunements, dungeons, raids, and keys from where you stand. It is a companion addon for **Attune** (by CixiDelmont), which is required and installed separately.
 
-1. Install Attune and Attune Endgame for WoW Forever.
-2. Open any flight master's map once, so the route knows your flight points.
-3. Follow the tracker.
+Attune Endgame is currently released for **WoW Forever**. Classic Era support is on the [roadmap](docs/roadmap.md) backlog.
 
-Click the minimap button for the route and right-click it for settings. You can hide it, or open the window at login, under Settings, Home.
+## What it does
+
+- **One route for all enabled goals.** Steps that share a location are grouped into one numbered stop. The route respects each chain's prerequisites and updates as you move, finish steps, or change goals.
+- **The right order.** Attunements first, then dungeon quests, then raid quests. The route knows where a quest is taken, done and handed in, and mixes steps of many quests to save travel.
+- **Filters and warnings.** Show only attunements, dungeon quests or raid quests, inside or outside dungeons. The addon warns before your quest log gets too full, and names the level or reputation a quest waits for.
+- **Travel-aware ordering.** Travel times account for your mount speed, discovered flight points, boats, zeppelins, the Deeprun Tram, and teleports with their real cooldowns. A teleport on cooldown is used only when waiting is still faster than travelling.
+- **Tracker and route window.** A movable on-screen tracker shows your current stop, coordinates when exact, which goals the stop serves, the first step, and what comes next. Click the map icon on the tracker or type `/aeg` to open the full route window.
+- **Run sheets.** The Run sheet tab lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns if quests would be missed.
+- **Waypoints.** The addon points to the next place you must walk to using TomTom, WaypointUI, or the game's own map waypoint. Your own map pin is restored when the route no longer needs it.
+- **Route control.** Turn individual dungeons, raids, keys, and optional chains on or off. Skip or snooze stops, put one goal first, or set a time limit for your session.
+- **Party needs.** In a group, the addon shares only which dungeons and raids you still need and shows on the run sheet how many group members need the same place.
+
+## Quick start
+
+1. Install **Attune** (by CixiDelmont) and **Attune Endgame** for **WoW Forever**.
+2. Open any flight master's map once on each character so the addon learns your discovered flight points.
+3. Follow the on-screen tracker, or type `/aeg` to open the route window.
+4. Type `/aeg demo` to view a safe 15-second sample route without changing any setting, step, or waypoint.
+
+Click the minimap button to open or close the route window, right-click it for settings, or drag it around the minimap. You can hide the minimap button or choose to open the route window at login under **Settings > Home**.
 
 ## Good to know
 
-- The order is a good estimate, not a proven shortest path. Travel and dungeon times are averages.
-- When Attune gives only a zone, the arrow points to the area and the step says so.
-- Raids that are not open yet join the route when an update opens them.
-- Party needs send only the list of dungeons and raids you still need, to your group. You can turn this off.
-- The Classic Era build passes the simulated tests but is not released yet.
+- **Attune is required.** Attune Endgame reads quest chains, quest givers, and completion marks from Attune while the game runs. No Attune code or data is bundled.
+- **WoW Forever only for now.** Classic Era is on the backlog and is not released yet.
+- **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Travel, quest, and dungeon times are averages.
+- **Flight points.** Until you open a flight master's map once on a character, the addon does not know your flight points and shows riding times.
+- **Time limits.** A time limit marks stops that do not fit tonight. It resets at login or `/reload` and does not count down as time passes.
+- **Party sharing.** Party sharing sends only the list of dungeons and raids you still need, with no character name, progress detail, or location. You can turn it off in settings.
+- **Approximate locations.** When only the zone of a step is known, the arrow points to the area and the step says so.
+- **Unopened raids.** Raids that are not open yet are listed under Goals and join your route when an update opens them.
 
-All commands and settings: [docs/commands.md](docs/commands.md). Plans: [docs/roadmap.md](docs/roadmap.md).
+## Documentation
+
+- **[Player Guide](docs/guide.md)** — How route planning, travel, the tracker, run sheets, goals, route controls, party needs, and profiles work.
+- **[Commands & Settings](docs/commands.md)** — Every `/aeg` slash command, every settings key and default, and all settings pages.
+- **[FAQ & Troubleshooting](docs/faq.md)** — Common questions, known limits, and how to report a problem.
+- **[Changelog](CHANGELOG.md)** — Release history.
+- **[Roadmap](docs/roadmap.md)** — Planned features and known gaps.
+
+## License & notices
+
+Licensed under MIT ([LICENSE](LICENSE)). Quest places come from [MetaForge](https://metaforge.app). See [THIRD_PARTY.md](THIRD_PARTY.md) for third-party notices.

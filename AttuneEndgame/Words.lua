@@ -16,10 +16,10 @@ function W.Goal(entry)
     return ns.Chains.Word(lang, entry.title or entry.name)
 end
 
--- The dungeons and raids a stop is for, or only those of one of its steps.
-function W.Goals(stop, step)
+-- The dungeons and raids a stop is for, or only those of one of its steps. class: only goals of that class.
+function W.Goals(stop, step, class)
     local out, keys = {}, step and stop.serves and stop.serves[step.same] or stop.goals
-    for _, e in ipairs(ns.Instances) do if keys[e.key] then out[#out + 1] = W.Goal(e) end end
+    for _, e in ipairs(ns.Instances) do if keys[e.key] and (not class or ns.Chains.Class(e) == class) then out[#out + 1] = W.Goal(e) end end
     return table.concat(out, ", ")
 end
 
@@ -36,6 +36,7 @@ function W.Step(step)
         local quest = ref and A.questName(ref) or L["a quest"]
         if kind == "Pick Up" then return L["Accept %s"]:format(quest) end
         if kind == "Turn In" then return L["Hand in %s"]:format(quest) end
+        if kind == "Work" then return L["Do the objectives of %s"]:format(quest) end
         return L["Complete %s"]:format(quest)
     end
     if kind == "Item" then
@@ -49,13 +50,22 @@ function W.Step(step)
 end
 
 -- A step that waits on a level, a reputation or something else the route cannot walk to.
-function W.Gate(step)
-    if step.type == "Level" then return L["Level %d. You are level %d."]:format(step.ref or 0, A.level() or 0) end
-    if step.type == "Rep" then
-        local have = A.reputation(tonumber(step.where))
-        return have and L["%s: %d of %d reputation"]:format(step.text, have, step.ref or 0) or step.text
+-- goal: names the quest that waits, when there is one.
+function W.Gate(step, goal)
+    if step.shut then return L["%s is only for the other faction. Please report this quest."]:format(A.questName(step.ref) or tostring(step.ref)) end
+    local text
+    if step.type == "Level" then text = L["Level %d. You are level %d."]:format(step.ref or 0, A.level() or 0)
+    elseif step.type == "Rep" then
+        local id = tonumber(step.where)
+        local have, name = A.reputation(id), step.text ~= "" and step.text or A.factionName(id) or L["a faction"]
+        text = have and L["%s: %d of %d reputation"]:format(name, have, step.ref or 0) or L["%s: your reputation is not known"]:format(name)
+    else return W.Step(step) end
+    local quest = step.quest
+    for _, s in ipairs(not quest and goal and goal.order or {}) do
+        for _, id in ipairs(s.needs) do if id == step.id and ns.Chains.QUEST[s.type] then quest = quest or s.ref end end
     end
-    return W.Step(step)
+    local name = quest and A.questName(quest)
+    return name and L["%s needs: %s"]:format(name, text) or text
 end
 
 function W.Leg(leg)
@@ -75,7 +85,8 @@ end
 
 function W.Place(stop)
     local p = stop.place
-    return p.zone or p.map and A.mapName(p.map) or p.name
+    if not (p.zone or p.map or p.name) and p.at then p.map = ns.Travel.ToMap(p.at) end
+    return p.zone or p.map and A.mapName(p.map) or p.name or "?"
 end
 
 -- The zone, with coordinates when the spot is exact.
@@ -86,10 +97,25 @@ function W.Where(stop)
     return map and L["%s (%.0f, %.0f)"]:format(W.Place(stop), x * 100, y * 100) or W.Place(stop)
 end
 
--- "For: <goals>". nil for a whole stop that is the run of that one goal itself.
+-- What a stop or a step is for, the most important first: "Attunement: Onyxia's Lair · Dungeon quests: Blackrock Depths".
+-- nil for a whole stop that is the run of that one goal itself.
+local FOR = { L["Attunement: %s"], L["Dungeon quests: %s"], L["Raid quests and extras: %s"] }
 function W.For(stop, step)
-    local goals = W.Goals(stop, step)
-    if goals ~= "" and (step or goals ~= stop.place.name) then return L["For: %s"]:format(goals) end
+    if not step and W.Goals(stop) == stop.place.name then return end
+    local out
+    for class, text in ipairs(FOR) do
+        local goals = W.Goals(stop, step, class)
+        if goals ~= "" then out = out and L["%s · %s"]:format(out, text:format(goals)) or text:format(goals) end
+    end
+    return out
+end
+
+-- The warning for a session that needs more quests than the log holds, or nil.
+function W.Full(route)
+    local stop, log = route.over, route.log
+    if stop then
+        return L["Stop %d brings your quest log to %d quests. It holds %d. Drop or hand in %d first."]:format(stop.number, route.peak, log.max, route.peak - log.max)
+    end
 end
 
 function W.Title(stop)
@@ -99,9 +125,9 @@ function W.Title(stop)
     for _, s in ipairs(stop.steps) do
         if s.type == "Pick Up" or s.type == "Quest" then take = take + 1 elseif s.type == "Turn In" then give = give + 1 end
     end
-    if take == #stop.steps then return L["Take %d quests from %s"]:format(take, stop.place.name) end
-    if give == #stop.steps then return L["Hand in %d quests to %s"]:format(give, stop.place.name) end
-    return L["%d tasks at %s"]:format(#stop.steps, stop.place.name)
+    if take == #stop.steps then return L["Take %d quests from %s"]:format(take, stop.place.name or W.Place(stop)) end
+    if give == #stop.steps then return L["Hand in %d quests to %s"]:format(give, stop.place.name or W.Place(stop)) end
+    return L["%d tasks at %s"]:format(#stop.steps, stop.place.name or W.Place(stop))
 end
 
 -- The numbered instructions of a stop: how to get there, then what to do.
@@ -113,6 +139,7 @@ function W.Lines(stop)
     if stop.approximate and not stop.place.instance then out[#out + 1] = L["The arrow points to the area, not the exact spot"] end
     for _, s in ipairs(stop.steps) do
         out[#out + 1] = W.Step(s)
+        if s.unsure or s.place and s.place.unsure then out[#out] = L["%s. The exact place is not known. Check your quest log."]:format(out[#out]) end
         if (stop.goalCount or 1) > 1 then whom[#out] = W.For(stop, s) end
     end
     return out, whom

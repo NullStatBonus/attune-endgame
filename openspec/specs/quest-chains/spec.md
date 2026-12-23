@@ -12,6 +12,20 @@ The addon SHALL declare Attune as a dependency and SHALL read chains, quest give
 - **WHEN** Attune and Attune Endgame are enabled
 - **THEN** the route is built from the chains Attune has loaded
 
+### Requirement: A quest has three places
+The addon SHALL know from its own data where a quest is accepted, done and handed in, and SHALL plan these as separate steps when the places differ. The data SHALL NOT come from Attune and SHALL credit its source. A place that is only known by zone, or not at all, SHALL be marked so. The place where the player hands in a quest SHALL replace the data.
+
+#### Scenario: Hand-in in another city
+- **WHEN** a quest is accepted in Azshara and handed in in Darnassus
+- **THEN** the route has a stop in both places
+
+### Requirement: Requirements are checked
+A quest for the other faction SHALL NOT be planned. A quest that needs a level or a reputation SHALL wait, and the addon SHALL say what is needed and what the character has.
+
+#### Scenario: Reputation
+- **WHEN** a quest needs to be Honored with a faction and the character is not
+- **THEN** the quest is listed under Waiting on with both numbers
+
 ### Requirement: Progress comes from the game first
 A quest step SHALL count as done when the game says the quest is complete, a pick-up step also when the quest is in the log, an item step when enough are carried, and a level or reputation step when it is reached. A completion mark in Attune SHALL also count.
 

@@ -129,6 +129,7 @@ local function asker(db)
         if marks[step.id] then return true end
         if Chains.QUEST[step.type] and step.ref then
             return A.questDone(step.ref) == true or step.type == "Pick Up" and A.onQuest(step.ref) == true
+                or step.type == "Work" and A.onQuest(step.ref) == true and A.questReady(step.ref)
         end
         if step.type == "Item" and step.ref then return (A.itemCount(step.ref) or 0) >= step.count end
         return false
@@ -184,6 +185,29 @@ function E.Keep(api, native)
     char().mine, char().before = mine, mine and E.before or nil
 end
 
+-- Which steps the player filtered out by place.
+local WHERE = { outside = function(step) return step.inside end, inside = function(step) return not step.leads and not step.inside end }
+local function hide() return WHERE[ns.db.profile.where] end
+function E.Filtered()
+    local show = ns.db.profile.show
+    return show[1] == false or show[2] == false or show[3] == false or WHERE[ns.db.profile.where] ~= nil
+end
+function E.ShowAll()
+    ns.db.profile.show, ns.db.profile.where = { true, true, true }, "both"
+    E.Refresh("settings"); changed()
+end
+
+-- The place of a hand-in is worth keeping: it is right even where the data is not.
+function E.HandedIn(quest)
+    local at = A.position()
+    if at and not A.instance() and type(quest) == "number" and ns.Quests[quest] then
+        shared().handins = shared().handins or {}
+        local old = shared().handins[quest]
+        if not old or ns.Travel.Distance(old, at) > 60 then shared().handins[quest] = at; E.stale = true end
+    end
+    E.Refresh("quest turned in")
+end
+
 local function plan(why)
     local slice = A.millis()
     local function pause()
@@ -204,7 +228,7 @@ local function plan(why)
         E.zones = E.zones or A.zones()
         E.stale = nil -- first, so an entrance learned meanwhile counts for the next plan
         known = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
-            zones = E.zones, places = ns.Places, entrances = shared().entrances, log = log, pause = pause })
+            zones = E.zones, places = ns.Places, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, log = log, pause = pause })
         E.data = data
     end
     local done = ns.Chains.Finished(known, asker(db), pause)
@@ -212,7 +236,7 @@ local function plan(why)
     local goals = {}
     for _, g in ipairs(E.goals) do
         local on = g.entry.open ~= false and E.Enabled(g.entry)
-        if on then goals[#goals + 1] = g end
+        if on and ns.db.profile.show[g.class] ~= false then goals[#goals + 1] = g end
         if g.key == char().pin and (not on or ns.Chains.Complete(g, E.done)) then char().pin = nil end
     end
     local from = start()
@@ -222,8 +246,20 @@ local function plan(why)
     E.fresh = nil
     local route = ns.Route.Build({ goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
         budget = E.budget, current = not fresh and current or nil,
-        travel = network(),
+        travel = network(), log = A.questLog(), onQuest = A.onQuest, hide = hide(),
         pause = pause })
+    -- Steps of whole types that are switched off count as hidden too, unless a shown goal has them.
+    local counted = {}
+    for _, g in ipairs(goals) do for _, s in ipairs(g.order) do counted[s.same] = true end end
+    for _, g in ipairs(E.goals) do
+        if ns.db.profile.show[g.class] == false and g.entry.open ~= false and E.Enabled(g.entry) and not ns.Chains.Complete(g, E.done) then
+            local want = ns.Chains.Wanted(g, E.done)
+            for _, s in ipairs(g.order) do
+                if want[s.id] and s.place and not s.shut and not counted[s.same] then counted[s.same] = true; route.hidden = route.hidden + 1 end
+            end
+        end
+        pause()
+    end
     -- The player may have changed the limit while this was planned.
     ns.Route.Fit(route, E.budget)
     E.route, E.planned, E.timed, E.timed_at, E.active = route, from, from, A.now(), goals
@@ -363,7 +399,7 @@ end
 
 E.events = {
     PLAYER_ENTERING_WORLD = E.Entered, ZONE_CHANGED_NEW_AREA = E.Entered, TAXIMAP_OPENED = E.Flights, HEARTHSTONE_BOUND = E.Bound,
-    QUEST_ACCEPTED = function() E.Refresh("quest accepted") end, QUEST_TURNED_IN = function() E.Refresh("quest turned in") end,
+    QUEST_ACCEPTED = function() E.Refresh("quest accepted") end, QUEST_TURNED_IN = function(_, quest) E.HandedIn(quest) end,
     QUEST_REMOVED = function() E.Refresh("quest removed") end, PLAYER_LEVEL_UP = function() E.Refresh("level") end,
     PLAYER_REGEN_ENABLED = function()
         if E.held then local go = E.held; E.held = nil; go() end

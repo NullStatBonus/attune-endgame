@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0
+
+- New: **Real quest places.** The route knows where a quest is taken, done and handed in. A quest accepted in Azshara and handed in in Darnassus is now planned that way.
+- New: **Mixed steps.** The route does single steps of many quests on the way, not one quest after another.
+- New: **Priorities.** Attunements come first, then dungeon quests, then raid quests. Quests inside a dungeon count as attunement when an attunement needs them.
+- New: **Filters** on the Route tab: Attunements, Dungeon quests, Raid quests, and outside or inside dungeons only.
+- New: **Quest log warning.** The tracker and the route tell you when the route needs more quests than your log holds.
+- New: **Requirements.** Quests for the other faction are left out. Quests that need a level or a reputation wait, and the Route tab says what they need.
+- Changed: With a nearly full quest log, the route collects for one dungeon at a time instead of running it twice.
+- Changed: The hearthstone is kept for a trip that saves at least 5 minutes.
+- Changed: A short visit into a dungeon no longer counts as a full run.
+- Fixed: The route could keep an old stop far away when a better one was right next to you.
+- Fixed: A long route was cut without saying so.
+- New: The addon remembers where you handed a quest in.
+- Quest places come from MetaForge, https://metaforge.app
+
 ## 0.1.1
 
 - New: **Locations and goals.** The tracker and the route show coordinates and the dungeons that a stop is for.

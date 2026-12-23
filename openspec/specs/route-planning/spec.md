@@ -23,6 +23,42 @@ The planner SHALL prefer to collect the quests and items that a dungeon run need
 - **WHEN** a quest for the dungeon can still be collected elsewhere
 - **THEN** collecting it comes before the run unless the detour costs more than another visit
 
+#### Scenario: Nearly full quest log
+- **WHEN** the open quests do not fit in the log
+- **THEN** quests are collected for one dungeon at a time
+
+### Requirement: Attunements come first
+The planner SHALL serve attunement and key chains first, then dungeon quests, then raid quests and optional chains. What a step is needed for SHALL decide, not where it happens. When a step serves several goals, the most important one counts. A less important stop SHALL come earlier only when it is a detour of at most about 10 minutes, or when it collects a quest for the dungeon that is entered next.
+
+#### Scenario: Attunement inside a dungeon
+- **WHEN** the chain for Onyxia's Lair needs a quest inside Blackrock Depths
+- **THEN** that run is planned as attunement
+
+#### Scenario: Dungeon quest on the way
+- **WHEN** a dungeon quest is a minute from the way to an attunement step
+- **THEN** it may be taken on the way
+
+### Requirement: Steps of many quests are mixed
+The planner SHALL order single steps, not whole quests: accept, objectives and hand-in of different quests MAY alternate when that saves travel.
+
+#### Scenario: Two quests, two cities
+- **WHEN** two quests start in one city and end in another
+- **THEN** both are accepted before the journey
+
+### Requirement: The quest log limit is respected
+The planner SHALL count the quests in the log along the route, SHALL avoid going over the game's limit, and SHALL warn when the stops of the session still need more. The warning SHALL name the first such stop, the limit and how many quests to drop or hand in.
+
+#### Scenario: Full log
+- **WHEN** the log holds 20 of 20 quests and stop 1 gives another
+- **THEN** the tracker and the Route tab show the warning
+
+### Requirement: The player filters the route
+The Route tab SHALL offer filters for attunements, dungeon quests and raid quests, and for quests inside or outside dungeons and raids. Inside only SHALL keep every step that such a run needs. The number of hidden steps SHALL be shown, with one action that removes the filters. An attunement that needs a hidden step SHALL be named.
+
+#### Scenario: Outside only
+- **WHEN** the player chooses outside only
+- **THEN** no dungeon run is planned, and attunements that need one are listed under Waiting on
+
 ### Requirement: The route follows the player
 The addon SHALL plan again when the player changes zone, moves more than 600 yards from the last planned place (at most every 30 seconds) or jumps more than 2000 yards. It SHALL also plan again when a quest, item, level, reputation, flight point or home inn changes, or when Attune marks a step of the current stop. After a move of 150 yards, or every minute, the travel times SHALL be refreshed for the same order.
 

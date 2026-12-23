@@ -98,11 +98,11 @@ end)
 ct.test("tracker and route name the place and the dungeon, and the map icon opens the route", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.ok(ns.UI.hud.where:GetText():find("(40, 50)", 1, true), ns.UI.hud.where:GetText())
-    ctx.eq(ns.UI.hud.whom:GetText(), "For: Blackrock Depths")
+    ctx.eq(ns.UI.hud.whom:GetText(), "Dungeon quests: Blackrock Depths")
     ns.UI.hud.list.buttons[1]:Click()
     ctx.ok(ns.UI.window.frame:IsVisible(), "opened")
     local first = ns.UI.lists.route.items[1]
-    ctx.ok(first.detail:find("(40, 50)", 1, true) and first.detail:find("For: Blackrock Depths", 1, true), first.detail)
+    ctx.ok(first.detail:find("(40, 50)", 1, true) and first.detail:find("Dungeon quests: Blackrock Depths", 1, true), first.detail)
 end)
 
 ct.test("goals, settings and the login window work from the command line", { failOnError = true }, function(ctx)
@@ -185,6 +185,48 @@ ct.test("a fight holds a plan that is under way, and Completed can be open meanw
     fight = false; ctx.fire("PLAYER_REGEN_ENABLED"); ctx.advance(6)
     ctx.eq(ns.Engine.held, nil)
     ctx.ok(ns.Engine.done["390-20"], "finished after the fight")
+end)
+
+ct.test("the filters change the route, are saved, and can be reset", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.UI.Open("route")
+    local before = #ns.Engine.route.stops
+    ns.UI.kinds[2].buttons[1]:Click(); ctx.advance(3)
+    ctx.eq(ns.db.profile.show[2], false)
+    for _, s in ipairs(ns.Engine.route.stops) do ctx.eq(s.rank, 1) end
+    ctx.ok(ns.UI.all.frame:IsShown(), "Show all")
+    ns.UI.all.buttons[1]:Click(); ctx.advance(3)
+    ctx.eq(#ns.Engine.route.stops, before)
+    ctx.ok(not ns.UI.all.frame:IsShown(), "nothing to reset")
+    ctx.slash("/aeg set show.where outside"); ctx.advance(3)
+    for _, s in ipairs(ns.Engine.route.stops) do ctx.ok(not s.place.instance, s.key) end
+    ctx.ok(ns.UI.sum:GetText():find("hidden by your filters", 1, true), ns.UI.sum:GetText())
+    ctx.ok(shown(ns.UI.lists.route.items):find("attunement needs steps your filter hides", 1, true), shown(ns.UI.lists.route.items))
+    ctx.ok(ns.Settings.Set("show.where", "nowhere") == false, "bad value refused")
+end)
+
+ct.test("the run sheet names the place where a quest is taken", { failOnError = true }, function(ctx)
+    ctx.ns.Quests[1006] = { take = { 1428, 80, 60, "Camp Giver" }, work = "Blackrock Depths", give = "Blackrock Depths" }
+    local ns = stage(ctx)
+    ns.UI.Open("sheet"); ctx.advance(0.2)
+    local found
+    for _, row in ipairs(ns.UI.lists.sheet.items) do if row.title == "Accept Quest 1006" then found = row.detail end end
+    ctx.eq(found, "Burning Steppes")
+end)
+
+ct.test("a full quest log is announced in both windows", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.Adapter.questLog = function() return { have = 20, max = 20 } end
+    ns.Engine.Refresh("test"); ctx.advance(3); ns.UI.Open("route")
+    ctx.ok(ns.UI.hud.note:GetText():find("It holds 20", 1, true), ns.UI.hud.note:GetText())
+    ctx.ok(ns.UI.sum:GetText():find("It holds 20", 1, true), ns.UI.sum:GetText())
+end)
+
+ct.test("a hand-in teaches the addon the place", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    world.at = { 1, 9900, 2500 }
+    ctx.fire("QUEST_TURNED_IN", 92345, 0, 0); ctx.advance(1)
+    ctx.eq(ns.db.global.handins[92345][2], 9900)
 end)
 
 ct.test("party needs are counted, and bad messages ignored", { failOnError = true }, function(ctx)

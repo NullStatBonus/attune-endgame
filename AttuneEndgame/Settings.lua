@@ -4,7 +4,7 @@ local L, E = ns.L, ns.Engine
 local S = {}
 ns.Settings = S
 
-ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true,
+ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true, show = { true, true, true }, where = "both",
     minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 80, text = 100, locked = false } } }
 
 local function p() return ns.db.profile end
@@ -18,10 +18,13 @@ S.KEYS = {
     tracker = { "tracker", "bool" }, toast = { "toast", "bool" }, party = { "party", "bool" }, ["login-window"] = { "loginWindow", "bool" },
     ["minimap-button"] = { "minimap", "bool" }, waypoint = { "waypoint", "bool", "route" }, teleports = { "teleports", "bool", "route" },
     boats = { "boats", "bool", "route" }, navigation = { "navigation", "nav", "route" },
+    ["show.attunements"] = { 1, "bool", "route" }, ["show.dungeon-quests"] = { 2, "bool", "route" }, ["show.raid-quests"] = { 3, "bool", "route" },
+    ["show.where"] = { "where", "where", "route" },
     ["tracker.scale"] = { "scale", "number", nil, 50, 200 }, ["tracker.background-opacity"] = { "background", "number", nil, 0, 100 },
     ["tracker.text-opacity"] = { "text", "number", nil, 20, 100 }, ["tracker.locked"] = { "locked", "bool" },
 }
-local function home(key) return key:match("^tracker%.") and p().hud or p() end
+local function home(key) return key:match("^tracker%.") and p().hud or key:match("^show%.") and key ~= "show.where" and p().show or p() end
+local WHERE = { both = true, outside = true, inside = true }
 
 function S.Get(key)
     local goal = key:match("^goal%.(%w+)$")
@@ -38,8 +41,10 @@ function S.Set(key, value)
         if k[2] == "bool" then value = text == "on" or text == "true" or (text ~= "off" and text ~= "false" and value) end
         if k[2] == "number" then value = tonumber(text) end
         if k[2] == "nav" then value = ns.Nav.FindProvider(text) end
+        if k[2] == "where" then value = WHERE[text] and text end
     end
     if k[2] == "bool" and type(value) ~= "boolean" then return false, L["Use on or off."] end
+    if k[2] == "where" and not value then return false, L["Use both, outside or inside."] end
     if k[2] == "nav" and not value then return false, L["Use auto, tomtom, waypointui or native."] end
     if k[2] == "number" and not (type(value) == "number" and value >= k[4] and value <= k[5]) then
         return false, L["Use a number from %d to %d."]:format(k[4], k[5])
@@ -141,7 +146,7 @@ local function pages(l)
     out[#out + 1] = assert(l.NewTabbedPage({ id = "about", title = L["About"], tabs = {
         { id = "summary", title = L["About"], render = function(body, width)
             about = about or assert(l.NewAbout(body, width, ns.LibThatThatPins, { heading = L["Attune Endgame · Version %s"]:format(tostring(ns.Adapter.version(name))),
-                purpose = L["Plans the best route through your level 60 attunements, dungeons and raids. Quest chains come from Attune by CixiDelmont."],
+                purpose = L["Plans the best route through your level 60 attunements, dungeons and raids. Quest chains come from Attune by CixiDelmont. Quest places come from MetaForge, https://metaforge.app"],
                 gettingStarted = L["Getting started"], guide = L["Open a flight master's map once, then follow the tracker. Type /aeg for the full route."],
                 libraries = L["Libraries"], library = L["Library"], status = L["Status"], libraryHelp = L["Compare the included versions with the ones loaded now."],
                 embedded = L["Embedded"], active = L["Active"], missing = L["Missing"], older = L["Older"], newer = L["Newer"], matching = L["Matching"] }))

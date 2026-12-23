@@ -1,7 +1,7 @@
 -- luajit tests/run.lua: the plain Lua modules, no game needed.
 local dir = "AttuneEndgame/"
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Travel", "Chains", "Route" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains", "Route" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
 local fix = dofile("tests/fixture.lua")
 local T, C, R = ns.Travel, ns.Chains, ns.Route
 local passed, failed = 0, 0
@@ -16,9 +16,11 @@ local all = {}
 for id in pairs(ns.TravelData.nodes) do all[id] = true end
 local IF, SW, WS, TB = { 0, -4821, -1155 }, { 0, -8833, 479 }, { 1, 6799, -4742 }, { 1, -1197, 30 }
 
-local function goals(keys)
+local function goals(keys, quests, more)
     local out = {}
-    for _, g in ipairs(C.Read { data = fix.data, lang = fix.lang, faction = "Alliance", class = "MAGE", entries = ns.Instances, zones = fix.zones, places = ns.Places }) do
+    local o = { data = fix.data, lang = fix.lang, faction = "Alliance", class = "MAGE", entries = ns.Instances, zones = fix.zones, places = ns.Places, quests = quests }
+    for k, v in pairs(more or {}) do o[k] = v end
+    for _, g in ipairs(C.Read(o)) do
         if keys[g.key] then out[#out + 1] = g end
     end
     return out
@@ -131,29 +133,164 @@ test("a finished chain adds nothing", function()
     eq(#build(g, { ["Turn In1001"] = true, ["Turn In1002"] = true }).stops, 0)
     eq(C.Complete(g[1], C.Finished(g, ask { ["Turn In1001"] = true, ["Turn In1002"] = true })), true)
 end)
--- Nine dungeons of 60 steps, about what Attune holds for one level 60 character.
-test("a full-size plan is valid, in slices, and quick", function()
-    local g, maps = {}, { 1428, 1423, 1422, 1452, 1447, 1455, 1453, 1446, 1449, 1444 }
-    for d = 1, 9 do
-        local entry = ns.Instances[d]
-        local goal = { key = entry.key, entry = entry, steps = {}, order = {} }
-        for i = 1, 60 do
-            local chain, inside = math.floor((i - 1) / 4), i % 4 == 3
-            local map = maps[(d * 7 + chain) % #maps + 1]
-            local spot = 0.2 + ((d + chain) % 7) / 10
-            local at = inside and (entry.at or T.Centre(entry.zone)) or T.ToWorld(map, spot, 0.5)
-            local step = { id = d .. "-" .. i, type = inside and "Kill" or "Quest", ref = d * 1000 + i, needs = i % 4 ~= 1 and { d .. "-" .. (i - 1) } or {},
-                same = "x" .. d * 1000 + i, place = { key = inside and "in:" .. entry.key or map .. ":" .. spot, at = at, name = "x", instance = inside and entry or nil } }
-            goal.steps[step.id], goal.order[i] = step, step
+local function words(r) local o = {}; for _, s in ipairs(r.stops) do for _, st in ipairs(s.steps) do o[#o + 1] = st.type .. (st.ref or "") end end; return o end
+test("a quest with one step in Attune is accepted, done and handed in at three places", function()
+    local r = build(goals({ ony = true }, fix.quests), nil)
+    local w = words(r)
+    eq(table.concat(w, " "), "Pick Up1005 Work1005 Turn In1005 Pick Up1006 Work1006 Turn In1006")
+    eq(r.stops[#r.stops].work, r.stops[#r.stops].place.instance.minutes * 60, "a full run")
+    eq(r.stops[1].key, "1455:30.0:60.0"); eq(r.stops[2].key, "do:1005"); eq(r.stops[3].key, "1428:80.0:60.0"); eq(r.stops[4].key, "in:brd")
+end)
+test("progress inside a quest is seen: accepted, done, handed in", function()
+    local g = goals({ ony = true }, fix.quests)
+    eq(words(build(g, { ["Pick Up1005"] = true }))[1], "Work1005")
+    eq(words(build(g, { ["Work1005"] = true }))[1], "Turn In1005")
+    eq(words(build(g, { ["Turn In1005"] = true }))[1], "Pick Up1006")
+end)
+test("steps of different quests are mixed when that saves travel", function()
+    local w = words(build(goals({ ony = true, brd = true }, fix.quests)))
+    assert(index(w, "Pick Up1001") < index(w, "Work1005") and index(w, "Pick Up1002") < index(w, "Turn In1006"), table.concat(w, " "))
+    local runs = 0
+    for _, s in ipairs(build(goals({ ony = true, brd = true }, fix.quests)).stops) do if s.key == "in:brd" then runs = runs + 1 end end
+    eq(runs, 1, "one run serves the attunement and the dungeon quests")
+end)
+test("an attunement step inside a dungeon still counts as attunement", function()
+    local g = goals({ ony = true, brd = true }, fix.quests)
+    for _, s in ipairs(build(g).stops) do if s.key == "in:brd" then eq(s.rank, 1); return end end
+    error("no run")
+end)
+test("attunements come before dungeon quests that are out of the way", function()
+    local w = words(build(goals({ ony = true, lbrs = true }, fix.quests), { Rep9000 = true }))
+    assert(index(w, "Turn In1006") < index(w, "Quest1003"), table.concat(w, " "))
+end)
+test("quests wait for level, reputation and the right faction", function()
+    local q = { [1005] = { level = 61, take = { 1455, 30, 60, "x" } } }
+    local r = build(goals({ ony = true }, q), nil, { done = C.Finished(goals({ ony = true }, q), function() return false end) })
+    eq(#r.stops, 0); eq(r.blocked[1].step.type, "Level"); eq(r.blocked[1].step.quest, 1005)
+    q = { [1005] = { rep = { 529, 9000 } } }
+    r = build(goals({ ony = true }, q)); eq(#r.stops, 0); eq(r.blocked[1].step.type, "Rep"); eq(r.blocked[1].step.where, 529)
+    assert(#build(goals({ ony = true }, q), { Rep9000 = true }).stops > 0)
+    eq(#build(goals({ ony = true }, { [1005] = { side = "Horde" } })).stops, 0)
+    assert(#build(goals({ ony = true }, { [1005] = { side = "Alliance" } })).stops > 0)
+end)
+test("the quest log limit is counted along the route", function()
+    local g = goals({ brd = true, ony = true }, fix.quests)
+    local r = build(g, nil, { log = { have = 19, max = 20 } })
+    assert(r.over and r.peak > 20, "warns"); eq(r.over.load > 20, true)
+    r = build(g, nil, { log = { have = 2, max = 20 } })
+    eq(r.over, nil); assert(r.peak > 2)
+    eq(build(g, nil, { log = { have = 19 } }).over, nil, "no limit known, no warning")
+end)
+test("outside only and inside only", function()
+    local g = goals({ ony = true, lbrs = true, brd = true }, fix.quests)
+    local out = build(g, { Rep9000 = true }, { hide = function(s) return s.inside end })
+    for _, s in ipairs(out.stops) do assert(not s.place.instance, "went inside") end
+    assert(out.hidden > 0 and out.held.ony, "says the attunement waits")
+    local w = words(build(g, { Rep9000 = true }, { hide = function(s) return not s.leads and not s.inside end }))
+    assert(index(w, "Pick Up1005") and index(w, "Turn In1006"), "what a run needs stays: " .. table.concat(w, " "))
+    eq(index(w, "Quest1003"), nil)
+end)
+test("a learned hand-in replaces the data", function()
+    local g = goals({ ony = true }, fix.quests, { handins = { [1005] = { 0, -8000, -2000 } } })
+    eq(g[1].steps["40-10"].place.key, "hand:1005")
+end)
+-- An invented set: quests for two dungeons, each taken from its own person and handed in inside.
+local function errands(list)
+    local g = {}
+    for _, e in ipairs(list) do
+        local entry
+        for _, i in ipairs(ns.Instances) do if i.key == e.goal then entry = i end end
+        local goal = { key = e.goal, entry = entry, class = e.class or C.Class(entry), steps = {}, order = {} }
+        local function add(id, type, ref, needs, place) local s = { id = id, type = type, ref = ref, needs = needs, same = type .. ref, place = place }; goal.steps[id] = s; goal.order[#goal.order + 1] = s end
+        for n, spot in ipairs(e.spots) do
+            local into
+            for _, i in ipairs(ns.Instances) do if i.key == (e.into or e.goal) then into = i end end
+            local id = e.goal .. n
+            local ref = #g * 100 + n
+            add(id .. "~a", "Pick Up", ref, {}, { key = spot[1] .. ":" .. spot[2] .. ":" .. spot[3], at = T.ToWorld(spot[1], spot[2], spot[3]), name = id })
+            add(id, "Turn In", ref, { id .. "~a" }, { key = "in:" .. into.key, at = into.at or T.Centre(into.zone), name = into.name, instance = into })
         end
-        g[d] = goal
+        g[#g + 1] = goal
     end
+    return g
+end
+local function runs(r, key) local n = 0; for _, s in ipairs(r.stops) do if s.key == key then n = n + 1 end end; return n end
+test("a nearly full log collects for one dungeon at a time", function()
+    local a, b = {}, {}
+    for i = 1, 6 do a[i] = { i % 2 == 0 and 1428 or 1427, 0.2 + i / 10, 0.4 }; b[i] = { i % 2 == 0 and 1427 or 1428, 0.2 + i / 10, 0.5 } end
+    local g = errands { { goal = "brd", spots = a }, { goal = "lbrs", spots = b } }
+    local r = build(g, nil, { log = { have = 12, max = 20 } })
+    eq(runs(r, "in:brd"), 1, "brd"); eq(runs(r, "in:lbrs"), 1, "lbrs"); eq(r.over, nil)
+end)
+test("the current stop is dropped when the best stop is right here", function()
+    local g = errands { { goal = "brd", spots = { { 1455, 0.4, 0.5 }, { 1428, 0.8, 0.6 } } } }
+    local here = T.ToWorld(1428, 0.8, 0.6)
+    eq(build(g, nil, { start = here, current = "1455:0.4:0.5" }).stops[1].key, "1428:0.8:0.6")
+end)
+test("quests of another chain wait for the same run", function()
+    local g = errands { { goal = "ony", into = "brd", spots = { { 1428, 0.8, 0.6 } } }, { goal = "set2", into = "brd", spots = { { 1446, 0.5, 0.3 } } } }
+    eq(runs(build(g), "in:brd"), 1)
+end)
+test("a teleport is kept for a leg that is worth its cooldown", function()
+    eq(T.Worth(0), 0); eq(T.Worth(600), 60); eq(T.Worth(3600), 300); eq(T.Worth(86400), 300)
+end)
+test("a dungeon quest without a known hand-in ends in the dungeon", function()
+    local q = { [1006] = { take = { 1428, 80, 60, "Camp Giver" } } }
+    local s = goals({ ony = true }, q)[1].steps
+    eq(s["40-20~a"].place.key, "1428:80.0:60.0"); eq(s["40-20"].type, "Turn In"); eq(s["40-20"].place.key, "in:brd")
+end)
+test("a quest in the log frees its place when it ends where it began", function()
+    local r = build(goals({ ony = true }), nil, { log = { have = 20, max = 20 }, onQuest = function(id) return id == 1005 end })
+    eq(r.stops[1].net, -1)
+end)
+test("a full log hands in before it accepts, and a short talk quest needs a free place", function()
+    local r = build(goals({ ony = true }, fix.quests), { ["Work1005"] = true }, { log = { have = 20, max = 20 } })
+    eq(r.stops[1].steps[1].type, "Turn In"); eq(r.stops[1].steps[2].type, "Pick Up"); eq(r.over, nil)
+    r = build(goals({ ony = true }), nil, { log = { have = 20, max = 20 } })
+    eq(r.over, r.stops[1], "one more than fits")
+end)
+test("inside only keeps the reason why a run waits", function()
+    local q = { [1006] = { level = 61, take = { 1428, 80, 60, "Camp Giver" }, give = "Blackrock Depths" } }
+    local g = goals({ ony = true }, q)
+    local done = C.Finished(g, function(s) return s.type == "Quest" and s.ref == 1005 end)
+    local r = build(g, nil, { done = done, hide = function(s) return not s.leads and not s.inside end })
+    eq(#r.stops, 0); eq(r.blocked[1].step.type, "Level")
+end)
+test("a stop set aside before the update stays aside", function()
+    eq(#build(goals({ ony = true }, fix.quests), nil, { skip = { ["Quest:1005:"] = true } }).stops, 0)
+end)
+test("windows may ask for times while a plan is under way", function()
+    local travel = T.New { faction = "Alliance", known = all }
+    local plan = coroutine.create(function() return R.Build { goals = goals({ brd = true }), done = {}, start = IF, travel = travel, pause = coroutine.yield } end)
+    assert(coroutine.resume(plan)); assert(travel.Cost(SW, { 0, -7000, -1000 }) > 0)
+    while coroutine.status(plan) ~= "dead" do assert(coroutine.resume(plan)); assert(travel.Cost(TB, { 1, 100, 100 }) > 0) end
+end)
+test("the shipped quest data is usable", function()
+    local known = {}
+    for _, e in ipairs(ns.Instances) do known[e.name] = true end
+    local n = 0
+    for id, q in pairs(ns.Quests) do
+        n = n + 1
+        for _, k in ipairs { "take", "work", "give" } do
+            local v = q[k]
+            if type(v) == "string" then assert(known[v], id .. " " .. v)
+            elseif type(v) == "table" then assert(T.ToWorld(v[1], v[2] / 100, v[3] / 100), id .. " " .. k) end
+        end
+    end
+    assert(n > 200)
+    eq(ns.Quests[92345].give, 92344)
+end)
+test("a full-size plan is valid, in slices, and quick", function()
+    local g = dofile("tests/big.lua")(ns)
     local pauses, t = 0, os.clock()
     local r = build(g, nil, { pause = function() pauses = pauses + 1 end })
     local secs, done = os.clock() - t, {}
     print(("full-size plan: %.0f ms, %d stops, %d pauses"):format(secs * 1000, #r.stops, pauses))
     for _, s in ipairs(r.stops) do
-        for _, st in ipairs(s.steps) do for _, need in ipairs(st.needs) do assert(done[need], "out of order " .. st.id) end end
+        for _, st in ipairs(s.steps) do
+            for _, need in ipairs(st.needs) do assert(done[need], "out of order " .. st.id) end
+            done[st.id] = true
+        end
         for _, id in ipairs(s.ids) do done[id] = true end
     end
     assert(pauses > 50 and secs < 2, "too slow")

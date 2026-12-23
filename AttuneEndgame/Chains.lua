@@ -10,7 +10,7 @@ function C.Word(lang, key)
     local word = type(lang) == "table" and rawget(lang, key)
     return type(word) == "string" and word or key
 end
-local QUEST = { Quest = true, ["Pick Up"] = true, ["Turn In"] = true }
+local QUEST = { Quest = true, ["Pick Up"] = true, ["Turn In"] = true, Work = true }
 local GATE = { Level = true, Rep = true, Prof = true, Stat = true }
 C.QUEST, C.GATE = QUEST, GATE
 
@@ -40,7 +40,15 @@ function C.Ids(entry, faction, class)
     return id and { id } or {}
 end
 
--- o: data, lang, faction, class, entries, zones = { [localized zone name] = uiMapID }, places, entrances = { [instance map] = point }
+-- What a goal is for, in the order the route serves it: 1 opens a dungeon or raid, 2 dungeon quests, 3 raid quests and extras.
+-- The need decides, not the place: a step inside a dungeon is class 1 when an attunement chain has it.
+function C.Class(entry)
+    if entry.kind == "key" or entry.kind == "raid" then return 1 end
+    return entry.kind == "dungeon" and 2 or 3
+end
+
+-- o: data, lang, faction, class, entries, zones = { [localized zone name] = uiMapID }, places, entrances = { [instance map] = point },
+--    quests = ns.Quests, handins = { [quest] = point } learned from the player's own hand-ins
 -- Returns goals = { { key, entry, steps = { id = step }, order = { step, ... } } } with every step placed.
 function C.Read(o)
     local T, byAttune, byName = ns.Travel, {}, {}
@@ -57,13 +65,68 @@ function C.Read(o)
     local places = {}
     for name, at in pairs(o.places or {}) do places[C.Word(o.lang, name)] = at end
 
+    local quests, inName = o.quests or {}, {}
+    for _, e in ipairs(o.entries) do if e.map or e.zone then inName[e.name] = e end end
+    local function within(e)
+        local at = o.entrances and o.entrances[e.map] or e.at
+        return { key = "in:" .. e.key, at = at or e.zone and T.Centre(e.zone), name = C.Word(o.lang, e.name), instance = e, approximate = not at }
+    end
+    -- One person is one place, also when two sources differ by a few yards.
+    local met = {}
+    local function person(map, x, y, name, zone)
+        local at = T.ToWorld(map, x / 100, y / 100)
+        if not at then return end
+        local old = name and met[name]
+        if old and T.Distance(old.at, at) < 60 then return old end
+        -- Zones overlap at their edges. Attune's word for the zone wins when the spot is in it.
+        local z = zone and o.zones[zone] and ns.TravelData.zones[o.zones[zone]]
+        local here = z and z[1] == at[1] and at[2] >= z[2] and at[2] <= z[4] and at[3] >= z[3] and at[3] <= z[5]
+        local spot = { key = ("%d:%.1f:%.1f"):format(map, x, y), at = at, name = name, zone = here and zone or nil, map = here and o.zones[zone] or map }
+        if name then met[name] = spot end
+        return spot
+    end
+    local function known(spot, zone)
+        if type(spot) == "string" then return inName[spot] and within(inName[spot]) end
+        if type(spot) == "table" then return person(spot[1], spot[2], spot[3], spot[4], zone) end
+    end
+    local function giver(quest, zone)
+        local g = o.data.questGivers[quest]
+        return g and person(g[1], g[2], g[3], g[4], zone)
+    end
+    -- Where a quest is taken, done and handed in. Second and third are nil when unknown or when there is nothing to do.
+    local function parts(step)
+        local q, inside = quests[step.ref] or {}, byName[step.where]
+        local take = type(q.take) == "string" and known(q.take)
+            or giver(step.ref, step.where) or known(q.take, step.where) or inside and within(inside)
+        local give
+        if type(q.give) == "number" then give = giver(q.give) else give = known(q.give) end
+        -- The player's own hand-in wins where the data has none, or is clearly somewhere else.
+        local learned = o.handins and o.handins[step.ref]
+        if learned and not (give and give.at and T.Distance(give.at, learned) < 200) then
+            give = nil
+            for _, spot in pairs(met) do if T.Distance(spot.at, learned) < 60 then give = spot end end
+            give = give or { key = ("hand:%d"):format(step.ref), at = learned }
+        end
+        local work
+        if inside and (q.work ~= nil or not quests[step.ref]) then work = within(inside)
+        elseif type(q.work) == "string" then work = known(q.work)
+        elseif type(q.work) == "table" then
+            local at = T.ToWorld(q.work[1], q.work[2] / 100, q.work[3] / 100)
+            work = at and { key = ("do:%d"):format(step.ref), at = at, map = q.work[1], approximate = true }
+        elseif q.work ~= nil then
+            local zone = type(q.work) == "number" and q.work or o.zones[step.where]
+            local at = zone and T.Centre(zone) or take and take.at
+            work = at and { key = ("do:%d"):format(step.ref), at = at, map = zone, approximate = true, unsure = true }
+        end
+        if not give and quests[step.ref] and not q.give then
+            if work and work.instance then give = work elseif inside then give = within(inside) end
+        end
+        return take, work, give
+    end
+
     local function place(step, giver)
         local inside = byName[step.where]
-        if inside then
-            local at = o.entrances and o.entrances[inside.map] or inside.at
-            return { key = "in:" .. inside.key, at = at or inside.zone and T.Centre(inside.zone), name = step.where,
-                instance = inside, approximate = not at }
-        end
+        if inside then return within(inside) end
         local zone = o.zones[step.where]
         local pinned = giver and (not zone or giver[1] == zone)
         if pinned and (QUEST[step.type] or step.type == "Interact") then
@@ -97,20 +160,89 @@ function C.Read(o)
                     loose = s.ANYTIME == true or s.TYPE == "Gold" }
                 step.same = step.type .. ":" .. tostring(step.ref) .. ":" .. (GATE[step.type] and tostring(step.where) or "")
                 if step.type == "Click" or step.type == "Attune" then step.same = step.id end
+                local function add(new) goal.steps[new.id] = new; goal.order[#goal.order + 1] = new end
                 if step.type ~= "Spacer" and step.type ~= "End" and not GATE[step.type] then
                     step.place = place(step, o.data.questGivers[step.ref])
                 end
-                goal.steps[step.id] = step
-                goal.order[#goal.order + 1] = step
+                if QUEST[step.type] and step.ref then
+                    local q = quests[step.ref] or {}
+                    local take, work, give = parts(step)
+                    local first = step
+                    if step.type == "Pick Up" then step.place = take or step.place
+                    elseif step.type == "Turn In" then
+                        if give then step.place = give elseif step.place then step.place.unsure = true end
+                    else
+                        -- One Attune step can hide three: accept, do, hand in. The last one keeps Attune's id.
+                        local from = take or step.place
+                        local to = give or from
+                        if work and to and work.key == to.key and not work.instance then work = nil end
+                        if from and to and (work or from.key ~= to.key) then
+                            local function part(kind, mark, at, wants, any, back)
+                                local new = { id = step.id .. mark, attune = attune, type = kind, needs = wants, any = any, ref = step.ref, where = step.where,
+                                    count = 1, group = step.group, order = step.order - back, place = at, same = kind .. ":" .. step.ref .. ":", old = step.same }
+                                add(new)
+                                return new
+                            end
+                            first = part("Pick Up", "~a", from, step.needs, step.any, 0.2)
+                            local before = first
+                            if work then before = part("Work", "~b", work, { first.id }, false, 0.1) end
+                            step.type, step.needs, step.any, step.place = "Turn In", { before.id }, false, to
+                            step.old = step.same -- stops set aside before the quest was split
+                            step.same = "Turn In:" .. step.ref .. ":"
+                            if not give then step.unsure = true end
+                        elseif from then
+                            step.place = from
+                            step.unsure = not give and quests[step.ref] ~= nil
+                        end
+                    end
+                    -- What the character must have before the quest is offered.
+                    if first.type ~= "Turn In" then
+                        first.shut = q.side ~= nil and q.side ~= o.faction
+                        if first.shut and o.log then o.log("quest %d is for the other faction", step.ref) end
+                        local function gate(kind, ref, where)
+                            local new = { id = step.id .. "~" .. kind, attune = attune, type = kind, text = "", needs = {}, any = false, ref = ref, where = where,
+                                count = 1, order = step.order - 0.3, loose = true, same = kind .. ":" .. ref .. ":" .. tostring(where), quest = step.ref }
+                            add(new)
+                            first.also = first.also or {}
+                            first.also[#first.also + 1] = new.id
+                        end
+                        if q.level then gate("Level", q.level) end
+                        if q.rep then gate("Rep", q.rep[2], q.rep[1]) end
+                    end
+                end
+                add(step)
             end
         end
         table.sort(goal.order, function(a, b)
             if a.order ~= b.order then return a.order < b.order end
             return a.id < b.id
         end)
+        goal.class = C.Class(entry)
+        C.Mark(goal)
         goals[#goals + 1] = goal
     end
     return goals
+end
+
+-- Marks steps for the inside and outside filter.
+--   inside  belongs to a quest that is done or handed in inside a dungeon or raid, or happens there
+--   leads   is needed by such a step, so it stays when only inside quests are wanted
+function C.Mark(goal)
+    local quests = {}
+    for _, step in ipairs(goal.order) do
+        if QUEST[step.type] and step.ref and (step.group == "dungeon" or step.group == "raid" or step.place and step.place.instance) then quests[step.ref] = true end
+    end
+    local function lead(id)
+        local step = goal.steps[id]
+        if not step or step.leads then return end
+        step.leads = true
+        for _, need in ipairs(step.needs) do lead(need) end
+        for _, need in ipairs(step.also or {}) do lead(need) end
+    end
+    for _, step in ipairs(goal.order) do
+        step.inside = step.place ~= nil and step.place.instance ~= nil or QUEST[step.type] and quests[step.ref] or false
+    end
+    for _, step in ipairs(goal.order) do if step.inside then lead(step.id) end end
 end
 
 -- Marks finished steps. ask(step) answers from the game and from Attune; true means done.
@@ -133,18 +265,24 @@ function C.Finished(goals, ask, pause)
 end
 
 -- Whether everything a step needs is done. Spacers are Attune's drawing lines: they pass the question on.
-function C.Ready(goal, step, done)
+local function met(goal, step, done)
     if #step.needs == 0 then return true end
-    local met = 0
+    local count = 0
     for _, id in ipairs(step.needs) do
         local need = goal.steps[id]
-        local ok = not need or done[id] or (need.type == "Spacer" or need.type == "End") and C.Ready(goal, need, done)
+        local ok = not need or done[id] or (need.type == "Spacer" or need.type == "End") and met(goal, need, done)
         if ok then
             if step.any then return true end
-            met = met + 1
+            count = count + 1
         end
     end
-    return met == #step.needs
+    return count == #step.needs
+end
+-- The same, with the level, reputation and faction that the quest itself asks for.
+function C.Ready(goal, step, done)
+    if step.shut then return false end
+    for _, id in ipairs(step.also or {}) do if not done[id] then return false end end
+    return met(goal, step, done)
 end
 
 -- The unfinished steps that still lead to the end. When one way of an either-or is done, the other ways drop out.
@@ -152,7 +290,10 @@ function C.Wanted(goal, done)
     if not goal.ends then
         local needed = {}
         goal.ends = {}
-        for _, step in ipairs(goal.order) do for _, id in ipairs(step.needs) do needed[id] = true end end
+        for _, step in ipairs(goal.order) do
+            for _, id in ipairs(step.needs) do needed[id] = true end
+            for _, id in ipairs(step.also or {}) do needed[id] = true end
+        end
         for _, step in ipairs(goal.order) do if not needed[step.id] then goal.ends[#goal.ends + 1] = step.id end end
     end
     local want = {}
@@ -160,7 +301,8 @@ function C.Wanted(goal, done)
         local step = goal.steps[id]
         if not step or want[id] or done[id] then return end
         want[id] = true
-        if step.any and C.Ready(goal, step, done) then return end
+        for _, need in ipairs(step.also or {}) do walk(need) end
+        if step.any and met(goal, step, done) then return end
         for _, need in ipairs(step.needs) do walk(need) end
     end
     for _, id in ipairs(goal.ends) do walk(id) end

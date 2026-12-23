@@ -8,7 +8,8 @@ T.FLY, T.SAIL = 32, 30 -- yards a second
 T.WIND = 1.25 -- roads are longer than a straight line
 T.BOARD = 8 -- talking to a flight master
 T.TRAM = { { 0, -8346, 514, "Stormwind" }, { 0, -4840, -1330, "Ironforge" }, ride = 75, wait = 60 }
-T.WORTH = 60 -- a teleport with a cooldown must save this much
+-- What a teleport must save: a twelfth of its cooldown, so that a small gain now does not cost a big one later.
+function T.Worth(cooldown) return cooldown > 0 and math.max(60, math.min(300, cooldown / 12)) or 0 end
 local INF = math.huge
 
 -- Ground that cannot be reached on foot from the rest of its continent.
@@ -95,6 +96,9 @@ function T.New(o)
     link(a, b, "tram", T.TRAM.ride + T.TRAM.wait)
     link(b, a, "tram", T.TRAM.ride + T.TRAM.wait)
 
+    -- The planner lends its pause, for its own coroutine only. Windows ask for times too, and must not yield.
+    function self.Slice(pause) self.pause, self.owner = pause, coroutine.running() end
+
     -- Shortest times from a point to every node. Kept per point table, so later plans reuse them.
     local vectors = setmetatable({}, { __mode = "k" })
     local function vector(p)
@@ -111,6 +115,7 @@ function T.New(o)
             end
             if not at then break end
             closed[at] = true
+            if self.pause and coroutine.running() == self.owner then self.pause() end
             local function relax(to, secs, kind)
                 if low + secs < v.dist[to] then v.dist[to], v.prev[to], v.kind[to] = low + secs, at, kind end
             end
@@ -173,7 +178,7 @@ function T.New(o)
         for i, t in ipairs(self.teleports) do
             local wait = state and math.max(0, state.ready[i] - state.clock) or t.ready or 0
             local secs = wait + t.cast + (ground(t.at, q))
-            if secs + (t.cooldown > 0 and T.WORTH or 0) < best then best, use = secs, i end
+            if secs + T.Worth(t.cooldown) < best then best, use = secs, i end
         end
         return best, use
     end

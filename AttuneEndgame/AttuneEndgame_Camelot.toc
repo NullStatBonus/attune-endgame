@@ -6,7 +6,7 @@
 ## OptionalDeps: TomTom, WaypointUI
 ## Category: Quests
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
-## Version: 0.1.1
+## Version: 0.2.0
 ## X-LTT-Starter: native
 ## X-LTT-Events: false
 ## SavedVariables: AttuneEndgameDB
@@ -19,6 +19,7 @@ Locales.lua
 ProfileActions.lua
 Data\Travel.lua
 Data\Instances.lua
+Data\Quests.lua
 Log.lua
 Adapter.lua
 Travel.lua

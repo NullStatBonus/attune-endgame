@@ -37,6 +37,17 @@ end
 
 function A.questDone(id) return call("IsQuestFlaggedCompleted", from(C_QuestLog, "IsQuestFlaggedCompleted") or IsQuestFlaggedCompleted, id) end
 function A.onQuest(id) return call("IsOnQuest", from(C_QuestLog, "IsOnQuest"), id) end
+-- Everything the quest asks for is done.
+function A.questReady(id)
+    return call("ReadyForTurnIn", from(C_QuestLog, "ReadyForTurnIn") or from(C_QuestLog, "IsComplete") or IsQuestComplete, id) == true
+end
+-- { have, max } quests in the log, or nil. max is nil when the game does not say.
+function A.questLog()
+    local have = select(2, call("GetNumQuestLogEntries", from(C_QuestLog, "GetNumQuestLogEntries") or GetNumQuestLogEntries))
+    if type(have) ~= "number" then return end
+    local max = call("GetMaxNumQuestsCanAccept", from(C_QuestLog, "GetMaxNumQuestsCanAccept")) or MAX_QUESTLOG_QUESTS or MAX_QUESTS
+    return { have = have, max = type(max) == "number" and max > 0 and max or nil }
+end
 function A.questName(id) return call("GetQuestInfo", from(C_QuestLog, "GetQuestInfo") or from(C_QuestLog, "GetTitleForQuestID"), id) end
 function A.itemCount(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id, true) end
 function A.itemName(id) return (call("GetItemInfo", from(C_Item, "GetItemInfo") or GetItemInfo, id)) end
@@ -70,6 +81,12 @@ function A.reputation(id)
     local data = call("GetFactionDataByID", from(C_Reputation, "GetFactionDataByID"), id)
     if type(data) == "table" then return data.currentStanding end
     return (select(6, call("GetFactionInfoByID", GetFactionInfoByID, id)))
+end
+
+function A.factionName(id)
+    local data = call("GetFactionDataByID", from(C_Reputation, "GetFactionDataByID"), id)
+    if type(data) == "table" then return data.name end
+    return (call("GetFactionInfoByID", GetFactionInfoByID, id))
 end
 
 function A.instance()

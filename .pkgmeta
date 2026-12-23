@@ -15,5 +15,6 @@ ignore:
   - docs
   - openspec
   - plans
+  - policy
   - tests
   - tools

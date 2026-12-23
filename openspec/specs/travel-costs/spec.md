@@ -28,7 +28,7 @@ The addon SHALL learn the character's flight points when a flight map opens. Unt
 - **THEN** the points are saved for the character and the route is planned again
 
 ### Requirement: Teleports respect their cooldowns
-The hearthstone, class teleports and owned teleport items SHALL be considered with their real cooldown. A cooldown SHALL carry forward through the planned route. The route SHALL wait for one only when waiting is still faster than travelling.
+The hearthstone, class teleports and owned teleport items SHALL be considered with their real cooldown. A cooldown SHALL carry forward through the planned route. The route SHALL wait for one only when waiting is still faster than travelling. A teleport with a cooldown SHALL be used only when it saves a twelfth of that cooldown, at least 1 and at most 5 minutes.
 
 #### Scenario: Ready
 - **WHEN** the hearthstone is ready and lands near the next stop

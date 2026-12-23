@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Install LuaJIT
         run: sudo apt-get update && sudo apt-get install -y luajit python3-venv
       # The newest published CheckThat release. Use the same pin in ci.yml and release.yml.
@@ -21,3 +23,7 @@ jobs:
           path: .checkthat
       - run: .checkthat/tools/ct setup
       - run: make check test plan CT=$PWD/.checkthat/tools/ct
+      - run: sh .github/install-conftest.sh
+      - run: make guard
+        env:
+          GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
