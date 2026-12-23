@@ -122,6 +122,12 @@ function U.Tracker()
     h.whom = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     h.now = label(h, "GameFontHighlightLarge", 1, 1, 1)
     h.after = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
+    -- The current step stands on a gold band, between the one just done and the one after it.
+    h.band = h:CreateTexture(nil, "ARTWORK"); h.band:SetColorTexture(1, 0.82, 0, 0.16)
+    h.edge = h:CreateTexture(nil, "ARTWORK"); h.edge:SetColorTexture(1, 0.82, 0, 1); h.edge:SetWidth(3)
+    h.edge:SetPoint("TOPLEFT", h.band); h.edge:SetPoint("BOTTOMLEFT", h.band)
+    h.was = label(h, "GameFontHighlightSmall", 0.55, 0.55, 0.55)
+    h.next = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     h.note = label(h, "GameFontHighlightSmall", 1, 0.7, 0.28)
     h.gear = assert(l.NewControl(h, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = function() ns.OpenSettings("home") end }))
     h.gear.frame:SetPoint("TOPRIGHT", -4, -4); h.gear.Refresh(24)
@@ -170,7 +176,7 @@ function U.Look()
         local style = ns.Dress({}).style or {}
         local function paint(s, color, r, g, b) if type(color) == "table" then s:SetTextColor(color[1], color[2], color[3]) else s:SetTextColor(r, g, b) end end
         for _, s in ipairs({ U.hud.name, U.hud.title }) do paint(s, style.heading, 1, 0.82, 0) end
-        for _, s in ipairs({ U.hud.where, U.hud.whom, U.hud.after }) do paint(s, style.muted, 0.67, 0.67, 0.67) end
+        for _, s in ipairs({ U.hud.where, U.hud.whom, U.hud.after, U.hud.was, U.hud.next }) do paint(s, style.muted, 0.67, 0.67, 0.67) end
         paint(U.hud.now, style.text, 1, 1, 1); paint(U.hud.note, style.warning, 1, 0.7, 0.28)
         U.hud:SetScale(t.scale / 100)
         l.ApplySurface(U.surface, t.background / 100, 1, 1)
@@ -183,7 +189,7 @@ function U.Look()
         if U.card then l.ApplySurface(U.cardSurface, t.background / 300, 1, 1, t.background / 100) end
     end
     if ns.window then l.ApplySurface(ns.window.surface, t.background / 100, t.text / 100, 1) end
-    if U.menu then U.menu.SetOpacity(math.max(0.8, t.background / 100), 1, 1, 1) end
+    if U.menu then U.menu.SetOpacity(1, 1, 1, 1) end -- a menu lies on other text, so it is never see-through
 end
 
 -- While the first route is worked out, LibThatThat's loading cover says so. After a while the text takes over,
@@ -204,6 +210,7 @@ function U.Cover(id, parent, on)
     return on and cover ~= nil
 end
 
+local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
 function U.DrawTracker()
     if not U.ready then return end
     if not profile().tracker and not U.moving then if U.hud then U.hud:Hide() end; return end
@@ -211,7 +218,7 @@ function U.DrawTracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
     local title, where, now, after = U.Message()
-    local late, whom, ready
+    local late, whom, ready, was, coming, step
     if title then
         now, where = where, nil
     else
@@ -220,7 +227,7 @@ function U.DrawTracker()
             if not s.beyond then if not stop then stop = s elseif not next then next = s end end
         end
         if stop then
-            local lines = W.Lines(stop, true)
+            local lines, _, at = W.Lines(stop, true)
             title = L["%d. %s"]:format(stop.number, W.Title(stop))
             where = L["%s · about %s away"]:format(W.Where(stop), W.Time(stop.travel))
             whom = W.For(stop)
@@ -229,8 +236,11 @@ function U.DrawTracker()
                 ready = text and (yes and green(text) or amber(text))
             end
             if stop.place.instance then where = L["%s · %s run"]:format(where, W.Time(stop.work)) end
-            now = lines[1]
-            after = L["Step 1 of %d"]:format(#lines)
+            step = at
+            now = lines[at] and L["%d. %s"]:format(at, lines[at])
+            for i = math.max(1, at - 3), at - 1 do was = (was and was .. "\n" or "") .. TICK .. lines[i] end
+            coming = lines[at + 1] and L["%d. %s"]:format(at + 1, lines[at + 1])
+            after = L["Step %d of %d"]:format(at, #lines)
             if next then after = L["%s · Then: %s"]:format(after, W.Title(next)) end
         else
             late, stop = true, route.stops[1]
@@ -238,7 +248,7 @@ function U.DrawTracker()
         end
     end
     local waiting = U.Waiting() and ns.LTTProvider(20, "NewLoading") ~= nil
-    if waiting then title, now = nil, nil end -- the cover says it
+    if waiting then title, now, was, coming = nil, nil, nil, nil end -- the cover says it
     local y = -28
     local goal, p = U.First()
     if waiting then goal = nil end
@@ -251,19 +261,24 @@ function U.DrawTracker()
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p)
         y = y - 14
     end
-    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.ready, ready }, { h.whom, whom }, { h.now, now }, { h.after, after }, { h.note, U.TrackerNote() } }) do
+    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.ready, ready }, { h.whom, whom }, { h.was, was }, { h.now, now }, { h.next, coming }, { h.after, after }, { h.note, U.TrackerNote() } }) do
         local s, text = pair[1], pair[2]
         s:SetShown(text ~= nil)
         if text then
-            s:ClearAllPoints(); s:SetPoint("TOPLEFT", 10, y); s:SetWidth(280); s:SetText(text)
-            y = y - s:GetStringHeight() - 5
+            local band = s == h.now and step ~= nil
+            if band then y = y - 4 end
+            s:ClearAllPoints(); s:SetPoint("TOPLEFT", band and 16 or 10, y); s:SetWidth(band and 270 or 280); s:SetText(text)
+            local tall = s:GetStringHeight()
+            if band then h.band:ClearAllPoints(); h.band:SetPoint("TOPLEFT", 6, y + 4); h.band:SetSize(288, tall + 8); y = y - 4 end
+            y = y - tall - 5
         end
     end
+    h.band:SetShown(step ~= nil and now ~= nil); h.edge:SetShown(step ~= nil and now ~= nil)
     h.more.frame:SetShown(late == true)
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
     h:SetHeight(waiting and 110 or -y + 5)
     U.Look()
-    for _, s in ipairs({ h.name, h.first, h.bar, h.ready, h.title, h.where, h.whom, h.now, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.first, h.bar, h.ready, h.title, h.where, h.whom, h.was, h.now, h.next, h.after, h.note }) do s:SetAlpha(t.text / 100) end
     if not U.dragged then place() end
     h:Show()
     U.Cover("tracker", h, waiting)
@@ -302,8 +317,12 @@ local function routeRows()
             trailing = (i == 1 and L["%s away"] or L["then %s travel"]):format(W.Time(stop.travel)),
             expand = { title = L["Show the steps"], expanded = open == i } }
         if open == i then
-            local lines, for_ = W.Lines(stop)
-            for j, line in ipairs(lines) do rows[#rows + 1] = { id = ("s%d.%d"):format(i, j), title = ("%d.%d  %s"):format(i, j, line), detail = for_[j], indent = 22 } end
+            local lines, for_, at = W.Lines(stop)
+            for j, line in ipairs(lines) do
+                local text = ("%d.%d  %s"):format(i, j, line)
+                if i == 1 and not U.demo then text = j < at and TICK .. dim(text) or j == at and gold(text) or text end
+                rows[#rows + 1] = { id = ("s%d.%d"):format(i, j), title = text, detail = for_[j], indent = 22 }
+            end
         end
     end
     -- Why something is missing: attunements the filter cuts off, then everything that waits on a level or a reputation.
@@ -542,8 +561,9 @@ local function menu()
 end
 local function openFilters()
     local entries = {}
-    for _, f in ipairs(FILTERS) do entries[#entries + 1] = { id = f[1], title = f[2], section = L["Show"], mark = "check", checked = function() return ns.Settings.Get(f[1]) end } end
-    for _, w in ipairs(WHERE) do entries[#entries + 1] = { id = w[1], title = w[2], section = L["Where"], mark = "radio", checked = function() return profile().where == w[1] end } end
+    -- The first entry of a group carries its heading.
+    for i, f in ipairs(FILTERS) do entries[#entries + 1] = { id = f[1], title = f[2], section = i == 1 and L["Show"] or nil, mark = "check", checked = function() return ns.Settings.Get(f[1]) end } end
+    for i, w in ipairs(WHERE) do entries[#entries + 1] = { id = w[1], title = w[2], section = i == 1 and L["Where"] or nil, mark = "radio", checked = function() return profile().where == w[1] end } end
     if not menu() then return end
     -- It stays open, so several filters are set in one go.
     U.menu.Open(U.filter.frame, entries, function(id)

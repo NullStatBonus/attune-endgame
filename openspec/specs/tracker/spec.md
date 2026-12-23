@@ -39,3 +39,14 @@ When enabled, a short toast SHALL name the new next stop. It SHALL NOT appear in
 #### Scenario: In combat
 - **WHEN** the next stop changes during combat
 - **THEN** no toast appears
+
+### Requirement: One trip is followed from start to end
+The tracker SHALL number the instructions of the current stop once and follow them. Finished steps SHALL stay with a tick, the current step SHALL stand out, and the next one SHALL show below it. The Route tab SHALL show the same for the current stop, with every finished step. The route SHALL NOT be planned from a point in the air: the flight is the current step until it lands. At a dock or at sea the crossing SHALL stay the current step.
+
+#### Scenario: Flying over another zone
+- **WHEN** the player enters a new zone during a flight
+- **THEN** the flight stays the current step and no other instruction replaces it
+
+#### Scenario: One of two tasks done
+- **WHEN** the player finishes one of two tasks at a stop
+- **THEN** the finished one stays with a tick and the other one stands out

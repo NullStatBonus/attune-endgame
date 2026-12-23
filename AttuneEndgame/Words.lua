@@ -172,20 +172,29 @@ end
 
 -- The numbered instructions of a stop: how to get there, then what to do.
 -- Second: { [number] = "For: <goals>" } when the steps of a stop serve different goals.
+-- Third: the number of the current one. Those before it are done.
 -- brief: without the places, for the tracker, which shows the place on a line of its own.
 function W.Lines(stop, brief)
-    if stop.lines then return stop.lines, {} end
-    local out, whom = {}, {}
-    local legs = stop.legs or {}
+    if stop.lines then return stop.lines, {}, 1 end
+    local E = ns.Engine
+    local trip = E.trip and E.route and stop == E.route.stops[1] and E.trip.key == stop.key and E.trip or nil
+    local out, whom, now = {}, {}, nil
+    local legs, steps = trip and trip.legs or stop.legs or {}, trip and trip.steps or stop.steps
     -- Once the player has arrived, the walk only comes back when they really leave: no flipping at the edge.
-    if stop.number == 1 and #legs == 1 then
+    if not trip and stop.number == 1 and #legs == 1 then
         if legs[1].secs < 5 then W.at = stop.key elseif legs[1].secs > 20 and W.at == stop.key then W.at = nil end
     end
     for i, leg in ipairs(legs) do
-        if leg.secs >= 5 and not (#legs == 1 and stop.number == 1 and W.at == stop.key) then out[#out + 1] = i == #legs and leg.kind == "walk" and W.Go(stop, leg, brief) or W.Leg(leg) end
+        local show = leg.secs >= 5 and not (#legs == 1 and stop.number == 1 and W.at == stop.key)
+        if trip then show = not trip.near or i < #legs end
+        if show then
+            out[#out + 1] = i == #legs and leg.kind == "walk" and W.Go(stop, leg, brief) or W.Leg(leg)
+            if trip and i == trip.now and not trip.there then now = #out end
+        end
     end
-    if stop.approximate and not stop.place.instance then out[#out + 1] = L["The waypoint marks the area, not the exact spot"] end
-    for _, s in ipairs(stop.steps) do
+    local area = stop.approximate and not stop.place.instance and not brief and L["The waypoint marks the area, not the exact spot"]
+    if area and #out > 0 then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
+    for _, s in ipairs(steps) do
         out[#out + 1] = W.Step(s)
         -- Every step names its own person and place, whatever the line above leads to.
         local own = { place = s.place }
@@ -202,9 +211,11 @@ function W.Lines(stop, brief)
                 s.lead.place and (s.lead.place.name and L["%s in %s"]:format(s.lead.place.name, W.Where(from)) or W.Where(from)) or "?")
         end
         if s.unsure or s.place and s.place.unsure then out[#out] = L["%s. The exact place is not known. Check your quest log."]:format(out[#out]) end
+        if area then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
         if (stop.goalCount or 1) > 1 then whom[#out] = W.For(stop, s) end
+        if not now and not (trip and E.done[s.id]) then now = #out end
     end
-    return out, whom
+    return out, whom, now or 1
 end
 
 -- The steps a goal still needs. Kept while the finished steps are the same table.

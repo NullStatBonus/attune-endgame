@@ -22,6 +22,7 @@ end
 function A.faction() return (call("UnitFactionGroup", UnitFactionGroup, "player")) end
 function A.class() return select(2, call("UnitClass", UnitClass, "player")) end
 function A.level() return call("UnitLevel", UnitLevel, "player") end
+function A.onTaxi() return call("UnitOnTaxi", UnitOnTaxi, "player") == true end
 function A.busy() return call("InCombatLockdown", InCombatLockdown) or call("UnitOnTaxi", UnitOnTaxi, "player") or false end
 function A.now() return GetTime() end
 function A.after(secs, fn) C_Timer.After(secs, fn) end

@@ -44,8 +44,12 @@ ns.Inns = {
     Goldshire = { 1429, 0.438, 0.658 }, Kharanos = { 1426, 0.474, 0.525 }, Dolanaar = { 1438, 0.556, 0.598 }, Darnassus = { 1457, 0.674, 0.156 },
     Brill = { 1420, 0.617, 0.520 }, ["Razor Hill"] = { 1411, 0.515, 0.416 }, ["Bloodhoof Village"] = { 1412, 0.466, 0.611 },
 }
--- Parts of a city that stand for the whole.
-ns.CityParts = { ["Trade District"] = "Stormwind", ["The Gilded Rose"] = "Stormwind", ["The Commons"] = "Ironforge", ["The Stonefire Tavern"] = "Ironforge",
+-- The game names the inn or the part of a city where the hearthstone is set. This is the town it is in.
+ns.CityParts = {
+    ["Deepwater Tavern"] = "Menethil Harbor", ["Stoutlager Inn"] = "Thelsamar", ["Lakeshire Inn"] = "Lakeshire", ["Scarlet Raven Tavern"] = "Darkshire",
+    ["The Salty Sailor Tavern"] = "Booty Bay", ["Salty Sailor Tavern"] = "Booty Bay", ["The Broken Keel Tavern"] = "Ratchet", ["Broken Keel Tavern"] = "Ratchet",
+    ["Lion's Pride Inn"] = "Goldshire", ["Thunderbrew Distillery"] = "Kharanos", ["Gallows' End Tavern"] = "Brill", ["Wildhammer Keep"] = "Aerie Peak",
+    ["Trade District"] = "Stormwind", ["The Gilded Rose"] = "Stormwind", ["The Commons"] = "Ironforge", ["The Stonefire Tavern"] = "Ironforge",
     ["Craftsmen's Terrace"] = "Darnassus", ["Valley of Strength"] = "Orgrimmar", ["The Trade Quarter"] = "Undercity" }
 
 -- What the player gets before the trip: "craft" is made by a profession, "gather" is found or disenchanted. The auction house has both.

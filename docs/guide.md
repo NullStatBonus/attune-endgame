@@ -35,6 +35,7 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 - **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Dungeon run times, quest step times, and travel times are averages.
 - **Quests in the right order.** The route knows which quest must be handed in before another is offered, also where Attune leaves it out, and adds missing ones. A quest that only points you to another is mentioned in the step.
 - **Automatic updates.** The route plans again when you change zone, complete or pick up quests, change items, level up, gain reputation, learn flight points, bind your hearthstone, or move far enough from where it was planned. Short moves refresh only the travel times without reordering stops.
+- **In flight.** Nothing is planned from the air. The route goes on when you land. At a dock or at sea, the boat stays the current step.
 - **Stable and combat-safe.** To avoid flickering, the current stop stays first after automatic updates unless another order is clearly better. Planning runs in small slices across frames and waits during combat unless you make a direct change yourself.
 
 ---
@@ -55,7 +56,7 @@ The planner compares walking or riding at your character's speed, discovered fli
 
 The on-screen tracker shows the current stop so you do not have to keep the full window open.
 
-- **What it shows.** It displays the numbered stop title, location (with coordinates when exact), which dungeons or raids the stop is for, estimated travel time (and run time for dungeons), the first instruction in large text, the step count, and the next stop.
+- **What it shows.** It displays the numbered stop title, location (with coordinates when exact), which dungeons or raids the stop is for, estimated travel time (and run time for dungeons), the steps you just finished with a tick, the current step on a gold band, the step after it, the step count, and the next stop.
 - **Quick icons.** Click the map icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
 - **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your time limit (with an **Add 1 hour** button).
 - **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.

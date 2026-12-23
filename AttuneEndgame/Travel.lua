@@ -86,6 +86,53 @@ function T.Centre(map)
     return T.ToWorld(map, 0.5, 0.5)
 end
 
+-- Follows one trip: the instructions as they were at the start, and the number of the current one.
+-- trip: { key, legs, now, since, there } or nil. fresh: the way from here, where the player is now. clock: seconds, any clock.
+T.ABOARD = 600 -- seconds a player may be at sea or wait at a dock without falling back to the walk before it
+T.ARRIVED = 600 -- yards from where a ride ends that prove it was taken
+local CROSSING = { boat = true, zeppelin = true, tram = true }
+function T.Follow(trip, key, fresh, clock, here)
+    local legs = {}
+    for i, leg in ipairs(fresh) do if i == #fresh or leg.kind ~= "walk" or leg.secs >= 5 then legs[#legs + 1] = leg end end
+    local last = legs[#legs]
+    if not last then return end
+    -- The rest of the trip is still the same: this is where the player is in it. One walk more at the start can be the way back to a dock.
+    local at = trip and trip.key == key and #trip.legs - #legs + 1 or -1
+    for i = 1, at >= 0 and #legs or 0 do
+        local old = trip.legs[at + i - 1]
+        if not old and legs[i].kind ~= "walk" or old and (old.kind ~= legs[i].kind or old.name ~= legs[i].name) then at = -1; break end
+    end
+    local aboard = at >= 0 and CROSSING[trip.legs[trip.now].kind] and at == trip.now - 1 and clock - trip.since < T.ABOARD
+    -- A ride that was left out was only taken when the player is where it ends.
+    local ride
+    for i = trip and at > trip.now and trip.now or 1, trip and at > trip.now and at - 1 or 0 do
+        local kind = trip.legs[i].kind
+        if kind ~= "walk" and kind ~= "wait" then ride = trip.legs[i] end
+    end
+    if ride and here and T.Distance(ride.at, here) > T.ARRIVED then at = -1 end
+    if at < 1 and not aboard then trip, at = { key = key, legs = legs, now = 1, since = clock, near = #legs == 1 and last.secs < 5 or nil }, 1 end
+    trip.aboard = aboard or nil
+    if at ~= trip.now and not aboard then trip.now, trip.since = at, clock end
+    for i, leg in ipairs(legs) do if trip.legs[#trip.legs - #legs + i] then trip.legs[#trip.legs - #legs + i] = leg end end -- the newest times
+    -- Arrived. The walk only comes back when the player really leaves: no flipping at the edge.
+    if trip.now == #trip.legs and last.kind == "walk" then
+        if last.secs < 5 then trip.there = true elseif last.secs > 20 then trip.there, trip.near = nil, nil end
+    else trip.there = nil end
+    return trip
+end
+
+-- What the waypoint marks for the current instruction: the way to a flight master or a dock until the ride has begun, then where it ends.
+function T.Target(trip, flying)
+    for i = trip.now, #trip.legs do
+        local leg = trip.legs[i]
+        if leg.kind == "teleport" then return end
+        if leg.kind ~= "wait" then
+            local before = i == trip.now and leg.kind ~= "walk" and not flying and not trip.aboard and trip.legs[i - 1]
+            return before and before.kind == "walk" and before or leg, i == #trip.legs
+        end
+    end
+end
+
 -- o: faction "Alliance"/"Horde", known = { [taxi node] = true }, speed (yards a second),
 --    teleports = { { name, at, cast, cooldown, ready } } with ready = seconds until usable.
 function T.New(o)

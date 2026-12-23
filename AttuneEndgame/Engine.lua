@@ -158,6 +158,8 @@ local function asker(db)
 end
 
 local function start()
+    -- In the air the way goes on from where the flight lands.
+    if A.onTaxi() and E.flying then return E.flying.at end
     local at = A.position()
     if at then E.last = at; return at end
     local map = A.instance()
@@ -167,15 +169,46 @@ local function start()
     return E.last
 end
 
+-- Keeps the trip to the first stop, and the tasks there that are done already.
+local function follow()
+    local stop, old = E.route and E.route.stops[1], E.trip
+    local trip
+    if A.onTaxi() then
+        if not E.flying then return end
+        if stop and old and old.key == stop.key then trip = old
+        elseif stop and stop.legs then
+            -- Another stop was chosen in flight. The flight itself does not change.
+            trip = { key = stop.key, legs = { E.flying }, now = 1, since = A.now() }
+            for _, leg in ipairs(stop.legs) do trip.legs[#trip.legs + 1] = leg end
+        end
+    else trip = stop and stop.legs and ns.Travel.Follow(old, stop.key, stop.legs, A.now(), E.last) or nil end
+    if trip then
+        local steps, has = {}, {}
+        for _, s in ipairs(stop.steps) do has[s.same] = true end
+        for _, s in ipairs(old and old.key == stop.key and old.steps or {}) do
+            if not has[s.same] and E.done[s.id] then steps[#steps + 1] = s end
+        end
+        for _, s in ipairs(stop.steps) do steps[#steps + 1] = s end
+        trip.steps = steps
+    end
+    E.trip = trip
+end
+-- The flight of the trip is the current instruction as soon as it starts. Any other flight says nothing about the trip.
+local function takeOff()
+    local trip = E.trip
+    if E.flying or not trip then return end
+    local now, next = trip.legs[trip.now], trip.legs[trip.now + 1]
+    local there = E.last and ns.Travel.Distance(E.last, now.at) < ns.Travel.ARRIVED
+    if now.kind == "walk" and there and next and next.kind == "fly" then trip.now, trip.since, now = trip.now + 1, A.now(), next end
+    if now.kind == "fly" then E.flying = now; E.Aim(); changed() end
+end
+
 -- Aim at the first instruction that is somewhere else.
 function E.Aim()
     local stop = E.route and E.route.stops[1]
     local on = ns.db.profile.waypoint ~= false
-    local target
-    for _, leg in ipairs(on and stop and stop.legs or {}) do
-        if leg.kind ~= "wait" and leg.kind ~= "teleport" then target = leg; break end
-        if leg.kind == "teleport" then break end
-    end
+    local target, final
+    if on and stop and E.trip then target, final = ns.Travel.Target(E.trip, E.flying) end
     local key = target and ("%d:%d:%d"):format(unpack(target.at)) or nil
     if key == E.aimed then return end
     E.aimed = key
@@ -188,7 +221,7 @@ function E.Aim()
     if own then E.before = own elseif not native then E.before = nil end
     E.handle = nil
     if target then
-        local map, x, y = ns.Travel.ToMap(target.at, target == stop.legs[#stop.legs] and stop.place.map or nil)
+        local map, x, y = ns.Travel.ToMap(target.at, final and stop.place.map or nil)
         if map then E.handle = ns.Nav.Set(api, { 0, target.name or "?", map, x, y }, ns.db.profile.navigation or "auto") end
         log("waypoint: %s to %s with %s", target.kind, tostring(target.name), E.handle and E.handle.kind or "FAILED: none")
     end
@@ -286,6 +319,7 @@ local function plan(why)
     -- The player may have changed the limit while this was planned.
     ns.Route.Fit(route, E.budget)
     E.route, E.planned, E.timed, E.timed_at, E.active = route, from, from, A.now(), goals
+    follow()
     log("route (%s): %d stops, %d min, first %s", why, #route.stops, math.floor(route.seconds / 60), route.stops[1] and route.stops[1].key or "none")
 end
 
@@ -310,6 +344,12 @@ function E.Refresh(why)
         if E.running or not ns.enabled then return end
         -- Fights need the frame time more. A player's own choice still counts at once.
         if A.inCombat() and not E.fresh then E.late = true; return end
+        -- Every zone below a flight says it is new. Planning from there makes no sense.
+        -- A choice counts at once when the place where the flight lands is known.
+        if A.onTaxi() then
+            takeOff()
+            if not E.fresh or not E.flying then E.landing = true; return end
+        end
         E.running, E.last_plan = true, A.now()
         local reason = E.again
         E.again = nil
@@ -338,6 +378,9 @@ function E.Tick()
     if not ns.enabled then return end
     A.after(E.TICK, E.Tick)
     learnInn()
+    if A.onTaxi() then takeOff(); E.landing = true; return end
+    E.flying = nil
+    if E.landing then E.landing = nil; E.Refresh("landed") end
     local speed = A.mountSpeed()
     if speed and speed ~= char().speed then char().speed = speed end
     if A.busy() then return end
@@ -370,6 +413,7 @@ function E.Retime(at)
     if not at then return end
     E.timed, E.timed_at = at, A.now()
     ns.Route.Time(E.route, network(), at, E.budget)
+    follow()
 end
 
 function E.Entered()

@@ -315,6 +315,9 @@ ct.test("the filters change the route, are saved, and can be reset", { failOnErr
     ctx.ok(not ns.UI.trace.frame:IsShown(), "no filter, no line")
     ns.UI.filter.buttons[1]:Click()
     ctx.eq(#ns.UI.menu.buttons, 6)
+    local heads = {}
+    for i, b in ipairs(ns.UI.menu.buttons) do if b.heading and b.heading:IsShown() then heads[#heads + 1] = i .. " " .. b.heading:GetText() end end
+    ctx.eq(table.concat(heads, ", "), "1 Show, 4 Where") -- each group has one heading
     ns.UI.menu.buttons[2]:Click(); ctx.advance(3)
     ctx.ok(ns.UI.menu.frame:IsShown(), "the menu stays open for the next filter")
     ns.UI.menu.Close()
@@ -495,6 +498,38 @@ ct.test("the tracker does not flip between the walk and the task", { failOnError
     ctx.ok(far ~= near, near)
     ctx.eq(now(6), near); ctx.eq(now(12), near)
     ctx.eq(now(30), far); ctx.eq(now(6), far)
+end)
+
+ct.test("nothing is planned from the air, and the tracker shows which step is done and which is next", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local E, U, A = ns.Engine, ns.UI, ns.Adapter
+    local air = false
+    A.onTaxi = function() return air end
+    A.busy = function() return air end
+    -- A trip with a flight in it, to a stop far away.
+    local stop = E.route.stops[1]
+    local function leg(kind, name, secs, to) return { kind = kind, name = name, secs = secs, to = to, at = { 0, -4821, -1155 } } end
+    E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { leg("walk", "Here, Somewhere", 60, "fly"), leg("fly", "There, Elsewhere", 90), leg("walk", stop.place.name, 40) } }
+    U.Refresh()
+    ctx.ok(U.hud.now:GetText():find("1. Go to the flight master at Here", 1, true), U.hud.now:GetText())
+    ctx.ok(not U.hud.was:IsShown() and U.hud.band:IsShown() and U.hud.next:GetText():find("2. Fly to There", 1, true), "current and next")
+    air = true
+    local plans, planned = 0, E.planned
+    E.OnChange(function() plans = plans + 1 end)
+    world.at = { 0, -2000, -1800 }
+    E.events.ZONE_CHANGED_NEW_AREA(); ctx.advance(20)
+    ctx.eq(E.planned, planned)
+    ctx.ok(U.hud.now:GetText():find("2. Fly to There", 1, true), "the flight is the current step: " .. U.hud.now:GetText())
+    ctx.ok(U.hud.was:GetText():find("Go to the flight master at Here", 1, true), "the walk is ticked")
+    ctx.ok(U.hud.after:GetText():find("Step 2 of", 1, true), U.hud.after:GetText())
+    -- Goals off and on again in flight: the flight stays the way there.
+    local goals = E.Enabled
+    E.Enabled = function() return false end; E.Refresh("goals"); ctx.advance(3)
+    ctx.ok(not E.failed and not E.trip, "no stop, no trip")
+    E.Enabled = goals; E.Refresh("goals"); ctx.advance(3)
+    ctx.ok(not E.failed and E.trip and E.trip.legs[1].kind == "fly", tostring(E.failed))
+    air = false; ctx.advance(12)
+    ctx.ok(E.planned ~= planned, "planned again after landing")
 end)
 
 ct.test("a loading cover shows until the first route is ready", { failOnError = true }, function(ctx)

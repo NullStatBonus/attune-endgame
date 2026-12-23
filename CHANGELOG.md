@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+- New: **The tracker follows your steps.** Finished steps stay listed with a tick, the current one stands out, and the next one shows below it. The Route tab does the same for the current stop.
+- Fixed: Entering a new zone in flight planned the route from the air, and asked for flights that are not possible from there. The route now waits until you land.
+- Fixed: The filter menu repeated its headings, and text behind it showed through.
+- Fixed: The hearthstone was not used when the game names the inn and not the town, such as Deepwater Tavern in Menethil Harbor.
+- Fixed: Waiting at a dock or crossing the sea no longer brings back the walk to the dock.
+
 ## 0.4.0
 
 - New: **Items to craft or buy.** The route has a stop at the auction house before the trip that needs them, such as Thorium Bars for the Scholomance key and Gromsblood for The Love Potion. Only items in your bags count.

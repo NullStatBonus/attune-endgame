@@ -79,10 +79,11 @@ test("a ready hearthstone is used", function()
     assert(kinds(n.Legs(IF, WS, "x")):find("^teleport"))
 end)
 test("the hearthstone finds its inn also when the name is not the flight point's", function()
-    for _, n in ipairs { "Stormwind City", "Trade District", "Ironforge", "Theramore Isle", "Goldshire", "Darnassus", "Everlook", "Feathermoon Stronghold" } do
+    for _, n in ipairs { "Stormwind City", "Trade District", "Ironforge", "Theramore Isle", "Goldshire", "Darnassus", "Everlook", "Feathermoon Stronghold", "Deepwater Tavern", "Lion's Pride Inn", "The Salty Sailor Tavern" } do
         assert(T.Inn(n, "Alliance"), n)
     end
     assert(T.Inn("Stormwind City", "Alliance")[1] == 0 and T.Inn("Theramore Isle", "Alliance")[1] == 1)
+    for part, town in pairs(ns.CityParts) do assert(T.Inn(part, "Alliance") or T.Inn(part, "Horde"), part .. " in " .. town) end
     assert(not T.Inn("Stormwind City", "Horde") and not T.Inn("Nowhere", "Alliance"))
 end)
 test("a short cooldown is waited out, a long one is not", function()
@@ -438,6 +439,39 @@ test("The Love Potion is done outside, in two places, between two visits to the 
     end)
     d.steps[base + 1] = nil
     assert(ok, err)
+end)
+test("one trip is followed from start to end, also at the dock and at sea", function()
+    local function leg(kind, name, secs) return { kind = kind, name = name, secs = secs, at = { 0, 0, 0 } } end
+    local function way(first, walk) -- the way from the n-th instruction on, as a new plan sees it
+        local all = { leg("walk", "Chillwind", walk or 60), leg("fly", "Menethil", 200), leg("walk", "Dock", 20), leg("boat", "Theramore", 180), leg("walk", "Flight master", 30), leg("fly", "Gadgetzan", 100), leg("walk", "Smith", 40) }
+        local out = {}
+        for i = first, #all do out[#out + 1] = all[i] end
+        return out
+    end
+    local trip = T.Follow(nil, "smith", way(1), 0)
+    eq(trip.now, 1); eq(#trip.legs, 7)
+    trip = T.Follow(trip, "smith", way(1, 2), 10); eq(trip.now, 2, "at the flight master the walk is done")
+    trip = T.Follow(trip, "smith", way(3), 200); eq(trip.now, 3)
+    trip = T.Follow(trip, "smith", way(4), 220); eq(trip.now, 4, "at the dock")
+    trip = T.Follow(trip, "smith", way(3), 300); eq(trip.now, 4, "at sea the dock is not asked for again")
+    trip = T.Follow(trip, "smith", way(5), 400); eq(trip.now, 5); eq(#trip.legs, 7, "all steps")
+    trip = T.Follow(trip, "smith", { leg("walk", "Smith", 3) }, 500); eq(trip.now, 7); assert(trip.there)
+    trip = T.Follow(trip, "smith", { leg("walk", "Smith", 12) }, 510); assert(trip.there, "no flipping")
+    trip = T.Follow(trip, "smith", { leg("walk", "Smith", 40) }, 520); assert(not trip.there)
+    -- A trip that starts at the dock has no walk to fall back to. After a long time the boat was missed for good.
+    local wait = T.Follow(T.Follow(nil, "smith", way(4), 0), "smith", way(3), 60); eq(wait.now, 1); eq(#wait.legs, 4); assert(wait.aboard)
+    wait = T.Follow(wait, "smith", way(3), 900); eq(#wait.legs, 5); assert(not wait.aboard)
+    -- A ride that drops out of the plan was not taken, unless the player is where it ends.
+    local far = { 0, 9000, 0 }
+    local jump = T.Follow(nil, "smith", { leg("teleport", "Inn", 10), leg("walk", "Smith", 60) }, 0, far)
+    eq(#T.Follow(jump, "smith", { leg("walk", "Smith", 900) }, 5, far).legs, 1, "no tick for a teleport nobody used")
+    eq(T.Follow(jump, "smith", { leg("walk", "Smith", 60) }, 5, { 0, 100, 0 }).now, 2)
+    -- The waypoint: the flight master until the flight begins, then where it lands. Nothing for a teleport.
+    local go = T.Follow(T.Follow(nil, "smith", way(1), 0), "smith", way(2), 5)
+    eq(T.Target(go).name, "Chillwind"); eq(T.Target(go, true).name, "Menethil")
+    assert(not T.Target(jump) or jump.now == 2)
+    trip = T.Follow(trip, "smith", { leg("teleport", "Inn", 10), leg("walk", "Smith", 60) }, 530); eq(trip.now, 1); eq(#trip.legs, 2)
+    eq(#T.Follow(trip, "other", way(6), 540).legs, 2)
 end)
 test("a teleport is kept for a leg that is worth its cooldown", function()
     eq(T.Worth(0), 0); eq(T.Worth(600), 60); eq(T.Worth(3600), 300); eq(T.Worth(86400), 300)
