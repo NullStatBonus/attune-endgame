@@ -1,34 +1,88 @@
 # Attune Endgame — Commands & Settings
 
-`/aeg` and `/attuneendgame` are the same.
+**[Overview](../README.md)** · **[Player Guide](guide.md)** · **Commands & Settings** · **[FAQ & Troubleshooting](faq.md)** · **[Changelog](../CHANGELOG.md)**
+
+---
+
+Every setting can be changed in the settings window (`/aeg settings`) or with slash commands. `/aeg` and `/attuneendgame` are the same. Changes apply to the active profile immediately.
+
+## Slash commands
 
 | Command | What it does |
 |---|---|
-| `/aeg` | Opens or closes the route window |
-| `/aeg next` | Says the next stop in chat |
-| `/aeg goals`, `/aeg done` | Opens Goals or Completed |
-| `/aeg on brd`, `/aeg off brd` | Turns one goal on or off |
-| `/aeg time 60` | Plans for 60 minutes; `0` removes the limit |
-| `/aeg settings appearance` | Opens a settings page |
-| `/aeg status`, `/aeg help` | Lists settings or commands in chat |
-| `/aeg get <key>`, `/aeg set <key> <value>` | Reads or changes a setting |
-| `/aeg demo` | Shows a sample route for 15 seconds |
-| `/aeg debug on`, `/aeg debug off` | Records a problem |
-| `/aeg log`, `/aeg log clear` | Opens the report, or clears the recording |
-| `/aeg testsettings on` | For testers: default settings until `off` |
+| `/aeg` | Opens or closes the route window. |
+| `/aeg next` | Prints the next stop and its numbered instructions in chat. |
+| `/aeg goals` | Opens the route window on the Goals tab. |
+| `/aeg done` | Opens the route window on the Completed tab. |
+| `/aeg on <goal>` | Turns one goal on (for example, `/aeg on brd`). |
+| `/aeg off <goal>` | Turns one goal off (for example, `/aeg off brd`). |
+| `/aeg time <minutes>` | Sets a session time limit in minutes. Use `0` to remove the limit. |
+| `/aeg settings [page]` | Opens settings, optionally on a specific page (`home`, `navigation`, `appearance`, `advanced`, `profiles`, or `about`). |
+| `/aeg status` | Prints the route summary, all goal keys and states, and all settings in chat. |
+| `/aeg get <key>` | Prints the current value of one setting or goal key. |
+| `/aeg set <key> <value>` | Changes one setting or goal key after checking that the value is valid. |
+| `/aeg demo` | Shows a safe sample route for 15 seconds without changing settings, steps, or waypoints. |
+| `/aeg debug on` | Starts recording diagnostic events locally. |
+| `/aeg debug off` | Stops recording diagnostic events. |
+| `/aeg log` | Opens the copyable diagnostic report window. |
+| `/aeg log clear` | Clears recorded diagnostic events after confirmation. |
+| `/aeg testsettings on` | For testers: switches to a temporary default profile without changing your own profile. |
+| `/aeg testsettings off` | For testers: restores your previous profile and deletes the temporary test profile. |
+| `/aeg help` | Prints the command list in chat. |
 
-| Key | Values | Default |
-|---|---|---|
-| `goal.<key>` | on, off (keys: `/aeg status`) | on; optional chains off |
-| `tracker` | on, off | on |
-| `login-window` | on, off | off |
-| `minimap-button` | on, off | on |
-| `toast` | on, off | on |
-| `party` | on, off | on |
-| `waypoint` | on, off | on |
-| `navigation` | auto, tomtom, waypointui, native | auto |
-| `teleports`, `boats` | on, off | on |
-| `tracker.scale` | 50 to 200 | 100 |
-| `tracker.background-opacity` | 0 to 100 | 80 |
-| `tracker.text-opacity` | 20 to 100 | 100 |
-| `tracker.locked` | on, off | off |
+---
+
+## Settings keys (`/aeg get` and `/aeg set`)
+
+Use `/aeg get <key>` to read a value and `/aeg set <key> <value>` to change it. Boolean keys accept `on`/`off` or `true`/`false`.
+
+| Key | Valid values | Default | What it controls |
+|---|---|---|---|
+| `tracker` | `on`, `off` | `on` | Shows or hides the on-screen tracker. |
+| `toast` | `on`, `off` | `on` | Shows a short toast when the next stop changes (never in combat). |
+| `party` | `on`, `off` | `on` | Shares which dungeons and raids you still need with your group. |
+| `login-window` | `on`, `off` | `off` | Opens the route window automatically when you enter the game. |
+| `minimap-button` | `on`, `off` | `on` | Shows or hides the minimap button. |
+| `waypoint` | `on`, `off` | `on` | Sets a waypoint to the next place you need to walk to. |
+| `navigation` | `auto`, `tomtom`, `waypointui`, `native` | `auto` | Preferred waypoint provider. Falls back to other available providers if unavailable. |
+| `teleports` | `on`, `off` | `on` | Includes hearthstone, class teleports, and owned teleport items in route planning. |
+| `boats` | `on`, `off` | `on` | Includes boats and zeppelins in route planning. |
+| `show.attunements` | `on`, `off` | `on` | Plans attunement and key chains. |
+| `show.dungeon-quests` | `on`, `off` | `on` | Plans dungeon quests. |
+| `show.raid-quests` | `on`, `off` | `on` | Plans raid quests and optional chains. |
+| `show.where` | `both`, `outside`, `inside` | `both` | `outside`: only quests you can finish without entering a dungeon or raid. `inside`: dungeon and raid runs, and every step they need. |
+| `theme` | `black`, `classic`, `hearthforge`, `frostguard`, `wildgrove`, `arcane-spire`, `tidecaller` | `black` | Colors of the tracker and every window. |
+| `tracker.scale` | `50` to `200` | `100` | Size of the tracker and windows in percent. The settings window changes size when you open it again. |
+| `tracker.background-opacity` | `0` to `100` | `80` | Background opacity of the tracker and windows in percent (`0` draws no background). |
+| `tracker.text-opacity` | `20` to `100` | `100` | Text opacity of the tracker and the route window in percent. |
+| `tracker.locked` | `on`, `off` | `off` | Prevents dragging the tracker when on. |
+| `goal.<key>` | `on`, `off` | `on` (`off` for optional chains) | Enables or disables one dungeon, raid, key, or optional chain. |
+
+### Goal keys
+
+Run `/aeg status` to see every goal key and its current state. The goal keys are:
+
+- **Dungeons (default `on`):** `st`, `brd`, `lbrs`, `ubrs`, `dm`, `scholo`, `strat`, `blackmaw`, `shaper`
+- **Raids (default `on`; unopened raids are not routed until open):** `ony`, `barrow`, `hyjal`, `mc`, `bwl`, `zg`, `aq20`, `aq40`, `naxx`
+- **Keys (default `on`):** `brdkey`, `scholokey`
+- **Optional chains (default `off`):** `quintessence`, `set2`
+
+Example:
+
+```text
+/aeg set tracker.background-opacity 60
+/aeg set goal.set2 on
+```
+
+---
+
+## Settings window
+
+Open settings with `/aeg settings`, by right-clicking the minimap button, by clicking the gear icon on the tracker, by clicking the gear next to the close button of the route window, or under **Options > AddOns > Attune Endgame**. The header displays the active profile name.
+
+- **Home.** Toggles for **Show the tracker**, **Open the route window at login**, **Show the minimap button**, **Tell me when the next stop changes**, and **Share needs with my party**. Also summarizes disabled goals and provides a **Choose goals** button.
+- **Navigation.** Toggles **Point to the next place**, chooses the **Waypoint** provider (`Automatic`, `TomTom`, `WaypointUI`, `Game waypoint`), toggles **Hearthstone and other teleports** and **Boats and zeppelins**, and reports how many flight points are known on the current character.
+- **Appearance.** Chooses the **Theme**, and controls tracker lock, scale (`50`–`200`), background opacity (`0`–`100`), text opacity (`20`–`100`), interactive **Move**, and **Reset position**.
+- **Advanced.** Toggles diagnostic **Recording**, opens the **Debug report** copy window, and offers **Clear** (with confirmation) to erase recorded entries.
+- **Profiles.** Switch between your character profile and **Default**, create a new profile (up to 50 characters, no `|` or control characters), copy from an existing profile, reset the active profile, or delete an unused named profile.
+- **About.** The **About** tab shows the addon version, getting-started text, and embedded vs. active library versions. The **CLI** tab lists the slash commands.

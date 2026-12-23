@@ -1,0 +1,223 @@
+# Guardrails: each lesson from building and playtesting, as a rule on the facts of tools/guard_facts.py.
+# deny blocks. Run with: make guard. Tests: conftest verify --policy policy
+package main
+
+import rego.v1
+
+# G0: a missing or misshapen fact blocks, so that no rule passes on nothing.
+shape := {
+	"toc": "object", "lua_files": "array", "changelog_top": "string", "change": "object", "pins": "array", "agents_checkthat": "string",
+	"private": "array", "copied": "array", "game_calls": "object", "names": "array", "credits": "array", "quests": "object",
+	"settings": "object", "tests": "array", "planner": "object", "real": "string",
+}
+
+deny contains msg if {
+	some key, type in shape
+	type_name(object.get(input, key, null)) != type
+	msg := sprintf("G0: fact %s is missing or is not an %s. Fix tools/guard_facts.py.", [key, type])
+}
+
+deny contains msg if {
+	some path in [["quests", "rows"], ["planner", "cold", "stretch"], ["planner", "warm", "stretch"], ["planner", "warm", "total"], ["change", "files"], ["toc", "Vanilla", "files"], ["toc", "Camelot", "files"]]
+	object.get(input, path, null) == null
+	msg := sprintf("G0: fact %s is missing. Fix tools/guard_facts.py.", [concat(".", path)])
+}
+
+# G1: places. The route once sent the player to accept a quest and knew nothing of the hand-in in another city (#11).
+# These quests have no known hand-in. Remove one from the list when its place is found. Do not add one to get a green run.
+no_hand_in := {"95790"}
+
+deny contains msg if {
+	some id in input.quests.wanted
+	not input.quests.rows[id]
+	msg := sprintf("G1: quest %s has no row in Data/Quests.lua. Run tools/build_quests.py.", [id])
+}
+
+deny contains msg if {
+	some id, row in input.quests.rows
+	object.get(row, "give", false) != true
+	not id in no_hand_in
+	msg := sprintf("G1: quest %s has no hand-in place. Find it, or the route ends in the wrong city.", [id])
+}
+
+deny contains msg if {
+	some id in no_hand_in
+	object.get(input.quests.rows, [id, "give"], false) == true
+	msg := sprintf("G1: quest %s has a hand-in place now. Remove it from no_hand_in.", [id])
+}
+
+deny contains "G1: Data/Quests.lua was edited by hand. Change tools/build_quests.py and run it." if {
+	object.get(input.quests, "untouched", false) != true
+}
+
+# G2: planning must not freeze the game (#8). Instructions between two pauses, and for a whole plan with a kept network.
+stretch_limit := {"cold": 100000, "warm": 100000}
+
+deny contains msg if {
+	some round, limit in stretch_limit
+	input.planner[round].stretch > limit
+	msg := sprintf("G2: %d instructions between two pauses in a %s plan. The limit is %d. Add a pause.", [input.planner[round].stretch, round, limit])
+}
+
+deny contains msg if {
+	input.planner.warm.total > 10000000
+	msg := sprintf("G2: a plan costs %v instructions. The limit is 10000000.", [input.planner.warm.total])
+}
+
+# G10: invented data hides what Attune's own rows do. Version 0.2.0 could not plan at all because of five rows (#18).
+deny contains msg if {
+	not input.real in {"passed", "no Attune in CI"}
+	msg := sprintf("G10: whole routes on the installed Attune: %v. Run: make real ATTUNE=<folder>.", [input.real])
+}
+
+# G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
+lessons := {
+	"#7 a new time limit shows at once": "a time limit shows at once, also in combat",
+	"#9 the tracker names place and dungeon": "tracker and route name the place and the dungeon, and the map icon opens the route",
+	"#11 accept, objectives and hand-in are separate places": "a quest with one step in Attune is accepted, done and handed in at three places",
+	"#11 steps of many quests are mixed": "steps of different quests are mixed when that saves travel",
+	"#11 the need decides the priority, not the place": "an attunement step inside a dungeon still counts as attunement",
+	"#11 attunement, then dungeon, then raid": "attunements come before dungeon quests that are out of the way",
+	"#11 a real hand-in beats the data": "a learned hand-in replaces the data",
+	"#12 the quest log limit": "the quest log limit is counted along the route",
+	"#13 faction, level and reputation": "quests wait for level, reputation and the right faction",
+	"#14 filters": "outside only and inside only",
+	"#17 a full log must not cause more dungeon runs": "a nearly full log collects for one dungeon at a time",
+	"#17 never away from where the player stands": "the current stop is dropped when the best stop is right here",
+	"#17 no run before quests of other chains": "quests of another chain wait for the same run",
+	"#17 the hearthstone is kept for the big saving": "a teleport is kept for a leg that is worth its cooldown",
+	"#18 a row of Attune without a spot": "a quest giver without a spot does not stop the plan",
+	"#19 controls stay inside the window": "filters and the other controls stay inside the window",
+	"#20 quests that come before another": "a quest waits for the quest that must be handed in before it",
+	"#22 quests from a drop": "a quest from a drop is taken where the item drops, not from the one who takes it in",
+	"#22 a drop is killed, looted and used": "a quest from a drop says kill, loot and use",
+	"#28 menus close with the mouse": "a menu closes on its button and on a click outside",
+	"#27 one trip is followed": "one trip is followed from start to end, also at the dock and at sea",
+	"#27 nothing is planned from the air": "nothing is planned from the air, and the tracker shows which step is done and which is next",
+	"#26 items before the trip": "crafted and bought items get a stop at the auction house before the trip that needs them",
+	"#26 the bank is not enough": "items to craft or buy are named with what is in the bags, and the bank is not enough",
+	"#25 the hearthstone finds its inn": "the hearthstone finds its inn also when the name is not the flight point's",
+	"#25 an unknown inn is explained": "a hearthstone with an unknown inn is explained, and standing there teaches it",
+	"#24 one calm header on every screen": "the header card is on every screen, with the cog by the close button",
+	"#23 the checklist skips ways not taken": "the checklist skips ways not taken and finds quests that goals share",
+	"#23 say when a dungeon can be entered": "a dungeon says ready to enter once its quests are collected",
+	"#20 no flip at the edge of the detour limit": "the stop on the way does not drop out at the edge of the detour limit",
+	"#20 no circle of quests": "quests that wait for one another do not stop the plan",
+	"#20 near people keep their order": "people near one another do not swap places",
+	"#20 the old order stays possible": "the order seen before never strands a stop or overfills the log",
+	"#20 the stop right here comes first": "an open stop right here comes before the way to another",
+	"#20 the tracker does not flip": "the tracker does not flip between the walk and the task",
+	"#20 a loading cover until the route is ready": "a loading cover shows until the first route is ready",
+	"#19 steps say where a person is": "numbered steps say where a person is",
+	"#17 no shortcut through Riverglades": "Theramore to the Blasted Lands goes by Booty Bay, not Gadgetzan",
+	"#19 windows keep their place": "windows come back where they were after a reload",
+	"#19 every window follows Appearance": "every window follows the appearance settings and the theme",
+	"#17 a full log hands in first": "a full log hands in before it accepts, and a short talk quest needs a free place",
+	"#17 windows never stop inside a plan": "windows may ask for times while a plan is under way",
+	"#17 a dungeon quest ends in its dungeon": "a dungeon quest without a known hand-in ends in the dungeon",
+}
+
+deny contains msg if {
+	some lesson, test in lessons
+	not test in input.tests
+	msg := sprintf("G3: the test for lesson %q is gone: %q", [lesson, test])
+}
+
+# G4: plain Lua stays plain, so it can be tested without the game.
+plain := {"Travel.lua", "Chains.lua", "Route.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Instances.lua"}
+
+deny contains msg if {
+	some path in plain
+	calls := object.get(input.game_calls, path, ["file not found"])
+	count(calls) > 0
+	msg := sprintf("G4: %s calls the game: %s. Use Adapter.lua.", [path, concat(", ", calls)])
+}
+
+# G5: the repository is public. No private details, no character names outside the adapter.
+deny contains msg if {
+	some path in input.private
+	msg := sprintf("G5: %s holds a home path or an email address. Remove it.", [path])
+}
+
+deny contains msg if {
+	some path in input.names
+	path != "Adapter.lua"
+	msg := sprintf("G5: %s reads a character name. Only Adapter.lua may.", [path])
+}
+
+# G6: other people's work. Nothing from Attune, and a visible credit for the quest places.
+deny contains msg if {
+	some path in input.copied
+	msg := sprintf("G6: %s looks like a copy of Attune's data. Attune has no license.", [path])
+}
+
+deny contains msg if {
+	some path in ["THIRD_PARTY.md", "README.md", "docs/listing.md", "AttuneEndgame/Settings.lua"]
+	not path in input.credits
+	msg := sprintf("G6: %s does not credit metaforge.app for the quest places.", [path])
+}
+
+# G7: CheckThat is one pin, by commit, with its version.
+deny contains "G7: ci.yml and release.yml need one CheckThat pin each, and the same one." if {
+	{p.file | some p in input.pins} != {"ci.yml", "release.yml"}
+}
+
+deny contains "G7: ci.yml and release.yml need one CheckThat pin each, and the same one." if {
+	count({[p.sha, p.version] | some p in input.pins}) != 1
+}
+
+deny contains msg if {
+	some p in input.pins
+	not regex.match(`^[0-9a-f]{40}$`, p.sha)
+	msg := sprintf("G7: %s pins CheckThat to %s. Use the full commit SHA.", [p.file, p.sha])
+}
+
+deny contains msg if {
+	some p in input.pins
+	p.version != input.agents_checkthat
+	msg := sprintf("G7: %s says CheckThat v%s, AGENTS.md says %s.", [p.file, p.version, input.agents_checkthat])
+}
+
+# G8: both clients load the same files, and every file is loaded.
+deny contains "G8: the two TOC files list different files or versions." if input.toc.Vanilla != input.toc.Camelot
+
+deny contains msg if {
+	some path in input.lua_files
+	not path in input.toc.Camelot.files
+	msg := sprintf("G8: %s is in no TOC file.", [path])
+}
+
+# G9: what the player gets is written down.
+addon_changed if {
+	some path in input.change.files
+	startswith(path, "AttuneEndgame/")
+}
+
+deny contains msg if {
+	addon_changed
+	some path in ["CHANGELOG.md", "openspec/specs/"]
+	not touched(path)
+	msg := sprintf("G9: the addon changed, %s did not.", [path])
+}
+
+touched(prefix) if {
+	some path in input.change.files
+	startswith(path, prefix)
+}
+
+deny contains msg if {
+	addon_changed
+	input.change.base_version == input.toc.Camelot.version
+	msg := sprintf("G9: the addon changed, and its version is still %s.", [input.change.base_version])
+}
+
+deny contains msg if {
+	input.changelog_top != input.toc.Camelot.version
+	msg := sprintf("G9: the newest changelog entry is %s, the version is %s.", [input.changelog_top, input.toc.Camelot.version])
+}
+
+deny contains msg if {
+	some key, documented in input.settings
+	documented != true
+	msg := sprintf("G9: setting %s is not in docs/commands.md.", [key])
+}

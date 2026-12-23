@@ -22,6 +22,8 @@ jobs:
           path: .checkthat
       - run: .checkthat/tools/ct setup
       - run: make check test plan CT=$PWD/.checkthat/tools/ct
+      - run: sh .github/install-conftest.sh
+      - run: GATE_BASE=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || git rev-list --max-parents=0 HEAD) make guard
       - name: The tag matches both TOC files
         run: |
           for c in Vanilla Camelot; do grep -qx "## Version: ${GITHUB_REF_NAME#v}" "AttuneEndgame/AttuneEndgame_$c.toc"; done

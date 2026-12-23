@@ -33,11 +33,42 @@ ns.Instances = {
     { key = "scholokey", kind = "key", name = "Scholomance Key", levels = "58-60", attune = { Alliance = "150", Horde = "140" } },
 
     { key = "quintessence", kind = "extra", name = "Aqual Quintessence", levels = "60", attune = { Alliance = "80", Horde = "80" }, optional = true },
-    { key = "set2", kind = "extra", name = "Dungeon Set 2", levels = "60", classSets = true, optional = true },
+    { key = "set2", kind = "extra", name = "Dungeon Set 2", title = "Dungeon Set 2 (Tier 0.5)", levels = "60", classSets = true, optional = true },
 }
 
 -- Attune places that are not a map of their own: { continent, x, y }.
 ns.Places = { ["Blackrock Mountain"] = { 0, -7494, -1123 } }
+
+-- Inns in places without a flight master, by the name the game gives them: { uiMapID, x, y }.
+ns.Inns = {
+    Goldshire = { 1429, 0.438, 0.658 }, Kharanos = { 1426, 0.474, 0.525 }, Dolanaar = { 1438, 0.556, 0.598 }, Darnassus = { 1457, 0.674, 0.156 },
+    Brill = { 1420, 0.617, 0.520 }, ["Razor Hill"] = { 1411, 0.515, 0.416 }, ["Bloodhoof Village"] = { 1412, 0.466, 0.611 },
+}
+-- The game names the inn or the part of a city where the hearthstone is set. This is the town it is in.
+ns.CityParts = {
+    ["Deepwater Tavern"] = "Menethil Harbor", ["Stoutlager Inn"] = "Thelsamar", ["Lakeshire Inn"] = "Lakeshire", ["Scarlet Raven Tavern"] = "Darkshire",
+    ["The Salty Sailor Tavern"] = "Booty Bay", ["Salty Sailor Tavern"] = "Booty Bay", ["The Broken Keel Tavern"] = "Ratchet", ["Broken Keel Tavern"] = "Ratchet",
+    ["Lion's Pride Inn"] = "Goldshire", ["Thunderbrew Distillery"] = "Kharanos", ["Gallows' End Tavern"] = "Brill", ["Wildhammer Keep"] = "Aerie Peak",
+    ["Trade District"] = "Stormwind", ["The Gilded Rose"] = "Stormwind", ["The Commons"] = "Ironforge", ["The Stonefire Tavern"] = "Ironforge",
+    ["Craftsmen's Terrace"] = "Darnassus", ["Valley of Strength"] = "Orgrimmar", ["The Trade Quarter"] = "Undercity" }
+
+-- What the player gets before the trip: "craft" is made by a profession, "gather" is found or disenchanted. The auction house has both.
+ns.Goods = {
+    [12359] = "craft", [8846] = "gather", [16006] = "craft", [16203] = "gather", [13423] = "craft", [11371] = "craft", [12810] = "craft",
+    [14342] = "craft", [15407] = "craft", [14344] = "gather", [20520] = "gather",
+    [13512] = "craft",
+}
+-- What a quest asks for that its own chain does not name: goods = { { item, count } }, gold in copper.
+-- late: the goods are for the hand-in only. fetch: { item, count, uiMapID, x, y } found at a second place while the quest is open.
+ns.Needs = {
+    [5801] = { goods = { { 12359, 2 } } }, [5802] = { goods = { { 12359, 2 } } }, [4201] = { goods = { { 8846, 4 } }, late = true, fetch = { 11405, 10, 1447, 56.7, 79.8 } },
+    [5514] = { gold = 150000 }, [5538] = { gold = 150000 },
+}
+-- Auction houses by the name of their flight point: { uiMapID, x, y }. The first is used unless the hearthstone is set to another.
+ns.Markets = {
+    Alliance = { { "Ironforge", 1455, 25.8, 74.5 }, { "Stormwind", 1453, 53.6, 59.8 } },
+    Horde = { { "Orgrimmar", 1454, 55.6, 62.7 }, { "Undercity", 1458, 64.0, 37.0 } },
+}
 
 -- Ways to jump. item or spell id, cast seconds, full cooldown, and where it lands (hearth: the player's inn).
 ns.Teleports = {

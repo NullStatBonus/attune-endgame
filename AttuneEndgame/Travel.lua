@@ -8,8 +8,41 @@ T.FLY, T.SAIL = 32, 30 -- yards a second
 T.WIND = 1.25 -- roads are longer than a straight line
 T.BOARD = 8 -- talking to a flight master
 T.TRAM = { { 0, -8346, 514, "Stormwind" }, { 0, -4840, -1330, "Ironforge" }, ride = 75, wait = 60 }
-T.WORTH = 60 -- a teleport with a cooldown must save this much
+-- What a teleport must save: a twelfth of its cooldown, so that a small gain now does not cost a big one later.
+function T.Worth(cooldown) return cooldown > 0 and math.max(60, math.min(300, cooldown / 12)) or 0 end
 local INF = math.huge
+
+-- The game shows only the flight points of the continent the player is on. At level 60 the points of a
+-- continent whose flight map was never opened count as known; one opened map there replaces the guess.
+T.MAX = 60
+T.RARE = { [559] = true } -- Summit of Eternity: not assumed
+function T.Known(mine, level)
+    if (level or 0) < T.MAX then return mine or {} end
+    local out, seen = {}, {}
+    for id in pairs(mine or {}) do
+        out[id] = true
+        if ns.TravelData.nodes[id] then seen[ns.TravelData.nodes[id][1]] = true end
+    end
+    for id, n in pairs(ns.TravelData.nodes) do if not seen[n[1]] and not T.RARE[id] then out[id] = true end end
+    return out
+end
+
+-- Where a hearthstone lands, from the name of the inn's place: a town without a flight master, else the flight point there.
+-- The game and the flight points do not always agree: Stormwind City is Stormwind, Theramore Isle is Theramore.
+function T.Inn(name, faction)
+    name = ns.CityParts[name] or name
+    local town = ns.Inns[name]
+    if town then return T.ToWorld(town[1], town[2], town[3]) end
+    local side, near = faction == "Horde" and "H" or "A", nil
+    for _, n in pairs(ns.TravelData.nodes) do
+        if n[4] == side or n[4] == "B" then
+            local own = n[5]:match("^[^,]+")
+            if own == name then return n end
+            if #own >= 6 and name:sub(1, #own + 1) == own .. " " then near = n end
+        end
+    end
+    return near
+end
 
 -- Ground that cannot be reached on foot from the rest of its continent.
 function T.Region(p)
@@ -17,8 +50,12 @@ function T.Region(p)
         if p[2] > 8350 and p[3] > 300 then return "teldrassil" end
         if p[2] < -3900 and p[2] > -4900 and p[3] > 2900 then return "sardor" end
     end
+    -- The east of Riverglades, with its port and both keeps. Hills close it off: see T.GATES.
+    if p[1] == 0 and p[2] > -9700 and p[2] < -6467 and p[3] < -4600 then return "riverglades" end
     return p[1]
 end
+-- Its roads to Redridge and to the Badlands, on map 2548.
+T.GATES = { { 0.157, 0.692 }, { 0.321, 0.299 } }
 
 function T.Distance(a, b)
     if a[1] ~= b[1] then return INF end
@@ -49,6 +86,53 @@ function T.Centre(map)
     return T.ToWorld(map, 0.5, 0.5)
 end
 
+-- Follows one trip: the instructions as they were at the start, and the number of the current one.
+-- trip: { key, legs, now, since, there } or nil. fresh: the way from here, where the player is now. clock: seconds, any clock.
+T.ABOARD = 600 -- seconds a player may be at sea or wait at a dock without falling back to the walk before it
+T.ARRIVED = 600 -- yards from where a ride ends that prove it was taken
+local CROSSING = { boat = true, zeppelin = true, tram = true }
+function T.Follow(trip, key, fresh, clock, here)
+    local legs = {}
+    for i, leg in ipairs(fresh) do if i == #fresh or leg.kind ~= "walk" or leg.secs >= 5 then legs[#legs + 1] = leg end end
+    local last = legs[#legs]
+    if not last then return end
+    -- The rest of the trip is still the same: this is where the player is in it. One walk more at the start can be the way back to a dock.
+    local at = trip and trip.key == key and #trip.legs - #legs + 1 or -1
+    for i = 1, at >= 0 and #legs or 0 do
+        local old = trip.legs[at + i - 1]
+        if not old and legs[i].kind ~= "walk" or old and (old.kind ~= legs[i].kind or old.name ~= legs[i].name) then at = -1; break end
+    end
+    local aboard = at >= 0 and CROSSING[trip.legs[trip.now].kind] and at == trip.now - 1 and clock - trip.since < T.ABOARD
+    -- A ride that was left out was only taken when the player is where it ends.
+    local ride
+    for i = trip and at > trip.now and trip.now or 1, trip and at > trip.now and at - 1 or 0 do
+        local kind = trip.legs[i].kind
+        if kind ~= "walk" and kind ~= "wait" then ride = trip.legs[i] end
+    end
+    if ride and here and T.Distance(ride.at, here) > T.ARRIVED then at = -1 end
+    if at < 1 and not aboard then trip, at = { key = key, legs = legs, now = 1, since = clock, near = #legs == 1 and last.secs < 5 or nil }, 1 end
+    trip.aboard = aboard or nil
+    if at ~= trip.now and not aboard then trip.now, trip.since = at, clock end
+    for i, leg in ipairs(legs) do if trip.legs[#trip.legs - #legs + i] then trip.legs[#trip.legs - #legs + i] = leg end end -- the newest times
+    -- Arrived. The walk only comes back when the player really leaves: no flipping at the edge.
+    if trip.now == #trip.legs and last.kind == "walk" then
+        if last.secs < 5 then trip.there = true elseif last.secs > 20 then trip.there, trip.near = nil, nil end
+    else trip.there = nil end
+    return trip
+end
+
+-- What the waypoint marks for the current instruction: the way to a flight master or a dock until the ride has begun, then where it ends.
+function T.Target(trip, flying)
+    for i = trip.now, #trip.legs do
+        local leg = trip.legs[i]
+        if leg.kind == "teleport" then return end
+        if leg.kind ~= "wait" then
+            local before = i == trip.now and leg.kind ~= "walk" and not flying and not trip.aboard and trip.legs[i - 1]
+            return before and before.kind == "walk" and before or leg, i == #trip.legs
+        end
+    end
+end
+
 -- o: faction "Alliance"/"Horde", known = { [taxi node] = true }, speed (yards a second),
 --    teleports = { { name, at, cast, cooldown, ready } } with ready = seconds until usable.
 function T.New(o)
@@ -57,6 +141,9 @@ function T.New(o)
     local speed = o.speed or 11.2
     local nodes, edges, taxi = {}, {}, {}
 
+    local gates = {}
+    for i, g in ipairs(T.GATES) do gates[i] = T.ToWorld(2548, g[1], g[2]) end
+
     local function add(at, name, kind)
         nodes[#nodes + 1] = { at[1], at[2], at[3], name = name, kind = kind, region = T.Region(at) }
         edges[#nodes] = {}
@@ -64,8 +151,12 @@ function T.New(o)
     end
     local function link(a, b, kind, secs) edges[a][#edges[a] + 1] = { b, secs, kind } end
     local function walk(a, b)
-        if (a.region or T.Region(a)) ~= (b.region or T.Region(b)) then return INF end
-        return T.Distance(a, b) * T.WIND / speed
+        local from, to = a.region or T.Region(a), b.region or T.Region(b)
+        if from == to then return T.Distance(a, b) * T.WIND / speed end
+        if not (from == "riverglades" and to == 0 or from == 0 and to == "riverglades") then return INF end
+        local best = INF
+        for _, g in ipairs(gates) do best = math.min(best, T.Distance(a, g) + T.Distance(g, b)) end
+        return best * T.WIND / speed
     end
 
     local D = ns.TravelData
@@ -95,13 +186,16 @@ function T.New(o)
     link(a, b, "tram", T.TRAM.ride + T.TRAM.wait)
     link(b, a, "tram", T.TRAM.ride + T.TRAM.wait)
 
-    -- Shortest times from a point to every node.
-    local vectors = {}
+    -- The planner lends its pause, for its own coroutine only. Windows ask for times too, and must not yield.
+    function self.Slice(pause) self.pause, self.owner = pause, coroutine.running() end
+
+    -- Shortest times from a point to every node. Kept per point table, so later plans reuse them.
+    local vectors = setmetatable({}, { __mode = "k" })
     local function vector(p)
-        local key = p[1] .. ":" .. math.floor(p[2] + 0.5) .. ":" .. math.floor(p[3] + 0.5)
-        local v = vectors[key]
+        local v = vectors[p]
         if v then return v end
-        v = { dist = {}, prev = {}, kind = {} }
+        v = { dist = {}, prev = {}, kind = {},
+            best = setmetatable({}, { __mode = "k" }), last = setmetatable({}, { __mode = "k" }) }
         local closed = {}
         for i, n in ipairs(nodes) do v.dist[i], v.kind[i] = walk(p, n), "walk" end
         while true do
@@ -111,6 +205,7 @@ function T.New(o)
             end
             if not at then break end
             closed[at] = true
+            if self.pause and coroutine.running() == self.owner then self.pause() end
             local function relax(to, secs, kind)
                 if low + secs < v.dist[to] then v.dist[to], v.prev[to], v.kind[to] = low + secs, at, kind end
             end
@@ -119,18 +214,20 @@ function T.New(o)
                 if not closed[i] then relax(i, walk(nodes[at], n), "walk") end
             end
         end
-        vectors[key] = v
+        vectors[p] = v
         return v
     end
 
     -- Seconds from p to q without teleports, and the node the last walk starts at (nil: walk all the way).
     local function ground(p, q)
-        local best, last = walk(p, q), nil
         local v = vector(p)
+        if v.best[q] then return v.best[q], v.last[q] end
+        local best, last = walk(p, q), nil
         for i, n in ipairs(nodes) do
             local secs = v.dist[i] + walk(n, q)
             if secs < best then best, last = secs, i end
         end
+        v.best[q], v.last[q] = best, last
         return best, last
     end
 
@@ -171,7 +268,7 @@ function T.New(o)
         for i, t in ipairs(self.teleports) do
             local wait = state and math.max(0, state.ready[i] - state.clock) or t.ready or 0
             local secs = wait + t.cast + (ground(t.at, q))
-            if secs + (t.cooldown > 0 and T.WORTH or 0) < best then best, use = secs, i end
+            if secs + T.Worth(t.cooldown) < best then best, use = secs, i end
         end
         return best, use
     end

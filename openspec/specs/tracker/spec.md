@@ -6,14 +6,21 @@ Show the one thing to do now on the screen, with what comes after it.
 ## Requirements
 
 ### Requirement: The current instruction is most prominent
-The tracker SHALL show the numbered current stop, its place, the travel time, one instruction to do now, the step count and what comes next.
+The tracker SHALL show the numbered current stop, its place with coordinates when they are exact, the dungeons and raids it is for, the travel time, one instruction to do now, the step count and what comes next.
 
 #### Scenario: Several steps
 - **WHEN** the stop has four steps
 - **THEN** the first is shown large, with "Step 1 of 4"
 
+### Requirement: The tracker opens the full route
+The tracker SHALL have an icon that opens the Route tab.
+
+#### Scenario: Open the route
+- **WHEN** the player clicks the map icon
+- **THEN** the route window opens on the Route tab
+
 ### Requirement: Every state has a sentence
-The tracker SHALL explain a finished route, unreadable Attune data, unknown flight points, and a time limit with no room left, each with a next action.
+While the first route is worked out, the tracker and the route window SHALL show a loading cover for at most 15 seconds. The tracker SHALL not appear before the game has its final scale. The tracker SHALL explain a finished route, a failed update, unreadable Attune data, unknown flight points, and a time limit with no room left, each with a next action.
 
 #### Scenario: Time is up
 - **WHEN** no stop fits the time limit
@@ -32,3 +39,14 @@ When enabled, a short toast SHALL name the new next stop. It SHALL NOT appear in
 #### Scenario: In combat
 - **WHEN** the next stop changes during combat
 - **THEN** no toast appears
+
+### Requirement: One trip is followed from start to end
+The tracker SHALL number the instructions of the current stop once and follow them. Finished steps SHALL stay with a tick, the current step SHALL stand out, and the next one SHALL show below it. The Route tab SHALL show the same for the current stop, with every finished step. The route SHALL NOT be planned from a point in the air: the flight is the current step until it lands. At a dock or at sea the crossing SHALL stay the current step.
+
+#### Scenario: Flying over another zone
+- **WHEN** the player enters a new zone during a flight
+- **THEN** the flight stays the current step and no other instruction replaces it
+
+#### Scenario: One of two tasks done
+- **WHEN** the player finishes one of two tasks at a stop
+- **THEN** the finished one stays with a tick and the other one stands out

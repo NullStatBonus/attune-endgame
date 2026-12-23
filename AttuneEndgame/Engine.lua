@@ -4,9 +4,12 @@ local E = { listeners = {} }
 ns.Engine = E
 local A = ns.Adapter
 
-E.MOVED = 150 -- yards before a new plan
+E.MOVED = 150 -- yards before the times are refreshed
+E.FAR = 600 -- yards before the order is planned again, at most every E.REST seconds
+E.REST, E.JUMP = 30, 2000 -- a jump this far, such as a teleport, does not wait
+E.AGE = 60 -- seconds before the times are refreshed for a player who stands still
 E.TICK = 5
-E.SLICE = 6 -- milliseconds of planning a frame
+E.SLICE = 2 -- milliseconds of planning a frame
 
 local function log(...) if ns.Log then ns.Log(...) end end
 local function char() return ns.db.char end
@@ -28,15 +31,15 @@ function E.SetEnabled(key, on)
     E.Refresh("goals")
 end
 
--- Sets every step of a stop aside: for some seconds, or until the player brings it back.
-function E.Skip(stop, seconds, name)
+-- Sets every step of a stop aside for some seconds. The player can bring it back earlier.
+function E.Snooze(stop, seconds, name)
     char().skip = char().skip or {}
     for _, step in ipairs(stop.steps) do
-        char().skip[step.same] = { till = seconds and time() + seconds or nil, name = name, stop = stop.key }
+        char().skip[step.same] = { till = time() + seconds, name = name, stop = stop.key }
     end
     E.Refresh("skip")
 end
-function E.Unskip(key)
+function E.Wake(key)
     for same, s in pairs(char().skip or {}) do if s.stop == key then char().skip[same] = nil end end
     E.Refresh("skip")
 end
@@ -44,39 +47,52 @@ end
 function E.Aside()
     local out, seen = {}, {}
     for _, s in pairs(char().skip or {}) do
-        if not seen[s.stop] then seen[s.stop] = true; out[#out + 1] = { key = s.stop, name = s.name, till = s.till } end
+        if s.till and not seen[s.stop] then seen[s.stop] = true; out[#out + 1] = { key = s.stop, name = s.name, till = s.till } end
     end
     table.sort(out, function(a, b) return a.key < b.key end)
     return out
 end
 function E.Pin(key) char().pin = key; E.Refresh("pin") end
-function E.Budget(minutes) E.budget = minutes and minutes * 60 or nil; E.Refresh("budget") end
+-- The order stays the same, so the limit shows at once, also in combat.
+function E.Budget(minutes)
+    E.budget = minutes and minutes > 0 and minutes * 60 or nil
+    log("time limit: %s", tostring(minutes))
+    if E.route then
+        -- Cooldowns ran on since the last plan. In combat the game may hide them.
+        if not E.running and not A.inCombat() then E.Retime(E.last) end
+        ns.Route.Fit(E.route, E.budget)
+    end
+    changed()
+end
 
 local function skipped()
     local out = {}
     for same, s in pairs(char().skip or {}) do
-        if not s.till or s.till > time() then out[same] = true else char().skip[same] = nil end
+        -- Before 0.3.0 a stop could be set aside for good. Those come back.
+        if s.till and s.till > time() then out[same] = true else char().skip[same] = nil end
     end
     return out
 end
 
--- Where the hearthstone lands: a saved inn, else a flight point with the same name.
+-- Where the hearthstone lands: a saved inn, else the place with that name.
 local function inn()
     local name = A.bindLocation()
     if not name then return end
     local saved = shared().inns and shared().inns[name]
     if saved then return saved, name end
-    local side = A.faction() == "Horde" and "H" or "A"
-    for _, n in pairs(ns.TravelData.nodes) do
-        if (n[4] == side or n[4] == "B") and n[5]:match("^[^,]+") == name then return { n[1], n[2], n[3] }, name end
-    end
-    return nil, name
+    return ns.Travel.Inn(name, A.faction()), name
 end
 
 local function teleports()
     local out, home, homeName = {}, inn()
     for _, t in ipairs(ns.Teleports) do
         local ready = A.teleportReady(t)
+        if t.item and t.hearth then
+            local text = ("%s, %s, %s"):format(tostring(homeName), home and "place known" or "place unknown", ready and ("ready in %d min"):format(ready / 60) or "not usable")
+            if text ~= E.hearth then E.hearth = text; log("hearthstone: %s", text) end
+            -- The player should know why the hearthstone is never used.
+            if ready and homeName and not home then E.lost_inn = homeName end
+        end
         local at = t.hearth and home or t.at
         if ready and at then
             out[#out + 1] = { item = t.item, spell = t.spell, cast = t.cast, cooldown = t.cooldown, ready = ready, at = at,
@@ -84,6 +100,29 @@ local function teleports()
         end
     end
     return out
+end
+
+-- The travel network is kept between plans, with every time it has worked out. Only teleports change by the minute.
+local function network()
+    local known = 0
+    for _ in pairs(char().flights or {}) do known = known + 1 end
+    local speed = char().speed and math.floor(char().speed * 2 + 0.5) / 2
+    local key = ("%s:%d:%d:%s:%s"):format(A.faction(), A.level() or 0, known, tostring(speed), tostring(ns.db.profile.boats))
+    if E.net_key ~= key then
+        E.net_key = key
+        E.net = ns.Travel.New({ faction = A.faction(), known = ns.Travel.Known(char().flights, A.level()), speed = char().speed, boats = ns.db.profile.boats })
+    end
+    E.lost_inn = nil
+    E.net.teleports = ns.db.profile.teleports ~= false and teleports() or {}
+    return E.net
+end
+
+-- The auction house that crafted and bought items are planned for.
+local function market()
+    local list = ns.Markets[A.faction()]
+    local home, use = A.bindLocation(), list[1]
+    for _, m in ipairs(list) do if home and (home:find(m[1], 1, true) == 1 or ns.CityParts[home] == m[1]) then use = m end end
+    return { key = "market:" .. use[1], at = ns.Travel.ToWorld(use[2], use[3] / 100, use[4] / 100), name = ns.L["the auction house"], map = use[2], market = true }
 end
 
 local function asker(db)
@@ -99,9 +138,19 @@ local function asker(db)
             local have = A.reputation(tonumber(step.where))
             return have ~= nil and have >= (step.ref or 0)
         end
+        -- What the player has now counts, not what Attune once saw. Goods in the bank are no use at the quest giver.
+        if step.goods then return (A.inBags(step.ref) or 0) >= step.count end
+        if step.type == "Gold" then
+            local enough = (A.money() or 0) >= (step.ref or 0)
+            if E.gold then E.gold[step.ref or 0] = enough end
+            return enough
+        end
         if marks[step.id] then return true end
+        -- The other things this quest asks for have steps of their own.
+        if step.type == "Work" and (ns.Needs[step.ref] or {}).fetch and A.onQuest(step.ref) and A.oneDone(step.ref) then return true end
         if Chains.QUEST[step.type] and step.ref then
             return A.questDone(step.ref) == true or step.type == "Pick Up" and A.onQuest(step.ref) == true
+                or step.type == "Work" and A.onQuest(step.ref) == true and A.questReady(step.ref)
         end
         if step.type == "Item" and step.ref then return (A.itemCount(step.ref) or 0) >= step.count end
         return false
@@ -109,6 +158,8 @@ local function asker(db)
 end
 
 local function start()
+    -- In the air the way goes on from where the flight lands.
+    if A.onTaxi() and E.flying then return E.flying.at end
     local at = A.position()
     if at then E.last = at; return at end
     local map = A.instance()
@@ -118,15 +169,46 @@ local function start()
     return E.last
 end
 
+-- Keeps the trip to the first stop, and the tasks there that are done already.
+local function follow()
+    local stop, old = E.route and E.route.stops[1], E.trip
+    local trip
+    if A.onTaxi() then
+        if not E.flying then return end
+        if stop and old and old.key == stop.key then trip = old
+        elseif stop and stop.legs then
+            -- Another stop was chosen in flight. The flight itself does not change.
+            trip = { key = stop.key, legs = { E.flying }, now = 1, since = A.now() }
+            for _, leg in ipairs(stop.legs) do trip.legs[#trip.legs + 1] = leg end
+        end
+    else trip = stop and stop.legs and ns.Travel.Follow(old, stop.key, stop.legs, A.now(), E.last) or nil end
+    if trip then
+        local steps, has = {}, {}
+        for _, s in ipairs(stop.steps) do has[s.same] = true end
+        for _, s in ipairs(old and old.key == stop.key and old.steps or {}) do
+            if not has[s.same] and E.done[s.id] then steps[#steps + 1] = s end
+        end
+        for _, s in ipairs(stop.steps) do steps[#steps + 1] = s end
+        trip.steps = steps
+    end
+    E.trip = trip
+end
+-- The flight of the trip is the current instruction as soon as it starts. Any other flight says nothing about the trip.
+local function takeOff()
+    local trip = E.trip
+    if E.flying or not trip then return end
+    local now, next = trip.legs[trip.now], trip.legs[trip.now + 1]
+    local there = E.last and ns.Travel.Distance(E.last, now.at) < ns.Travel.ARRIVED
+    if now.kind == "walk" and there and next and next.kind == "fly" then trip.now, trip.since, now = trip.now + 1, A.now(), next end
+    if now.kind == "fly" then E.flying = now; E.Aim(); changed() end
+end
+
 -- Aim at the first instruction that is somewhere else.
 function E.Aim()
     local stop = E.route and E.route.stops[1]
     local on = ns.db.profile.waypoint ~= false
-    local target
-    for _, leg in ipairs(on and stop and stop.legs or {}) do
-        if leg.kind ~= "wait" and leg.kind ~= "teleport" then target = leg; break end
-        if leg.kind == "teleport" then break end
-    end
+    local target, final
+    if on and stop and E.trip then target, final = ns.Travel.Target(E.trip, E.flying) end
     local key = target and ("%d:%d:%d"):format(unpack(target.at)) or nil
     if key == E.aimed then return end
     E.aimed = key
@@ -139,7 +221,7 @@ function E.Aim()
     if own then E.before = own elseif not native then E.before = nil end
     E.handle = nil
     if target then
-        local map, x, y = ns.Travel.ToMap(target.at, target == stop.legs[#stop.legs] and stop.place.map or nil)
+        local map, x, y = ns.Travel.ToMap(target.at, final and stop.place.map or nil)
         if map then E.handle = ns.Nav.Set(api, { 0, target.name or "?", map, x, y }, ns.db.profile.navigation or "auto") end
         log("waypoint: %s to %s with %s", target.kind, tostring(target.name), E.handle and E.handle.kind or "FAILED: none")
     end
@@ -157,7 +239,34 @@ function E.Keep(api, native)
     char().mine, char().before = mine, mine and E.before or nil
 end
 
+-- Which steps the player filtered out by place.
+local WHERE = { outside = function(step) return step.inside end, inside = function(step) return not step.leads and not step.inside end }
+local function hide() return WHERE[ns.db.profile.where] end
+function E.Filtered()
+    local show = ns.db.profile.show
+    return show[1] == false or show[2] == false or show[3] == false or WHERE[ns.db.profile.where] ~= nil
+end
+function E.ShowAll()
+    ns.db.profile.show, ns.db.profile.where = { true, true, true }, "both"
+    E.Refresh("settings"); changed()
+end
+
+-- The place of a hand-in is worth keeping: it is right even where the data is not.
+function E.HandedIn(quest)
+    local at = A.position()
+    if at and not A.instance() and type(quest) == "number" and ns.Quests[quest] then
+        shared().handins = shared().handins or {}
+        local old = shared().handins[quest]
+        if not old or ns.Travel.Distance(old, at) > 60 then shared().handins[quest] = at; E.stale = true end
+    end
+    E.Refresh("quest turned in")
+end
+
 local function plan(why)
+    local slice = A.millis()
+    local function pause()
+        if A.millis() - slice > E.SLICE then coroutine.yield(); slice = A.millis() end
+    end
     local data, lang, db = A.attune()
     E.problem = ns.Chains.Problem(data, lang)
     if E.problem then
@@ -167,33 +276,50 @@ local function plan(why)
     end
     local faction, class = A.faction(), A.class()
     if faction ~= "Alliance" and faction ~= "Horde" then return end
-    if not E.goals or E.data ~= data or E.stale then
+    -- Work on locals and publish at the end: the windows can be opened between two slices.
+    local known = E.goals
+    if not known or E.data ~= data or E.stale then
         E.zones = E.zones or A.zones()
-        E.goals = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
-            zones = E.zones, places = ns.Places, entrances = shared().entrances, log = log })
-        E.data, E.stale = data, nil
+        E.stale = nil -- first, so an entrance learned meanwhile counts for the next plan
+        known = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
+            zones = E.zones, places = ns.Places, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = market(), log = log, pause = pause })
+        E.data = data
     end
-    E.done = ns.Chains.Finished(E.goals, asker(db))
+    E.gold = {} -- which sums this plan finds in the purse
+    local done = ns.Chains.Finished(known, asker(db), pause)
+    E.goals, E.done = known, done
     local goals = {}
     for _, g in ipairs(E.goals) do
         local on = g.entry.open ~= false and E.Enabled(g.entry)
-        if on then goals[#goals + 1] = g end
+        if on and ns.db.profile.show[g.class] ~= false then goals[#goals + 1] = g end
         if g.key == char().pin and (not on or ns.Chains.Complete(g, E.done)) then char().pin = nil end
     end
     local from = start()
     if not from then return end
-    local slice = A.millis()
-    local current = E.route and E.route.stops[1] and E.route.stops[1].key
+    local before = {}
+    for i, stop in ipairs(E.route and E.route.stops or {}) do before[i] = stop.key end
     local fresh = E.fresh
     E.fresh = nil
     local route = ns.Route.Build({ goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
-        budget = E.budget, current = not fresh and current or nil,
-        travel = ns.Travel.New({ faction = faction, known = char().flights, speed = char().speed,
-            teleports = ns.db.profile.teleports ~= false and teleports() or {}, boats = ns.db.profile.boats }),
-        pause = function()
-            if A.millis() - slice > E.SLICE then coroutine.yield(); slice = A.millis() end
-        end })
-    E.route, E.planned, E.active = route, from, goals
+        budget = E.budget, before = not fresh and before or nil,
+        travel = network(), log = A.questLog(), onQuest = A.onQuest, hide = hide(),
+        pause = pause })
+    -- Steps of whole types that are switched off count as hidden too, unless a shown goal has them.
+    local counted = {}
+    for _, g in ipairs(goals) do for _, s in ipairs(g.order) do counted[s.same] = true end end
+    for _, g in ipairs(E.goals) do
+        if ns.db.profile.show[g.class] == false and g.entry.open ~= false and E.Enabled(g.entry) and not ns.Chains.Complete(g, E.done) then
+            local want = ns.Chains.Wanted(g, E.done)
+            for _, s in ipairs(g.order) do
+                if want[s.id] and s.place and not s.shut and not counted[s.same] then counted[s.same] = true; route.hidden = route.hidden + 1 end
+            end
+        end
+        pause()
+    end
+    -- The player may have changed the limit while this was planned.
+    ns.Route.Fit(route, E.budget)
+    E.route, E.planned, E.timed, E.timed_at, E.active = route, from, from, A.now(), goals
+    follow()
     log("route (%s): %d stops, %d min, first %s", why, #route.stops, math.floor(route.seconds / 60), route.stops[1] and route.stops[1].key or "none")
 end
 
@@ -205,6 +331,7 @@ local CHOICE = { goals = true, pin = true, skip = true, settings = true }
 function E.Refresh(why)
     E.again = why or "update"
     if CHOICE[why] then E.fresh = true end
+    if E.held and E.fresh then local go = E.held; E.held = nil; go() end
     if E.running or not ns.enabled then return end
     -- Bags and reputation change in bursts, and riding never stops: at most one such plan every few seconds.
     local wait = NOISY[why] and E.last_plan and math.max(0.2, E.QUIET - (A.now() - E.last_plan)) or 0.2
@@ -217,11 +344,19 @@ function E.Refresh(why)
         if E.running or not ns.enabled then return end
         -- Fights need the frame time more. A player's own choice still counts at once.
         if A.inCombat() and not E.fresh then E.late = true; return end
+        -- Every zone below a flight says it is new. Planning from there makes no sense.
+        -- A choice counts at once when the place where the flight lands is known.
+        if A.onTaxi() then
+            takeOff()
+            if not E.fresh or not E.flying then E.landing = true; return end
+        end
         E.running, E.last_plan = true, A.now()
         local reason = E.again
         E.again = nil
-        local job = coroutine.create(plan)
+        local job, choice = coroutine.create(plan), E.fresh
         local function step()
+            -- A fight stops the work where it is, unless the player asked for this plan or a newer one.
+            if A.inCombat() and not choice and not E.fresh then E.held = step; return end
             local ok, err = coroutine.resume(job, reason)
             if ok and coroutine.status(job) ~= "dead" then A.after(0, step); return end
             E.running = nil
@@ -238,9 +373,14 @@ function E.Step(id)
     for _, g in ipairs(E.active or {}) do if g.steps[id] then return g.steps[id] end end
 end
 
+local learnInn
 function E.Tick()
     if not ns.enabled then return end
     A.after(E.TICK, E.Tick)
+    learnInn()
+    if A.onTaxi() then takeOff(); E.landing = true; return end
+    E.flying = nil
+    if E.landing then E.landing = nil; E.Refresh("landed") end
     local speed = A.mountSpeed()
     if speed and speed ~= char().speed then char().speed = speed end
     if A.busy() then return end
@@ -256,8 +396,24 @@ function E.Tick()
     end
     local at = A.position()
     if not at then return end
+    -- A teleport or a landing shows as one big step between two looks.
+    local jumped = E.last and ns.Travel.Distance(E.last, at) > E.JUMP
     E.last = at
-    if not E.planned or ns.Travel.Distance(at, E.planned) > E.MOVED then E.Refresh("moved") end
+    local far = E.planned and ns.Travel.Distance(at, E.planned) or math.huge
+    if not E.planned or jumped or far > E.FAR and A.now() - (E.last_plan or 0) > E.REST then E.Refresh("moved")
+    elseif E.route and not E.running and (ns.Travel.Distance(at, E.timed) > E.MOVED or A.now() - (E.timed_at or 0) > E.AGE) then
+        E.Retime(at)
+        log("route times: refreshed after moving")
+        E.Aim(); changed()
+    end
+end
+
+-- New times for the same order, from where the player is and with the cooldowns as they are now.
+function E.Retime(at)
+    if not at then return end
+    E.timed, E.timed_at = at, A.now()
+    ns.Route.Time(E.route, network(), at, E.budget)
+    follow()
 end
 
 function E.Entered()
@@ -286,11 +442,17 @@ function E.Flights()
     if count > 0 then E.Refresh("flights") end
 end
 
+-- The game names the inn but not its place. Standing there once is enough.
+function learnInn()
+    local name = A.bindLocation()
+    if name and not (shared().inns and shared().inns[name]) and A.standsIn(name) then E.Bound() end
+end
 function E.Bound()
     local name, at = A.bindLocation(), A.position()
     if name and at then
         shared().inns = shared().inns or {}
         shared().inns[name] = at
+        E.stale = true -- the auction house may be another one now
         E.Refresh("inn")
     end
 end
@@ -312,8 +474,17 @@ end
 
 E.events = {
     PLAYER_ENTERING_WORLD = E.Entered, ZONE_CHANGED_NEW_AREA = E.Entered, TAXIMAP_OPENED = E.Flights, HEARTHSTONE_BOUND = E.Bound,
-    QUEST_ACCEPTED = function() E.Refresh("quest accepted") end, QUEST_TURNED_IN = function() E.Refresh("quest turned in") end,
+    UI_SCALE_CHANGED = function() ns.UI.Rescaled() end, DISPLAY_SIZE_CHANGED = function() ns.UI.Rescaled() end,
+    QUEST_ACCEPTED = function() E.Refresh("quest accepted") end, QUEST_TURNED_IN = function(_, quest) E.HandedIn(quest) end,
     QUEST_REMOVED = function() E.Refresh("quest removed") end, PLAYER_LEVEL_UP = function() E.Refresh("level") end,
-    PLAYER_REGEN_ENABLED = function() if E.late then E.late = nil; E.Refresh("after combat") end end,
+    PLAYER_REGEN_ENABLED = function()
+        if E.held then local go = E.held; E.held = nil; go() end
+        if E.late then E.late = nil; E.Refresh("after combat") end
+    end,
+    -- Money changes with every coin. Only a sum that a quest waits for matters.
+    PLAYER_MONEY = function()
+        local have = A.money() or 0
+        for sum, enough in pairs(E.gold or {}) do if (have >= sum) ~= enough then return E.Refresh("gold") end end
+    end,
     BAG_UPDATE_DELAYED = function() E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
 }

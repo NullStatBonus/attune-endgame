@@ -23,15 +23,74 @@ The planner SHALL prefer to collect the quests and items that a dungeon run need
 - **WHEN** a quest for the dungeon can still be collected elsewhere
 - **THEN** collecting it comes before the run unless the detour costs more than another visit
 
+#### Scenario: Nearly full quest log
+- **WHEN** the open quests do not fit in the log
+- **THEN** quests are collected for one dungeon at a time
+
+### Requirement: Attunements come first
+The planner SHALL serve attunement and key chains first, then dungeon quests, then raid quests and optional chains. What a step is needed for SHALL decide, not where it happens. When a step serves several goals, the most important one counts. A less important stop SHALL come earlier only when all such detours since the last important stop cost at most 5 minutes together, or when it collects a quest for the dungeon that is entered next.
+
+#### Scenario: Attunement inside a dungeon
+- **WHEN** the chain for Onyxia's Lair needs a quest inside Blackrock Depths
+- **THEN** that run is planned as attunement
+
+#### Scenario: Dungeon quest on the way
+- **WHEN** a dungeon quest is a minute from the way to an attunement step
+- **THEN** it may be taken on the way
+
+### Requirement: Steps of many quests are mixed
+The planner SHALL order single steps, not whole quests: accept, objectives and hand-in of different quests MAY alternate when that saves travel.
+
+#### Scenario: Two quests, two cities
+- **WHEN** two quests start in one city and end in another
+- **THEN** both are accepted before the journey
+
+### Requirement: The quest log limit is respected
+The planner SHALL count the quests in the log along the route, SHALL avoid going over the game's limit, and SHALL warn when the stops of the session still need more. The warning SHALL name the first such stop, the limit and how many quests to drop or hand in.
+
+#### Scenario: Full log
+- **WHEN** the log holds 20 of 20 quests and stop 1 gives another
+- **THEN** the tracker and the Route tab show the warning
+
+### Requirement: The player filters the route
+The Route tab SHALL offer filters for attunements, dungeon quests and raid quests, and for quests inside or outside dungeons and raids. Inside only SHALL keep every step that such a run needs. The number of hidden steps SHALL be shown, with one action that removes the filters. An attunement that needs a hidden step SHALL be named.
+
+#### Scenario: Outside only
+- **WHEN** the player chooses outside only
+- **THEN** no dungeon run is planned, and attunements that need one are listed under Waiting on
+
 ### Requirement: The route follows the player
-The addon SHALL plan again when the player moves more than 150 yards from the last planned place, changes zone, or changes a quest, item, level, reputation, flight point or home inn, or when Attune marks a step of the current stop. Changes that come in bursts SHALL cause at most one plan every 5 seconds. During combat, planning SHALL wait until combat ends unless the player made the choice. A failed plan SHALL keep the last route.
+The addon SHALL plan again when the player changes zone, moves more than 600 yards from the last planned place (at most every 30 seconds) or jumps more than 2000 yards. It SHALL also plan again when a quest, item, level, reputation, flight point or home inn changes, or when Attune marks a step of the current stop. After a move of 150 yards, or every minute, the travel times SHALL be refreshed for the same order.
 
 #### Scenario: Move away
 - **WHEN** the player rides 200 yards
-- **THEN** travel times and, if better, the order change without a click
+- **THEN** the travel times change without a click
+
+### Requirement: Planning stays out of the way
+Changes that come in bursts SHALL cause at most one plan every 5 seconds. During combat, planning SHALL wait or stop where it is until combat ends, unless the player made the choice. A failed plan SHALL keep the last route and SHALL say so.
+
+#### Scenario: Loot in combat
+- **WHEN** bags change several times during combat
+- **THEN** one plan runs after combat
+
+### Requirement: Quests that come before another
+A quest SHALL be planned only after every quest that must be handed in before it, also when Attune does not name that quest or has it in another chain. A missing quest SHALL be added to the route. A quest that only points to another SHALL be named in the step, not required.
+
+A quest that starts from a dropped item SHALL be taken where the item drops, and the step SHALL say whom to kill when that is known, what to loot, that the item may not drop every time, and that using it starts the quest.
+
+#### Scenario: Not offered yet
+- **WHEN** Overmaster Pyron is not handed in
+- **THEN** the route does not ask for Incendius!
+
+### Requirement: An open stop at hand comes first
+When the player stands at a person with an open step and the quest log has room, that step SHALL come before the route leaves, whatever it is for.
+
+#### Scenario: Two camps
+- **WHEN** the player stands next to a quest giver of a less important goal
+- **THEN** that quest giver is the first stop
 
 ### Requirement: The current stop does not flicker
-After a change that the player did not choose, the current stop SHALL stay first unless another route is clearly better. After a player choice, the route SHALL be planned afresh.
+After a change that the player did not choose, the order the player saw SHALL stay unless another route is clearly better. After a player choice, the route SHALL be planned afresh.
 
 #### Scenario: Small move
 - **WHEN** another order saves only a little time
@@ -42,8 +101,19 @@ After a change that the player did not choose, the current stop SHALL stay first
 - **THEN** the best order is used, whatever stop was current
 
 ### Requirement: Planning does not freeze the game
-Planning SHALL be split over frames, with about 6 milliseconds of work before it yields.
+Planning SHALL be split over frames, with about 2 milliseconds of work before it yields.
 
 #### Scenario: Full plan
 - **WHEN** all goals are open
 - **THEN** the plan is finished over several frames
+
+### Requirement: Items to craft or buy come before the trip
+Items that a quest asks for and that are crafted, gathered or bought SHALL be a stop at an auction house, before the first visit to the place that needs them. The step SHALL show the count needed, the count in the bags and whether they are in the bank. Only items in the bags SHALL count. Gold that a quest costs SHALL be a condition that shows with its amount.
+
+#### Scenario: Thorium Bars
+- **WHEN** the Scholomance key chain is on the route and the player has no Thorium Bars
+- **THEN** the auction house comes before the visit to the goblin who gives the mold
+
+#### Scenario: Used at the forge
+- **WHEN** the items were used for the quest
+- **THEN** the route does not ask for them again

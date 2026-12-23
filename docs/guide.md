@@ -1,0 +1,148 @@
+# Attune Endgame — Player Guide
+
+**[Overview](../README.md)** · **Player Guide** · **[Commands & Settings](commands.md)** · **[FAQ & Troubleshooting](faq.md)** · **[Changelog](../CHANGELOG.md)**
+
+---
+
+This guide explains how Attune Endgame plans routes, estimates travel, tracks progress, and lets you adjust the plan. **Attune** (by CixiDelmont) is required and installed separately. Attune Endgame is currently for **WoW Forever**; Classic Era is on the backlog.
+
+## Contents
+
+- [How the route is planned](#how-the-route-is-planned)
+- [Travel and flight points](#travel-and-flight-points)
+- [The tracker and toast](#the-tracker-and-toast)
+- [The route window](#the-route-window)
+- [Controlling your route](#controlling-your-route)
+- [Waypoints](#waypoints)
+- [Party needs](#party-needs)
+- [Minimap button and login window](#minimap-button-and-login-window)
+- [Profiles and saved data](#profiles-and-saved-data)
+
+---
+
+## How the route is planned
+
+Attune Endgame reads your character's attunement chains, quest givers, and completion marks from Attune while the game runs. It checks the game first for completed quests, quests already in your log, carried items, character level, and reputation, and also honors completion marks stored in Attune.
+
+- **One combined route.** Open steps from all enabled goals that happen at the same place are grouped into one numbered stop.
+- **Priorities.** Attunements and keys come first, then dungeon quests, then raid quests and optional chains. What a quest is needed for decides, not where it ends: a quest inside Blackrock Depths counts as attunement when Onyxia's Lair needs it. A less important stop comes earlier only when it is a short detour.
+- **Accept, do, hand in.** A quest can have three places. The route plans each part where it happens, and mixes the parts of different quests. When the place of an objective or a hand-in is not known, the step says so and your quest log has the answer. After you hand a quest in, the addon remembers the place for your other characters.
+- **Requirements.** Quests for the other faction are left out. Quests that need a level, a reputation or gold wait until you have it.
+- **Items to craft or buy.** When a quest asks for something a profession makes or the auction house sells, the route gets a stop at the auction house before the trip that needs it. The step says how many you need, how many are in your bags, and whether some are in your bank. Craft or gather them yourself if you like: the stop goes away once they are in your bags.
+- **Quest log.** The planner counts the quests in your log along the route. It avoids going over the limit, and warns with the stop and the number of quests to drop or hand in first.
+- **Prerequisites and branches.** The planner respects chain order. When a chain finishes, or when one branch of an either-or choice is completed, the remaining branches drop off the route.
+- **Dungeon quests first.** The planner prefers to collect quests and items needed for a dungeon before routing the dungeon run itself.
+- **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Dungeon run times, quest step times, and travel times are averages.
+- **Quests in the right order.** The route knows which quest must be handed in before another is offered, also where Attune leaves it out, and adds missing ones. A quest that only points you to another is mentioned in the step.
+- **Automatic updates.** The route plans again when you change zone, complete or pick up quests, change items, level up, gain reputation, learn flight points, bind your hearthstone, or move far enough from where it was planned. Short moves refresh only the travel times without reordering stops.
+- **In flight.** Nothing is planned from the air. The route goes on when you land. At a dock or at sea, the boat stays the current step.
+- **Stable and combat-safe.** To avoid flickering, the current stop stays first after automatic updates unless another order is clearly better. Planning runs in small slices across frames and waits during combat unless you make a direct change yourself.
+
+---
+
+## Travel and flight points
+
+The planner compares walking or riding at your character's speed, discovered flight paths, boats, zeppelins, the Deeprun Tram, and teleports. Only transport your faction can use is considered.
+
+- **Flight points.** At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
+- **Boats and zeppelins.** Times include an average wait. If you turn **Boats and zeppelins** off under **Settings > Navigation**, the addon never routes across them and tells you if remaining stops are across the sea.
+- **Teleports.** Your hearthstone, class teleports, and owned teleport items are considered with their real cooldowns. Cooldowns carry forward along the planned route, so a teleport is not planned twice before it is ready. The route asks you to wait for a teleport only when waiting is still faster than travelling.
+- **Kept for a big saving.** The hearthstone is used only when it saves at least 5 minutes, so it is still ready for the long trip.
+- **Hearthstone location.** The addon finds your inn by the name of its place, and records the exact position when you bind or visit it. If it does not know the place, the Route tab says so.
+
+---
+
+## The tracker and toast
+
+The on-screen tracker shows the current stop so you do not have to keep the full window open.
+
+- **What it shows.** It displays the numbered stop title, location (with coordinates when exact), which dungeons or raids the stop is for, estimated travel time (and run time for dungeons), the steps you just finished with a tick, the current step on a gold band, the step after it, the step count, and the next stop.
+- **Quick icons.** Click the map icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
+- **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your time limit (with an **Add 1 hour** button).
+- **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.
+- **Toast notifications.** When enabled under **Settings > Home**, a short toast names the new next stop whenever it changes. Toasts never appear in combat.
+
+---
+
+## The route window
+
+Open the route window with `/aeg`, by clicking the minimap button, or by clicking the map icon on the tracker. The gear next to the close button opens the settings. It has four tabs, each with the same header: a title, a summary, and what you can change on that tab.
+
+### Route
+
+Lists every numbered stop with its location, coordinates when exact, the goals it serves, and travel time. Click a stop (or its chevron) to expand its numbered instructions (`1.1`, `1.2`, and so on). Steps that take or hand in a quest name the person, the zone and the coordinates when exact. When a stop serves multiple goals, each step names which goals it is for.
+
+**Filters** opens a menu that stays open while you choose. Click **Filters** again, or anywhere else, to close it. Choose what is planned: **Attunements**, **Dungeon quests**, **Raid quests**, and where:
+
+- **Everywhere.** Everything.
+- **Outside dungeons and raids only.** Only quests you can finish without entering a dungeon or raid.
+- **Inside dungeons and raids only.** Dungeon and raid runs, and every step they need.
+
+When a filter is on, a line above the list says what is hidden, and **Show all** removes the filters. **Waiting on** at the end of the list names attunements that need hidden steps, and quests that wait for a level or a reputation.
+
+A dungeon stop says **Ready to enter** when you have every quest you can collect before it, or how many are still missing. Snoozed stops appear at the bottom under **Snoozed**; click one to bring it back.
+
+### Dungeon checklist
+
+Shows a preparation checklist for a dungeon on your route. Click the dungeon's name in the header to switch to another one on your route. The bar shows how many quests for this run you have collected.
+
+- **Collect first.** Quests outside the dungeon that you still need, with whether each is done, which earlier stop collects it, or a warning if it is not on the route.
+- **Bring.** Items needed from outside the dungeon, also those to craft or buy.
+- **In this run.** Tasks to do inside the dungeon.
+- **Missed quests.** Warns if any needed quest is missing from the route before the dungeon stop.
+- **Your party.** When you are in a group and party sharing is on, shows how many group members also need the dungeon and how many do not share their needs.
+
+### Goals
+
+Lists all level 60 dungeons, raids, keys, and optional chains grouped by category.
+
+- **Defaults.** Dungeons, raids, and keys are on by default. Optional chains (**Aqual Quintessence** and **Dungeon Set 2**, also called Tier 0.5) are off until you turn them on.
+- **Unopened raids.** Raids that are not open yet are listed with a note and do not add steps until an update opens them.
+- **Waiting on.** Requirements the route cannot walk to, such as a character level or reputation threshold, are listed at the bottom of the Goals tab with your current progress and what is needed.
+
+### Completed
+
+Lists every finished step grouped by goal, including steps finished before you installed Attune Endgame. The search box in the header filters them.
+
+---
+
+## Controlling your route
+
+Use the buttons on the Route tab or slash commands to overrule the planner:
+
+- **Snooze...** Sets the open stop aside for 1, 4, 8 or 24 hours. It returns by itself, or earlier if you bring it back. **Undo** at the top of the list takes the last snooze back.
+- **Goal first.** The title in the header, **Best route** or the goal you chose, opens a table of your goals: quests done, quests in your log, time left on the route, and what is next. Click a column to sort, and a row to put that goal first. The bar at the bottom of the header then shows the goal: gold is handed in, blue is in your log. **Clear** or **Best route** goes back to the best route.
+- **Time limit.** Use the dropdown on the Route tab (**No time limit**, **1 hour**, **2 hours**, **3 hours**) or `/aeg time <minutes>` (`0` removes the limit). The summary shows immediately how many stops fit, even in combat. Stops that do not fit are placed under **Does not fit tonight** rather than removed. The time limit resets at login or `/reload` and does not count down as time passes.
+
+---
+
+## Waypoints
+
+When **Point to the next place** is on, Attune Endgame sets a waypoint to the first place you need to walk to, such as a flight master before a flight. When the first step is a teleport, no waypoint is shown.
+
+- **Providers.** Under **Settings > Navigation**, choose **Automatic** (tries TomTom, then WaypointUI, then the game's own waypoint, then chat coordinates), or pick **TomTom**, **WaypointUI**, or **Game waypoint** directly.
+- **Your own map pin.** Before setting a game waypoint, the addon saves your existing map pin and restores it when the route no longer needs the waypoint, including across a `/reload`.
+- **Approximate places.** When Attune gives only a zone, the waypoint marks the center of that zone and the stop instructions note that the waypoint marks the area, not the exact spot.
+
+---
+
+## Party needs
+
+When **Share needs with my party** is on and you are in a party or raid, Attune Endgame sends an addon message to your group containing only the keys of the dungeons and raids you still need. It sends no character name, progress detail, or location, and sends at most once every 10 seconds.
+
+If someone leaves the group, the addon forgets previous counts and collects fresh answers from the remaining group. The dungeon checklist shows how many members also need a dungeon and how many did not share their needs. Turn party sharing off under **Settings > Home** or with `/aeg set party off`.
+
+---
+
+## Minimap button and login window
+
+- **Minimap button.** Shown by default. Left-click to open or close the route window, right-click to open settings, hover to see the next stop, and drag to move it around the minimap. Hide or show it under **Settings > Home** or with `/aeg set minimap-button off|on`.
+- **Open at login.** Off by default. Turn on **Open the route window at login** under **Settings > Home** (or `/aeg set login-window on`) to open the Route tab automatically when you enter the game.
+
+---
+
+## Profiles and saved data
+
+Settings, goals, tracker appearance, theme, window places and sizes, and minimap button visibility are saved in your active **profile**. Open **Settings > Profiles** to switch between your character profile and **Default**, create a new profile, copy from an existing profile, reset the active profile, or delete an unused named profile.
+
+Known flight points, mount speed, stops set aside, your pinned goal, and saved waypoint state are stored **per character**. Learned inn locations, learned dungeon entrances, learned hand-in places, and the debug recording are stored **account-wide**.

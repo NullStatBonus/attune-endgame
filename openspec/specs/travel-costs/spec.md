@@ -16,11 +16,15 @@ Travel time SHALL consider distance at the character's own speed, discovered fli
 - **WHEN** boats and zeppelins are off in settings
 - **THEN** no step uses one
 
-### Requirement: Only discovered flight points are used
-The addon SHALL learn the character's flight points when a flight map opens. Until then it SHALL use no flights and SHALL say how to fix that.
+### Requirement: Known flight points are used
+The addon SHALL learn the character's flight points of a continent when a flight map opens there. At level 60 it SHALL count the points of a continent without a recorded one as known. Below level 60 it SHALL use only recorded points, and SHALL say how to fix it when there are none.
+
+#### Scenario: Level 60, other continent never opened
+- **WHEN** a level 60 character has recorded flight points only in Kalimdor
+- **THEN** the route uses those, and every flight point of the faction in the Eastern Kingdoms
 
 #### Scenario: Never opened
-- **WHEN** no flight map was opened yet
+- **WHEN** a character below level 60 has not opened a flight map yet
 - **THEN** the tracker says that flight points are unknown and times are for riding
 
 #### Scenario: Map opened
@@ -28,7 +32,7 @@ The addon SHALL learn the character's flight points when a flight map opens. Unt
 - **THEN** the points are saved for the character and the route is planned again
 
 ### Requirement: Teleports respect their cooldowns
-The hearthstone, class teleports and owned teleport items SHALL be considered with their real cooldown. A cooldown SHALL carry forward through the planned route. The route SHALL wait for one only when waiting is still faster than travelling.
+The hearthstone, class teleports and owned teleport items SHALL be considered with their real cooldown. A cooldown SHALL carry forward through the planned route. The route SHALL wait for one only when waiting is still faster than travelling. A teleport with a cooldown SHALL be used only when it saves a twelfth of that cooldown, at least 1 and at most 5 minutes.
 
 #### Scenario: Ready
 - **WHEN** the hearthstone is ready and lands near the next stop
@@ -41,3 +45,10 @@ The hearthstone, class teleports and owned teleport items SHALL be considered wi
 #### Scenario: Used once
 - **WHEN** the route uses the hearthstone early
 - **THEN** it is not planned again before its cooldown ends
+
+### Requirement: The place of the inn is found
+The addon SHALL find the place of the player's inn from its name, also when the flight point there has another name or the town has none, and SHALL learn it when the player binds or stands there. When the place is not known, the Route tab SHALL say that the hearthstone is not used.
+
+#### Scenario: Stormwind City
+- **WHEN** the hearthstone is set to Stormwind City
+- **THEN** the route can use it

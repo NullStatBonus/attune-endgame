@@ -22,6 +22,7 @@ end
 function A.faction() return (call("UnitFactionGroup", UnitFactionGroup, "player")) end
 function A.class() return select(2, call("UnitClass", UnitClass, "player")) end
 function A.level() return call("UnitLevel", UnitLevel, "player") end
+function A.onTaxi() return call("UnitOnTaxi", UnitOnTaxi, "player") == true end
 function A.busy() return call("InCombatLockdown", InCombatLockdown) or call("UnitOnTaxi", UnitOnTaxi, "player") or false end
 function A.now() return GetTime() end
 function A.after(secs, fn) C_Timer.After(secs, fn) end
@@ -37,8 +38,21 @@ end
 
 function A.questDone(id) return call("IsQuestFlaggedCompleted", from(C_QuestLog, "IsQuestFlaggedCompleted") or IsQuestFlaggedCompleted, id) end
 function A.onQuest(id) return call("IsOnQuest", from(C_QuestLog, "IsOnQuest"), id) end
+-- Everything the quest asks for is done.
+function A.questReady(id)
+    return call("ReadyForTurnIn", from(C_QuestLog, "ReadyForTurnIn") or from(C_QuestLog, "IsComplete") or IsQuestComplete, id) == true
+end
+-- { have, max } quests in the log, or nil. max is nil when the game does not say.
+function A.questLog()
+    local have = select(2, call("GetNumQuestLogEntries", from(C_QuestLog, "GetNumQuestLogEntries") or GetNumQuestLogEntries))
+    if type(have) ~= "number" then return end
+    local max = call("GetMaxNumQuestsCanAccept", from(C_QuestLog, "GetMaxNumQuestsCanAccept")) or MAX_QUESTLOG_QUESTS or MAX_QUESTS
+    return { have = have, max = type(max) == "number" and max > 0 and max or nil }
+end
 function A.questName(id) return call("GetQuestInfo", from(C_QuestLog, "GetQuestInfo") or from(C_QuestLog, "GetTitleForQuestID"), id) end
 function A.itemCount(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id, true) end
+-- Bags only, without the bank.
+function A.inBags(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id) end
 function A.itemName(id) return (call("GetItemInfo", from(C_Item, "GetItemInfo") or GetItemInfo, id)) end
 
 local names = {}
@@ -70,6 +84,12 @@ function A.reputation(id)
     local data = call("GetFactionDataByID", from(C_Reputation, "GetFactionDataByID"), id)
     if type(data) == "table" then return data.currentStanding end
     return (select(6, call("GetFactionInfoByID", GetFactionInfoByID, id)))
+end
+
+function A.factionName(id)
+    local data = call("GetFactionDataByID", from(C_Reputation, "GetFactionDataByID"), id)
+    if type(data) == "table" then return data.name end
+    return (call("GetFactionInfoByID", GetFactionInfoByID, id))
 end
 
 function A.instance()
@@ -128,6 +148,19 @@ function A.flightPoints()
 end
 
 function A.bindLocation() return (call("GetBindLocation", GetBindLocation)) end
+
+-- Whether the objective of a quest that asks for a single thing is done, whatever else the quest wants.
+function A.oneDone(quest)
+    local list = call("GetQuestObjectives", from(C_QuestLog, "GetQuestObjectives"), quest)
+    for _, o in ipairs(type(list) == "table" and list or {}) do if o.numRequired == 1 and o.finished then return true end end
+    return false
+end
+function A.money() return call("GetMoney", GetMoney) end
+
+-- Whether the player stands in the place with this name.
+function A.standsIn(name)
+    return call("GetSubZoneText", GetSubZoneText) == name or call("GetMinimapZoneText", GetMinimapZoneText) == name
+end
 
 local function left(start, duration)
     if issecretvalue and (issecretvalue(start) or issecretvalue(duration)) then return end

@@ -54,14 +54,14 @@ end
 function ns.Report()
     local lib, why = ns.LTTProvider(17, "NewCopyWindow")
     if not lib then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
-    ns.copy = ns.copy or assert(lib.NewCopyWindow(nil, { native = true, rgb = { 0, 0, 0 }, selectTitle = L["Select all"] }))
+    ns.copy = ns.copy or assert(lib.NewCopyWindow(nil, ns.Dress { native = true, selectTitle = L["Select all"] }))
     ns.copy.Show("diagnostics", L["Attune Endgame report"], ns.ReportText(), L["Press Ctrl+C to copy, then Escape."])
 end
 
 function ns.AskClear()
     local lib = ns.LTTProvider(18, "NewConfirmation")
     if not lib then return end
-    ns.confirm = ns.confirm or assert(lib.NewConfirmation(UIParent, { rgb = { 0, 0, 0 } }))
+    ns.confirm = ns.confirm or assert(lib.NewConfirmation(UIParent, ns.Dress {}))
     ns.confirm.Open({ title = L["Clear the recording?"], label = L["Clear"], summary = L["This removes the recorded events. Your settings and progress stay."],
         confirmTitle = L["Clear"], confirm = function() ns.LogClear(); ns.Say(L["Recording cleared."]) end })
 end
@@ -119,8 +119,10 @@ function ns.Start()
     ns.Log("---- login ----")
     ns.WatchProfiles(true)
     for _, event in ipairs({ "OnProfileChanged", "OnProfileCopied", "OnProfileReset" }) do
-        ns.db.RegisterCallback(E, event, function() E.aimed = nil; ns.UI.Minimap(); ns.UI.Refresh(); E.Refresh("goals") end)
+        ns.db.RegisterCallback(E, event, function() E.aimed = nil; if ns.Themes() then ns.Themes().Refresh() end; ns.UI.SettleAll(); ns.UI.Minimap(); ns.UI.Refresh(); E.Refresh("goals") end)
     end
+    -- Before the database drops its defaults at logout or /reload. PLAYER_LOGOUT itself is too late.
+    ns.db.RegisterCallback(ns.UI, "OnDatabaseShutdown", ns.UI.StoreAll)
     SLASH_ATTUNEENDGAME1, SLASH_ATTUNEENDGAME2 = "/aeg", "/attuneendgame"
     SlashCmdList.ATTUNEENDGAME = command
     ns.UI.Start(); ns.Party.Start(); ns.CheckThat.Start(); E.Start()
