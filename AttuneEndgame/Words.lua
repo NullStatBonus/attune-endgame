@@ -17,20 +17,19 @@ function W.Run(stop)
     return L["about %s for a run"]:format(W.Time(stop.work))
 end
 -- Everything the addon learned about times, a line each.
-local PACE = { walk = L["Riding and walking: %s"], fly = L["Flights: %s"], sail = L["Boats and zeppelins: %s"] }
 function W.Times()
-    local out, runs, pace, count = {}, ns.Engine.Runs(), ns.Engine.Pace()
+    local out, runs = {}, ns.Engine.Runs()
     for _, e in ipairs(ns.Instances) do
         local own = runs[e.key]
         if own then
             out[#out + 1] = (own[2] >= ns.Learn.SURE and L["%s: %s, runs measured: %d"] or L["%s: %s, still mixed with the estimate, runs measured: %d"]):format(W.Goal(e), W.Time(own[1]), own[2])
         end
     end
-    for _, kind in ipairs({ "walk", "fly", "sail" }) do
-        local off = math.floor((pace[kind] - 1) * 100 + 0.5)
-        local text = off > 0 and L["%d%% slower than estimated, trips measured: %d"]:format(off, count[kind])
-            or off < 0 and L["%d%% faster than estimated, trips measured: %d"]:format(-off, count[kind]) or L["as estimated, trips measured: %d"]:format(count[kind])
-        if count[kind] > 0 then out[#out + 1] = PACE[kind]:format(text) end
+    local roads, count = ns.Engine.Roads()
+    local off = math.floor((roads - 1) * 100 + 0.5)
+    if count > 0 then
+        out[#out + 1] = off > 0 and L["Riding: %d%% longer than estimated, rides measured: %d"]:format(off, count)
+            or off < 0 and L["Riding: %d%% shorter than estimated, rides measured: %d"]:format(-off, count) or L["Riding: as estimated, rides measured: %d"]:format(count)
     end
     return out
 end

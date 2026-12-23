@@ -118,44 +118,35 @@ function E.Runs()
     end
     return out
 end
--- { walk, fly, sail }: 1.2 takes a fifth longer than estimated. In steps, so that one trip does not plan everything anew.
-function E.Pace()
-    local out, count = {}, {}
-    for _, kind in ipairs({ "walk", "fly", "sail" }) do
-        local value, n = N.Value(times("pace")[kind], 1)
-        out[kind], count[kind] = math.floor(value * 20 + 0.5) / 20, n
-    end
-    return out, count
+-- How long the roads are: 1.2 takes a fifth longer than estimated. In steps, so that one ride does not plan everything anew.
+-- Flights and boats are not measured: they always take the same time, and the game's own data tells it.
+function E.Roads()
+    local value, count = N.Value(times("pace").walk, 1)
+    return math.floor(value * 20 + 0.5) / 20, count
 end
 function E.ForgetTimes()
-    shared().times, E.leg, E.flight = nil, nil, nil
+    shared().times, E.leg = nil, nil
     shared().cleared = time() -- a run that began before does not count, also on another character
     log("times: cleared")
     E.Refresh("settings")
 end
-local function measured(kind, secs, estimate)
-    local pace = N.Pace(secs, estimate)
-    log("trip: %s took %d s, estimated %d s%s", kind, secs, estimate, pace and "" or ", not counted")
-    if pace then times("pace")[kind] = N.Add(times("pace")[kind] or {}, pace) end
-end
--- The estimate without what was learned, so that it is not learned twice.
-local function plain(leg) return leg.secs / (E.net and E.net.pace[N.CLASS[leg.kind]] or 1) end
-
--- Measures the current instruction of the trip from its start to its end. On the ground only time on the move counts:
--- a fight or a visit to a shop says nothing about the road. Flights are measured from take-off to landing instead.
+-- Measures a ride of the trip from its start to its end. Only time on the move counts:
+-- a fight or a visit to a shop says nothing about the road.
 local function measure()
     local trip, was = E.trip, E.leg
-    local clock = A.now() - (E.idle or 0)
     if was and was.trip == trip then
         if not was.over and (trip.now == was.now + 1 or trip.now == was.now and trip.there) then
             was.over = true
-            if was.kind == "walk" then measured("walk", (E.moved or 0) - was.moved, was.secs)
-            elseif was.kind == "sail" then measured("sail", clock - was.clock, was.secs) end
+            local secs = (E.moved or 0) - was.moved
+            local pace = was.walk and N.Pace(secs, was.secs)
+            if was.walk then log("ride: took %d s, estimated %d s%s", secs, was.secs, pace and "" or ", not counted") end
+            if pace then times("pace").walk = N.Add(times("pace").walk or {}, pace) end
         end
         if trip.now == was.now then return end
     end
     local leg = trip and trip.legs[trip.now]
-    E.leg = leg and { trip = trip, now = trip.now, kind = N.CLASS[leg.kind], secs = plain(leg), clock = clock, moved = E.moved or 0, over = trip.there } or nil
+    -- The estimate without what was learned, so that it is not learned twice.
+    E.leg = leg and { trip = trip, now = trip.now, walk = leg.kind == "walk", secs = leg.secs / (E.net and E.net.roads or 1), moved = E.moved or 0, over = trip.there } or nil
 end
 
 -- The travel network is kept between plans, with every time it has worked out. Only teleports change by the minute.
@@ -163,12 +154,12 @@ local function network()
     local known = 0
     for _ in pairs(char().flights or {}) do known = known + 1 end
     local speed = char().speed and math.floor(char().speed * 2 + 0.5) / 2
-    local pace = E.Pace()
-    local key = ("%s:%d:%d:%s:%s:%s:%s:%s"):format(A.faction(), A.level() or 0, known, tostring(speed), tostring(ns.db.profile.boats), pace.walk, pace.fly, pace.sail)
+    local roads, wings = E.Roads(), A.flightSpeed()
+    local key = ("%s:%d:%d:%s:%s:%s:%s"):format(A.faction(), A.level() or 0, known, tostring(speed), tostring(ns.db.profile.boats), roads, wings)
     if E.net_key ~= key then
         E.net_key = key
-        E.net = ns.Travel.New({ faction = A.faction(), known = ns.Travel.Known(char().flights, A.level()), speed = char().speed, boats = ns.db.profile.boats, pace = pace })
-        E.net.pace = pace
+        E.net = ns.Travel.New({ faction = A.faction(), known = ns.Travel.Known(char().flights, A.level()), speed = char().speed, boats = ns.db.profile.boats, roads = roads, wings = wings })
+        E.net.roads = roads
     end
     E.lost_inn = nil
     E.net.teleports = ns.db.profile.teleports ~= false and teleports() or {}
@@ -259,7 +250,7 @@ local function takeOff()
     local now, next = trip.legs[trip.now], trip.legs[trip.now + 1]
     local there = E.last and ns.Travel.Distance(E.last, now.at) < ns.Travel.ARRIVED
     if now.kind == "walk" and there and next and next.kind == "fly" then trip.now, trip.since, now = trip.now + 1, A.now(), next; measure() end
-    if now.kind == "fly" then E.flying, E.flight = now, { began = A.now(), secs = plain(now), at = now.at }; E.Aim(); changed() end
+    if now.kind == "fly" then E.flying = now; E.Aim(); changed() end
 end
 
 -- Aim at the first instruction that is somewhere else.
@@ -478,17 +469,9 @@ function E.Tick()
     learnInn()
     local gone, here = math.min(A.now() - (E.ticked or A.now()), 2 * E.TICK), A.position()
     E.ticked = A.now()
-    if A.afk() then E.idle = (E.idle or 0) + gone end
     watchRun()
     if A.onTaxi() then E.spot = nil; takeOff(); E.landing = true; return end
     E.flying = nil
-    local flight = E.flight
-    if flight then
-        -- The game may not know the place in the first moment after landing.
-        flight.landed = flight.landed or A.now()
-        if here and ns.Travel.Distance(here, flight.at) < ns.Travel.ARRIVED then measured("fly", flight.landed - flight.began, flight.secs) end
-        if here or A.now() - flight.landed > 60 then E.flight = nil end
-    end
     local step = here and E.spot and ns.Travel.Distance(here, E.spot) or 0
     if step > 10 and step < E.JUMP then E.moved = (E.moved or 0) + gone end
     E.spot = here

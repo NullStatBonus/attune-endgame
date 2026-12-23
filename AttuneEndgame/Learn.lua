@@ -1,4 +1,4 @@
--- Learns how long dungeon runs and trips really take. Plain Lua, no game calls: clocks and answers come in.
+-- Learns how long dungeon runs and rides really take. Plain Lua, no game calls: clocks and answers come in.
 local _, ns = ...
 local N = {}
 ns.Learn = N
@@ -10,7 +10,6 @@ N.LEAST = 45 -- seconds a trip must be estimated at: short ones say little
 N.BOSSES = 3 -- this many are a run, also when the route wanted nothing there
 N.OUT, N.GHOST, N.GONE = 120, 600, 1800 -- seconds outside alive, outside as a ghost, and logged out, that end a run
 N.PAUSE = 60 -- a longer gap between two looks is a break, not play
-N.CLASS = { walk = "walk", fly = "fly", boat = "sail", zeppelin = "sail" }
 
 function N.Add(list, value)
     list[#list + 1] = value
@@ -70,7 +69,7 @@ function N.Which(run, tally, keys)
     return found or #keys == 1 and run.bosses >= N.BOSSES and keys[1] or nil
 end
 
--- How a trip compares with its estimate, 1 = as long, or nil when it says nothing.
+-- How a ride compares with its estimate, 1 = as long, or nil when it says nothing.
 function N.Pace(secs, estimate)
     if estimate < N.LEAST then return end
     local pace = secs / estimate

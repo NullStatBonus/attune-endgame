@@ -68,7 +68,7 @@ function ns.AskClear()
     ask(L["Clear the recording?"], L["This removes the recorded events. Your settings and progress stay."], function() ns.LogClear(); ns.Say(L["Recording cleared."]) end)
 end
 local function askTimes()
-    ask(L["Clear the measured times?"], L["The addon goes back to its estimates and learns again from your next runs and trips."],
+    ask(L["Clear the measured times?"], L["The addon goes back to its estimates and learns again from your next runs and rides."],
         function() E.ForgetTimes(); ns.Say(L["Measured times cleared."]) end)
 end
 
@@ -109,7 +109,7 @@ local run = {
     times = function(rest)
         if rest == "clear" then askTimes(); return end
         local lines = ns.Words.Times()
-        if #lines == 0 then ns.Say(L["No times measured yet. The addon learns them from your dungeon runs and trips."]) end
+        if #lines == 0 then ns.Say(L["No times measured yet. The addon learns them from your dungeon runs and rides."]) end
         for _, line in ipairs(lines) do ns.Say(line) end
     end,
     demo = function() ns.UI.Demo() end,

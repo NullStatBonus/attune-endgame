@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- Changed: **Flight and boat times are known, not learned.** Flights use the right speed instead of a slightly high one with a flat boarding time, and boats and zeppelins include the 45 seconds or so that a round trip loses at the docks. Both now match times that others clocked. Only dungeon runs and rides are still measured.
+- New: Flights are planned a fifth faster with the WoW Forever perk Frequent Flier.
+
 ## 0.5.0
 
 - New: **The route learns your own times.** Dungeon runs, rides, flights and boats are measured, and after three of each they replace the built-in estimates. Breaks do not count, and one odd run changes little. The tracker and the Dungeon checklist say when a run time is yours.

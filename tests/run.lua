@@ -87,15 +87,29 @@ test("a run counts for the dungeon whose tasks were done there", function()
     eq(N.Which(run, { ubrs = { 1, 1 }, lbrs = { 1, 1 } }, { "lbrs", "ubrs" }), nil, "cannot tell")
     eq(N.Which({ secs = 300, bosses = 9 }, {}, { "brd" }), nil, "too short")
 end)
-test("a learned pace changes only its own way of travel", function()
-    local function secs(pace, kind)
-        local sum = 0
-        for _, l in ipairs(T.New { faction = "Alliance", known = all, pace = pace }.Legs(IF, WS, "x")) do if l.kind == kind then sum = sum + l.secs end end
-        return sum
+test("flights and ships take as long as others clocked them", function()
+    local function secs(net, from, to, kind)
+        for _, l in ipairs(net.Legs(from, to, "x")) do if l.kind == kind then return l.secs end end
     end
-    local boat, fly = secs(nil, "boat"), secs(nil, "fly")
-    assert(math.abs(secs({ sail = 1.1 }, "boat") - boat * 1.1) < 0.01, "boat"); assert(math.abs(secs({ sail = 1.1 }, "fly") - fly) < 0.01, "not the flights")
-    assert(math.abs(secs({ fly = 0.9 }, "fly") - fly * 0.9) < 0.01, "fly")
+    local nodes, slow, fast = ns.TravelData.nodes, T.New { faction = "Alliance", known = all }, T.New { faction = "Alliance", known = all, wings = 1.2, roads = 1.1 }
+    -- Seconds on a stopwatch: Sentinel Hill to Stormwind, Menethil Harbor to Southshore.
+    for _, f in ipairs { { 4, 2, 82 }, { 7, 14, 110 } } do
+        local got = secs(slow, nodes[f[1]], nodes[f[2]], "fly")
+        assert(got and math.abs(got - f[3]) < f[3] * 0.05, f[1] .. " to " .. f[2] .. ": " .. tostring(got))
+        assert(math.abs(secs(fast, nodes[f[1]], nodes[f[2]], "fly") - got / 1.2) < 0.01, "Frequent Flier")
+    end
+    -- One round trip of a ship.
+    local known = { ["Ratchet"] = 351, ["Menethil Harbor"] = 329, ["Rut'theran Village"] = 316, ["Feathermoon Stronghold"] = 317 }
+    local seen = 0
+    for _, t in ipairs(ns.TravelData.transports) do
+        local round = known[t.docks[1][4]]
+        if round and #t.docks == 2 then
+            seen = seen + 1
+            local loop = t[3] / T.SAIL + t[4] + T.DOCK * 2
+            assert(math.abs(loop - round) < round * 0.05, t.docks[1][4] .. ": " .. loop)
+        end
+    end
+    eq(seen, 4)
     eq(N.Pace(30, 20), nil, "too short"); eq(N.Pace(1000, 100), nil, "a detour"); eq(N.Pace(120, 100), 1.2)
 end)
 test("Theramore to the Blasted Lands goes by Booty Bay, not Gadgetzan", function()

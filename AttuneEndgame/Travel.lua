@@ -4,9 +4,10 @@ local _, ns = ...
 local T = {}
 ns.Travel = T
 
-T.FLY, T.SAIL = 32, 30 -- yards a second
+-- Yards a second. With these the client's own paths take as long as flights and ships were clocked by others.
+T.FLY, T.SAIL = 30, 30
+T.DOCK = 23 -- seconds a ship loses at each dock, slowing down and speeding up
 T.WIND = 1.25 -- roads are longer than a straight line
-T.BOARD = 8 -- talking to a flight master
 T.TRAM = { { 0, -8346, 514, "Stormwind" }, { 0, -4840, -1330, "Ironforge" }, ride = 75, wait = 60 }
 -- What a teleport must save: a twelfth of its cooldown, so that a small gain now does not cost a big one later.
 function T.Worth(cooldown) return cooldown > 0 and math.max(60, math.min(300, cooldown / 12)) or 0 end
@@ -133,13 +134,12 @@ function T.Target(trip, flying)
     end
 end
 
--- o: faction "Alliance"/"Horde", known = { [taxi node] = true }, speed (yards a second), pace = { walk, fly, sail } (learned, 1 = as estimated),
+-- o: faction "Alliance"/"Horde", known = { [taxi node] = true }, speed (yards a second), roads (learned, 1 = as estimated), wings (1.2 with the perk that flies a fifth faster),
 --    teleports = { { name, at, cast, cooldown, ready } } with ready = seconds until usable.
 function T.New(o)
     local self = { teleports = o.teleports or {} }
     local side = o.faction == "Horde" and "H" or "A"
-    local pace = o.pace or {}
-    local speed = (o.speed or 11.2) / (pace.walk or 1)
+    local speed = (o.speed or 11.2) / (o.roads or 1)
     local nodes, edges, taxi = {}, {}, {}
 
     local gates = {}
@@ -166,19 +166,19 @@ function T.New(o)
     end
     for _, f in ipairs(D.flights) do
         local a, b = taxi[f[1]], taxi[f[2]]
-        if a and b then link(a, b, "fly", (f[3] / T.FLY + T.BOARD) * (pace.fly or 1)) end
+        if a and b then link(a, b, "fly", f[3] / T.FLY / (o.wings or 1)) end
     end
     for _, t in ipairs(o.boats == false and {} or D.transports) do
         if t[2] == "B" or t[2] == side then
-            local loop = t[3] / T.SAIL + t[4]
+            local loop = t[3] / T.SAIL + t[4] + T.DOCK * #t.docks
             local at, stay = {}, t[4] / #t.docks
             for i, d in ipairs(t.docks) do at[i] = add(d, d[4], t[1]) end
             for i in ipairs(t.docks) do
                 local secs = loop / 2 -- the average wait
                 for hop = 1, #t.docks - 1 do
                     local from = (i + hop - 2) % #t.docks + 1
-                    secs = secs + t.docks[from][5] / T.SAIL + (hop > 1 and stay or 0)
-                    link(at[i], at[(i + hop - 1) % #t.docks + 1], t[1], secs * (pace.sail or 1))
+                    secs = secs + t.docks[from][5] / T.SAIL + T.DOCK + (hop > 1 and stay or 0)
+                    link(at[i], at[(i + hop - 1) % #t.docks + 1], t[1], secs)
                 end
             end
         end

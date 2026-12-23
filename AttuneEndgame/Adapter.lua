@@ -149,6 +149,15 @@ function A.flightPoints()
     return any and out or nil
 end
 
+-- 1.2 with the legacy perk Frequent Flier of WoW Forever, which makes flights a fifth faster.
+local FREQUENT_FLIER = 110300
+function A.flightSpeed()
+    local tree = from(from(Constants, "LegacyConsts"), "LEGACY_TREE_ADVENTURE_ID")
+    local config = tree and call("GetConfigIDByTreeID", from(C_Traits, "GetConfigIDByTreeID"), tree)
+    local node = config and call("GetNodeInfo", from(C_Traits, "GetNodeInfo"), config, FREQUENT_FLIER)
+    return type(node) == "table" and (node.activeRank or 0) > 0 and 1.2 or 1
+end
+
 function A.bindLocation() return (call("GetBindLocation", GetBindLocation)) end
 
 -- Whether the objective of a quest that asks for a single thing is done, whatever else the quest wants.

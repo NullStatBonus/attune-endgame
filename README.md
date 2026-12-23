@@ -34,7 +34,7 @@ Click the minimap button to open or close the route window, right-click it for s
 
 - **Attune is required.** Attune Endgame reads quest chains, quest givers, and completion marks from Attune while the game runs. No Attune code or data is bundled.
 - **WoW Forever only for now.** Classic Era is on the backlog and is not released yet.
-- **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Travel and dungeon times are averages until the addon has measured your own; quest times are averages.
+- **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Dungeon and riding times are averages until the addon has measured your own; quest times are averages.
 - **Flight points.** At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
 - **Time limits.** A time limit marks stops that do not fit tonight. It resets at login or `/reload` and does not count down as time passes.
 - **Party sharing.** Party sharing sends only the list of dungeons and raids you still need, with no character name, progress detail, or location. You can turn it off in settings.

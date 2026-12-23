@@ -103,14 +103,18 @@ ct.test("dungeon runs and trips are measured and used", { failOnError = true }, 
     ctx.ok(math.abs(own.work - 1500) < 30 and own.work < guess and own.runs == 3, tostring(own.work))
     ctx.ok(W.Run(own):find("from your last 3", 1, true), W.Run(own))
     ctx.ok(W.Times()[1]:find("runs measured: 3", 1, true), W.Times()[1])
-    -- A flight of the trip, and a ride with a stop on the way.
+    -- A ride of the trip: standing still on the way does not count.
     local stop = E.route.stops[1]
-    local function leg(kind, secs, at) return { kind = kind, name = kind, secs = secs, at = at } end
-    E.net.pace = { walk = 1, fly = 1, sail = 1 }
-    E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { leg("fly", 100, IRONFORGE), leg("walk", 60, stop.place.at) } }
-    air = true; ctx.advance(120); world.at = IRONFORGE; air = false; ctx.advance(6)
-    local fly = ns.db.global.times.pace.fly
-    ctx.ok(fly and #fly == 1 and fly[1] > 1.1 and fly[1] < 1.35, tostring(fly and fly[1]))
+    local here = { STEPPES[1], STEPPES[2], STEPPES[3] }
+    world.at = here; E.moved, E.spot = 0, here
+    E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { { kind = "walk", name = "Dock", secs = 100, at = here }, { kind = "boat", name = "Far", secs = 200, at = here } } }
+    E.leg = { trip = E.trip, now = 1, walk = true, secs = 100, moved = 0 }
+    local plan = E.Refresh
+    E.Refresh = function() end; E.Retime = function() end
+    for i = 1, 24 do world.at = { here[1], here[2] + i * 40, here[3] }; ctx.advance(5) end
+    ctx.advance(60)
+    ctx.ok(E.moved >= 110 and E.moved <= 130, tostring(E.moved))
+    E.Refresh = plan
     ctx.reload()
     ctx.eq(#ctx.ns.db.global.times.runs.brd, 3)
     ctx.ns.db.char.run = { map = 230, began = time() - 5000, tick = time() - 4000, secs = 3000, bosses = 5 }

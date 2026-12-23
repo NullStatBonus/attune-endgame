@@ -22,8 +22,8 @@ A run SHALL count when it took between 10 minutes and 5 hours, and at least half
 - **WHEN** only steps of Upper Blackrock Spire were done
 - **THEN** the time counts for Upper Blackrock Spire alone
 
-### Requirement: Trips are compared with their estimate
-The addon SHALL compare the rides, flights, boats and zeppelins of the current trip with their estimates. On the ground only time on the move SHALL count. Trips estimated under 45 seconds, and those under half or over three times their estimate, SHALL NOT count. What is learned about one way to travel SHALL NOT change the others.
+### Requirement: Rides are compared with their estimate
+The addon SHALL compare the rides of the current trip with their estimates. Only time on the move SHALL count. Rides estimated under 45 seconds, and those under half or over three times their estimate, SHALL NOT count. Flights, boats and zeppelins SHALL NOT be measured, because their times are known.
 
 #### Scenario: Slower roads
 - **WHEN** rides keep taking a fifth longer than estimated
@@ -41,4 +41,4 @@ From three runs on, the tracker and the Dungeon checklist SHALL say that the tim
 
 #### Scenario: Nothing yet
 - **WHEN** the player asks for the times before any run
-- **THEN** the addon says that it learns them from runs and trips
+- **THEN** the addon says that it learns them from runs and rides
