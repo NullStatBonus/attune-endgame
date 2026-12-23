@@ -24,7 +24,7 @@ The player SHALL be able to choose one goal by name to put before all others, an
 - **THEN** its open steps come before the steps of other goals
 
 ### Requirement: Time limit
-The player SHALL be able to set the time they have. Stops that do not fit SHALL be marked, not removed. The limit SHALL last until the next login or reload.
+The player SHALL be able to set the time they have. A new limit SHALL show at once, also in combat, with the number of stops that fit. Stops that do not fit SHALL be marked, not removed. The limit SHALL last until the next login or reload.
 
 #### Scenario: One hour
 - **WHEN** the limit is one hour

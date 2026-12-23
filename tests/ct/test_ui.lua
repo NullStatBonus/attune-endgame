@@ -80,6 +80,31 @@ ct.test("the buttons act on the open stop, and custom time limits are shown", { 
     ctx.ok(ns.UI.menu.frame:IsShown(), "goal menu opens")
 end)
 
+ct.test("a time limit shows at once, also in combat", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.UI.Open("route")
+    ns.Adapter.inCombat = function() return true end
+    ns.UI.time.buttons[1]:Click(); ctx.advance(0.1)
+    ns.UI.time.menu.buttons[2]:Click()
+    ctx.eq(ns.Engine.budget, 3600)
+    ctx.ok(ns.UI.sum:GetText():find("stops fit in 1 h", 1, true), ns.UI.sum:GetText())
+    local late = false
+    for _, row in ipairs(ns.UI.lists.route.items) do late = late or row.id == "late" end
+    ctx.ok(late, "the list is divided")
+    ctx.slash("/aeg time 0")
+    ctx.ok(not ns.UI.sum:GetText():find("fit in", 1, true), ns.UI.sum:GetText())
+end)
+
+ct.test("tracker and route name the place and the dungeon, and the map icon opens the route", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ctx.ok(ns.UI.hud.where:GetText():find("(40, 50)", 1, true), ns.UI.hud.where:GetText())
+    ctx.eq(ns.UI.hud.whom:GetText(), "For: Blackrock Depths")
+    ns.UI.hud.list.buttons[1]:Click()
+    ctx.ok(ns.UI.window.frame:IsVisible(), "opened")
+    local first = ns.UI.lists.route.items[1]
+    ctx.ok(first.detail:find("(40, 50)", 1, true) and first.detail:find("For: Blackrock Depths", 1, true), first.detail)
+end)
+
 ct.test("goals, settings and the login window work from the command line", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.slash("/aeg off brd"); ctx.eq(ns.Settings.Get("goal.brd"), false)
@@ -142,6 +167,24 @@ ct.test("combat puts planning off until it ends", { failOnError = true }, functi
     ctx.fire("PLAYER_REGEN_ENABLED"); ctx.advance(3)
     ctx.eq(ns.Engine.late, nil)
     ctx.ok(ns.Engine.done["390-20"], "caught up")
+end)
+
+ct.test("a fight holds a plan that is under way, and Completed can be open meanwhile", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local fight, clock = false, 0
+    ns.Adapter.inCombat = function() return fight end
+    ns.Adapter.millis = function() clock = clock + 10; return clock end -- every pause gives the frame back
+    world.quests[1001] = true
+    ns.Engine.goals, ns.Engine.done, ns.Engine.route = nil, nil, nil
+    ns.UI.Open("done")
+    ctx.fire("QUEST_TURNED_IN", 1001, 0, 0); ctx.advance(0.25)
+    ctx.ok(ns.Engine.running, "under way")
+    ns.UI.Open("done")
+    fight = true; ctx.advance(2)
+    ctx.ok(ns.Engine.held, "held")
+    fight = false; ctx.fire("PLAYER_REGEN_ENABLED"); ctx.advance(6)
+    ctx.eq(ns.Engine.held, nil)
+    ctx.ok(ns.Engine.done["390-20"], "finished after the fight")
 end)
 
 ct.test("party needs are counted, and bad messages ignored", { failOnError = true }, function(ctx)

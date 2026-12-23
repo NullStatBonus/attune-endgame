@@ -16,9 +16,10 @@ function W.Goal(entry)
     return ns.Chains.Word(lang, entry.title or entry.name)
 end
 
-function W.Goals(stop)
-    local out = {}
-    for _, e in ipairs(ns.Instances) do if stop.goals[e.key] then out[#out + 1] = W.Goal(e) end end
+-- The dungeons and raids a stop is for, or only those of one of its steps.
+function W.Goals(stop, step)
+    local out, keys = {}, step and stop.serves and stop.serves[step.same] or stop.goals
+    for _, e in ipairs(ns.Instances) do if keys[e.key] then out[#out + 1] = W.Goal(e) end end
     return table.concat(out, ", ")
 end
 
@@ -77,6 +78,20 @@ function W.Place(stop)
     return p.zone or p.map and A.mapName(p.map) or p.name
 end
 
+-- The zone, with coordinates when the spot is exact.
+function W.Where(stop)
+    local p = stop.place
+    if p.instance or stop.approximate or p.approximate or not p.at then return W.Place(stop) end
+    local map, x, y = ns.Travel.ToMap(p.at, p.map)
+    return map and L["%s (%.0f, %.0f)"]:format(W.Place(stop), x * 100, y * 100) or W.Place(stop)
+end
+
+-- "For: <goals>". nil for a whole stop that is the run of that one goal itself.
+function W.For(stop, step)
+    local goals = W.Goals(stop, step)
+    if goals ~= "" and (step or goals ~= stop.place.name) then return L["For: %s"]:format(goals) end
+end
+
 function W.Title(stop)
     if stop.place.instance then return L["Run %s"]:format(stop.place.name) end
     if #stop.steps == 1 then return W.Step(stop.steps[1]) end
@@ -90,13 +105,17 @@ function W.Title(stop)
 end
 
 -- The numbered instructions of a stop: how to get there, then what to do.
+-- Second: { [number] = "For: <goals>" } when the steps of a stop serve different goals.
 function W.Lines(stop)
-    if stop.lines then return stop.lines end
-    local out = {}
+    if stop.lines then return stop.lines, {} end
+    local out, whom = {}, {}
     for _, leg in ipairs(stop.legs or {}) do if leg.secs >= 5 then out[#out + 1] = W.Leg(leg) end end
     if stop.approximate and not stop.place.instance then out[#out + 1] = L["The arrow points to the area, not the exact spot"] end
-    for _, s in ipairs(stop.steps) do out[#out + 1] = W.Step(s) end
-    return out
+    for _, s in ipairs(stop.steps) do
+        out[#out + 1] = W.Step(s)
+        if (stop.goalCount or 1) > 1 then whom[#out] = W.For(stop, s) end
+    end
+    return out, whom
 end
 
 -- What a dungeon run needs: quests to collect, things to bring, and the tasks inside.

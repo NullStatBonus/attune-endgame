@@ -95,13 +95,13 @@ function T.New(o)
     link(a, b, "tram", T.TRAM.ride + T.TRAM.wait)
     link(b, a, "tram", T.TRAM.ride + T.TRAM.wait)
 
-    -- Shortest times from a point to every node.
-    local vectors = {}
+    -- Shortest times from a point to every node. Kept per point table, so later plans reuse them.
+    local vectors = setmetatable({}, { __mode = "k" })
     local function vector(p)
-        local key = p[1] .. ":" .. math.floor(p[2] + 0.5) .. ":" .. math.floor(p[3] + 0.5)
-        local v = vectors[key]
+        local v = vectors[p]
         if v then return v end
-        v = { dist = {}, prev = {}, kind = {} }
+        v = { dist = {}, prev = {}, kind = {},
+            best = setmetatable({}, { __mode = "k" }), last = setmetatable({}, { __mode = "k" }) }
         local closed = {}
         for i, n in ipairs(nodes) do v.dist[i], v.kind[i] = walk(p, n), "walk" end
         while true do
@@ -119,18 +119,20 @@ function T.New(o)
                 if not closed[i] then relax(i, walk(nodes[at], n), "walk") end
             end
         end
-        vectors[key] = v
+        vectors[p] = v
         return v
     end
 
     -- Seconds from p to q without teleports, and the node the last walk starts at (nil: walk all the way).
     local function ground(p, q)
-        local best, last = walk(p, q), nil
         local v = vector(p)
+        if v.best[q] then return v.best[q], v.last[q] end
+        local best, last = walk(p, q), nil
         for i, n in ipairs(nodes) do
             local secs = v.dist[i] + walk(n, q)
             if secs < best then best, last = secs, i end
         end
+        v.best[q], v.last[q] = best, last
         return best, last
     end
 

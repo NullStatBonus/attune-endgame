@@ -40,6 +40,7 @@ function U.Message()
 end
 
 function U.FlightNote()
+    if not U.demo and E.failed then return L["The last update failed. This route may be old. Type /aeg log and send the report."] end
     if not U.demo and not ns.db.char.flights then return L["Flight points unknown. Open any flight master's map once. Riding times are shown until then."] end
 end
 
@@ -70,11 +71,14 @@ function U.Tracker()
     h.name = label(h, "GameFontNormalSmall", 1, 0.82, 0); h.name:SetPoint("TOPLEFT", 10, -8); h.name:SetText(L["Attune Endgame"])
     h.title = label(h, "GameFontNormal", 1, 0.82, 0)
     h.where = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
+    h.whom = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     h.now = label(h, "GameFontHighlightLarge", 1, 1, 1)
     h.after = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     h.note = label(h, "GameFontHighlightSmall", 1, 0.7, 0.28)
     h.gear = assert(l.NewControl(h, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = function() ns.OpenSettings("home") end }))
     h.gear.frame:SetPoint("TOPRIGHT", -4, -4); h.gear.Refresh(24)
+    h.list = assert(l.NewControl(h, { kind = "icon", icon = ICON, width = 24, tip = L["Open the full route"], run = function() U.Open("route") end }))
+    h.list.frame:SetPoint("TOPRIGHT", -30, -4); h.list.Refresh(24)
     h.more = assert(l.NewControl(h, { kind = "button", title = L["Add 1 hour"], width = 110, run = function() E.Budget((E.budget or 0) / 60 + 60) end }))
     return h
 end
@@ -85,7 +89,7 @@ function U.DrawTracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
     local title, where, now, after = U.Message()
-    local late
+    local late, whom
     if title then
         now, where = where, nil
     else
@@ -96,7 +100,8 @@ function U.DrawTracker()
         if stop then
             local lines = W.Lines(stop)
             title = L["%d. %s"]:format(stop.number, W.Title(stop))
-            where = L["%s · about %s away"]:format(W.Place(stop), W.Time(stop.travel))
+            where = L["%s · about %s away"]:format(W.Where(stop), W.Time(stop.travel))
+            whom = W.For(stop)
             if stop.place.instance then where = L["%s · %s run"]:format(where, W.Time(stop.work)) end
             now = lines[1]
             after = L["Step 1 of %d"]:format(#lines)
@@ -107,7 +112,7 @@ function U.DrawTracker()
         end
     end
     local y = -28
-    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.now, now }, { h.after, after }, { h.note, U.FlightNote() } }) do
+    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.whom, whom }, { h.now, now }, { h.after, after }, { h.note, U.FlightNote() } }) do
         local s, text = pair[1], pair[2]
         s:SetShown(text ~= nil)
         if text then
@@ -119,7 +124,7 @@ function U.DrawTracker()
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
     h:SetHeight(-y + 5); h:SetScale(t.scale / 100)
     ns.LTTProvider(17, "ApplySurface").ApplySurface(U.surface, t.background / 100, 1, 1)
-    for _, s in ipairs({ h.name, h.title, h.where, h.now, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.title, h.where, h.whom, h.now, h.after, h.note }) do s:SetAlpha(t.text / 100) end
     if not U.dragged then place() end
     h:Show()
 end
@@ -147,11 +152,12 @@ local function routeRows()
     for i, stop in ipairs(not U.Message() and route.stops or {}) do
         local paint = stop.beyond and dim or i == 1 and gold or tostring
         if stop.beyond and not late then late = true; rows[#rows + 1] = { id = "late", title = L["Does not fit tonight"], separator = true } end
-        rows[#rows + 1] = { id = "s" .. i, title = paint(L["%d. %s"]:format(i, W.Title(stop))), detail = W.Place(stop) == W.Goals(stop) and W.Goals(stop) or ("%s · %s"):format(W.Place(stop), W.Goals(stop)),
+        rows[#rows + 1] = { id = "s" .. i, title = paint(L["%d. %s"]:format(i, W.Title(stop))), detail = W.For(stop) and L["%s · %s"]:format(W.Where(stop), W.For(stop)) or W.Where(stop),
             trailing = (i == 1 and L["%s away"] or L["then %s travel"]):format(W.Time(stop.travel)),
             expand = { title = L["Show the steps"], expanded = open == i } }
         if open == i then
-            for j, line in ipairs(W.Lines(stop)) do rows[#rows + 1] = { id = ("s%d.%d"):format(i, j), title = ("%d.%d  %s"):format(i, j, line), indent = 22 } end
+            local lines, for_ = W.Lines(stop)
+            for j, line in ipairs(lines) do rows[#rows + 1] = { id = ("s%d.%d"):format(i, j), title = ("%d.%d  %s"):format(i, j, line), detail = for_[j], indent = 22 } end
         end
     end
     for i, s in ipairs(U.demo and {} or E.Aside()) do
@@ -304,6 +310,12 @@ local function render(body, width, _, height)
     if U.tab == "route" and not text then
         local route = U.Route()
         text = L["%d stops · about %s in total"]:format(#route.stops, W.Time(route.seconds))
+        if E.budget and not U.demo then
+            local fit, last = 0, 0
+            for _, s in ipairs(route.stops) do if s.beyond then break end; fit, last = fit + 1, s.finish end
+            text = fit > 0 and gold(L["%d of %d stops fit in %s"]:format(fit, #route.stops, W.Time(E.budget))) .. " " .. L["· done in about %s"]:format(W.Time(last))
+                or gold(L["No stop fits in %s"]:format(W.Time(E.budget)))
+        end
         for _, e in ipairs(ns.Instances) do if route.pinned and e.key == ns.db.char.pin then text = L["%s · %s first"]:format(text, W.Goal(e)) end end
         if route.stranded then text = text .. "\n" .. amber(L["More stops are across the sea. Boats and zeppelins are off."]) end
         local note = U.FlightNote()
@@ -363,7 +375,7 @@ function U.Window()
     if U.window then return U.window end
     local l = lib(17, "NewWindow")
     if not l then return end
-    U.window = assert(l.NewWindow({ title = L["Attune Endgame"], width = 560, height = 600, rgb = BLACK, popupRgb = BLACK, render = render, actions = {
+    U.window = assert(l.NewWindow({ title = L["Attune Endgame"], width = 620, height = 600, rgb = BLACK, popupRgb = BLACK, render = render, actions = {
         { title = L["Skip"], disabled = none, run = function() aside() end },
         { title = L["Snooze 1 hour"], disabled = none, run = function() aside(3600) end },
         { title = L["Goal first..."], disabled = function() if U.demo or U.Message() then return L["There is no route yet."] end end, run = first },

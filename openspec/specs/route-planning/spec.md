@@ -24,11 +24,18 @@ The planner SHALL prefer to collect the quests and items that a dungeon run need
 - **THEN** collecting it comes before the run unless the detour costs more than another visit
 
 ### Requirement: The route follows the player
-The addon SHALL plan again when the player moves more than 150 yards from the last planned place, changes zone, or changes a quest, item, level, reputation, flight point or home inn, or when Attune marks a step of the current stop. Changes that come in bursts SHALL cause at most one plan every 5 seconds. During combat, planning SHALL wait until combat ends unless the player made the choice. A failed plan SHALL keep the last route.
+The addon SHALL plan again when the player changes zone, moves more than 600 yards from the last planned place (at most every 30 seconds) or jumps more than 2000 yards. It SHALL also plan again when a quest, item, level, reputation, flight point or home inn changes, or when Attune marks a step of the current stop. After a move of 150 yards, or every minute, the travel times SHALL be refreshed for the same order.
 
 #### Scenario: Move away
 - **WHEN** the player rides 200 yards
-- **THEN** travel times and, if better, the order change without a click
+- **THEN** the travel times change without a click
+
+### Requirement: Planning stays out of the way
+Changes that come in bursts SHALL cause at most one plan every 5 seconds. During combat, planning SHALL wait or stop where it is until combat ends, unless the player made the choice. A failed plan SHALL keep the last route and SHALL say so.
+
+#### Scenario: Loot in combat
+- **WHEN** bags change several times during combat
+- **THEN** one plan runs after combat
 
 ### Requirement: The current stop does not flicker
 After a change that the player did not choose, the current stop SHALL stay first unless another route is clearly better. After a player choice, the route SHALL be planned afresh.
@@ -42,7 +49,7 @@ After a change that the player did not choose, the current stop SHALL stay first
 - **THEN** the best order is used, whatever stop was current
 
 ### Requirement: Planning does not freeze the game
-Planning SHALL be split over frames, with about 6 milliseconds of work before it yields.
+Planning SHALL be split over frames, with about 2 milliseconds of work before it yields.
 
 #### Scenario: Full plan
 - **WHEN** all goals are open

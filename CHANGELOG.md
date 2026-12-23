@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- New: **Locations and goals.** The tracker and the route show coordinates and the dungeons that a stop is for.
+- New: The tracker has a **map icon** that opens the full route.
+- Changed: The route order is planned again after longer moves. Short moves refresh only the travel times.
+- Fixed: **A new time limit seemed to do nothing.** It now shows at once, with the number of stops that fit.
+- Fixed: **The game stuttered while a route was planned.** Planning now uses less time in each frame.
+- Fixed: A failed update kept an old route without a message.
+
 ## 0.1.0
 
 - New: **Route planner.** It orders your level 60 attunements, dungeons and raids from where you stand.

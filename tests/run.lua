@@ -157,6 +157,14 @@ test("a full-size plan is valid, in slices, and quick", function()
         for _, id in ipairs(s.ids) do done[id] = true end
     end
     assert(pauses > 50 and secs < 2, "too slow")
+    -- The game has no JIT, so the longest stretch between two pauses matters most.
+    local travel, last, worst = T.New { faction = "Alliance", known = all }, nil, 0
+    local function timed() local now = os.clock(); worst = math.max(worst, now - last); last = now end
+    for round = 1, 2 do
+        last, worst, t = os.clock(), 0, os.clock()
+        build(g, nil, { travel = travel, current = "none", pause = timed })
+        print(("  round %d with a kept network: %.0f ms, longest stretch %.1f ms"):format(round, (os.clock() - t) * 1000, worst * 1000))
+    end
 end)
 print(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -4,9 +4,12 @@ local E = { listeners = {} }
 ns.Engine = E
 local A = ns.Adapter
 
-E.MOVED = 150 -- yards before a new plan
+E.MOVED = 150 -- yards before the times are refreshed
+E.FAR = 600 -- yards before the order is planned again, at most every E.REST seconds
+E.REST, E.JUMP = 30, 2000 -- a jump this far, such as a teleport, does not wait
+E.AGE = 60 -- seconds before the times are refreshed for a player who stands still
 E.TICK = 5
-E.SLICE = 6 -- milliseconds of planning a frame
+E.SLICE = 2 -- milliseconds of planning a frame
 
 local function log(...) if ns.Log then ns.Log(...) end end
 local function char() return ns.db.char end
@@ -50,7 +53,17 @@ function E.Aside()
     return out
 end
 function E.Pin(key) char().pin = key; E.Refresh("pin") end
-function E.Budget(minutes) E.budget = minutes and minutes * 60 or nil; E.Refresh("budget") end
+-- The order stays the same, so the limit shows at once, also in combat.
+function E.Budget(minutes)
+    E.budget = minutes and minutes > 0 and minutes * 60 or nil
+    log("time limit: %s", tostring(minutes))
+    if E.route then
+        -- Cooldowns ran on since the last plan. In combat the game may hide them.
+        if not E.running and not A.inCombat() then E.Retime(E.last) end
+        ns.Route.Fit(E.route, E.budget)
+    end
+    changed()
+end
 
 local function skipped()
     local out = {}
@@ -68,7 +81,7 @@ local function inn()
     if saved then return saved, name end
     local side = A.faction() == "Horde" and "H" or "A"
     for _, n in pairs(ns.TravelData.nodes) do
-        if (n[4] == side or n[4] == "B") and n[5]:match("^[^,]+") == name then return { n[1], n[2], n[3] }, name end
+        if (n[4] == side or n[4] == "B") and n[5]:match("^[^,]+") == name then return n, name end
     end
     return nil, name
 end
@@ -84,6 +97,20 @@ local function teleports()
         end
     end
     return out
+end
+
+-- The travel network is kept between plans, with every time it has worked out. Only teleports change by the minute.
+local function network()
+    local known = 0
+    for _ in pairs(char().flights or {}) do known = known + 1 end
+    local speed = char().speed and math.floor(char().speed * 2 + 0.5) / 2
+    local key = ("%s:%d:%s:%s"):format(A.faction(), known, tostring(speed), tostring(ns.db.profile.boats))
+    if E.net_key ~= key then
+        E.net_key = key
+        E.net = ns.Travel.New({ faction = A.faction(), known = char().flights, speed = char().speed, boats = ns.db.profile.boats })
+    end
+    E.net.teleports = ns.db.profile.teleports ~= false and teleports() or {}
+    return E.net
 end
 
 local function asker(db)
@@ -158,6 +185,10 @@ function E.Keep(api, native)
 end
 
 local function plan(why)
+    local slice = A.millis()
+    local function pause()
+        if A.millis() - slice > E.SLICE then coroutine.yield(); slice = A.millis() end
+    end
     local data, lang, db = A.attune()
     E.problem = ns.Chains.Problem(data, lang)
     if E.problem then
@@ -167,13 +198,17 @@ local function plan(why)
     end
     local faction, class = A.faction(), A.class()
     if faction ~= "Alliance" and faction ~= "Horde" then return end
-    if not E.goals or E.data ~= data or E.stale then
+    -- Work on locals and publish at the end: the windows can be opened between two slices.
+    local known = E.goals
+    if not known or E.data ~= data or E.stale then
         E.zones = E.zones or A.zones()
-        E.goals = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
-            zones = E.zones, places = ns.Places, entrances = shared().entrances, log = log })
-        E.data, E.stale = data, nil
+        E.stale = nil -- first, so an entrance learned meanwhile counts for the next plan
+        known = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
+            zones = E.zones, places = ns.Places, entrances = shared().entrances, log = log, pause = pause })
+        E.data = data
     end
-    E.done = ns.Chains.Finished(E.goals, asker(db))
+    local done = ns.Chains.Finished(known, asker(db), pause)
+    E.goals, E.done = known, done
     local goals = {}
     for _, g in ipairs(E.goals) do
         local on = g.entry.open ~= false and E.Enabled(g.entry)
@@ -182,18 +217,16 @@ local function plan(why)
     end
     local from = start()
     if not from then return end
-    local slice = A.millis()
     local current = E.route and E.route.stops[1] and E.route.stops[1].key
     local fresh = E.fresh
     E.fresh = nil
     local route = ns.Route.Build({ goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
         budget = E.budget, current = not fresh and current or nil,
-        travel = ns.Travel.New({ faction = faction, known = char().flights, speed = char().speed,
-            teleports = ns.db.profile.teleports ~= false and teleports() or {}, boats = ns.db.profile.boats }),
-        pause = function()
-            if A.millis() - slice > E.SLICE then coroutine.yield(); slice = A.millis() end
-        end })
-    E.route, E.planned, E.active = route, from, goals
+        travel = network(),
+        pause = pause })
+    -- The player may have changed the limit while this was planned.
+    ns.Route.Fit(route, E.budget)
+    E.route, E.planned, E.timed, E.timed_at, E.active = route, from, from, A.now(), goals
     log("route (%s): %d stops, %d min, first %s", why, #route.stops, math.floor(route.seconds / 60), route.stops[1] and route.stops[1].key or "none")
 end
 
@@ -205,6 +238,7 @@ local CHOICE = { goals = true, pin = true, skip = true, settings = true }
 function E.Refresh(why)
     E.again = why or "update"
     if CHOICE[why] then E.fresh = true end
+    if E.held and E.fresh then local go = E.held; E.held = nil; go() end
     if E.running or not ns.enabled then return end
     -- Bags and reputation change in bursts, and riding never stops: at most one such plan every few seconds.
     local wait = NOISY[why] and E.last_plan and math.max(0.2, E.QUIET - (A.now() - E.last_plan)) or 0.2
@@ -220,8 +254,10 @@ function E.Refresh(why)
         E.running, E.last_plan = true, A.now()
         local reason = E.again
         E.again = nil
-        local job = coroutine.create(plan)
+        local job, choice = coroutine.create(plan), E.fresh
         local function step()
+            -- A fight stops the work where it is, unless the player asked for this plan or a newer one.
+            if A.inCombat() and not choice and not E.fresh then E.held = step; return end
             local ok, err = coroutine.resume(job, reason)
             if ok and coroutine.status(job) ~= "dead" then A.after(0, step); return end
             E.running = nil
@@ -256,8 +292,23 @@ function E.Tick()
     end
     local at = A.position()
     if not at then return end
+    -- A teleport or a landing shows as one big step between two looks.
+    local jumped = E.last and ns.Travel.Distance(E.last, at) > E.JUMP
     E.last = at
-    if not E.planned or ns.Travel.Distance(at, E.planned) > E.MOVED then E.Refresh("moved") end
+    local far = E.planned and ns.Travel.Distance(at, E.planned) or math.huge
+    if not E.planned or jumped or far > E.FAR and A.now() - (E.last_plan or 0) > E.REST then E.Refresh("moved")
+    elseif E.route and not E.running and (ns.Travel.Distance(at, E.timed) > E.MOVED or A.now() - (E.timed_at or 0) > E.AGE) then
+        E.Retime(at)
+        log("route times: refreshed after moving")
+        E.Aim(); changed()
+    end
+end
+
+-- New times for the same order, from where the player is and with the cooldowns as they are now.
+function E.Retime(at)
+    if not at then return end
+    E.timed, E.timed_at = at, A.now()
+    ns.Route.Time(E.route, network(), at, E.budget)
 end
 
 function E.Entered()
@@ -314,6 +365,9 @@ E.events = {
     PLAYER_ENTERING_WORLD = E.Entered, ZONE_CHANGED_NEW_AREA = E.Entered, TAXIMAP_OPENED = E.Flights, HEARTHSTONE_BOUND = E.Bound,
     QUEST_ACCEPTED = function() E.Refresh("quest accepted") end, QUEST_TURNED_IN = function() E.Refresh("quest turned in") end,
     QUEST_REMOVED = function() E.Refresh("quest removed") end, PLAYER_LEVEL_UP = function() E.Refresh("level") end,
-    PLAYER_REGEN_ENABLED = function() if E.late then E.late = nil; E.Refresh("after combat") end end,
+    PLAYER_REGEN_ENABLED = function()
+        if E.held then local go = E.held; E.held = nil; go() end
+        if E.late then E.late = nil; E.Refresh("after combat") end
+    end,
     BAG_UPDATE_DELAYED = function() E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
 }

@@ -7,6 +7,7 @@
 - **Shopping list.** All items and gold that the whole route needs, against your bags and bank.
 
 ## Backlog
+- **Quest time estimates.** Shown per quest, measured from your own play, with today's guesses until then (#10).
 - **Classic Era release.** Needs an Attune version for Era, Era travel data and a test in the live game (#6).
 
 ## Known gap

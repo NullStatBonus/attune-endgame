@@ -6,14 +6,21 @@ Show the one thing to do now on the screen, with what comes after it.
 ## Requirements
 
 ### Requirement: The current instruction is most prominent
-The tracker SHALL show the numbered current stop, its place, the travel time, one instruction to do now, the step count and what comes next.
+The tracker SHALL show the numbered current stop, its place with coordinates when they are exact, the dungeons and raids it is for, the travel time, one instruction to do now, the step count and what comes next.
 
 #### Scenario: Several steps
 - **WHEN** the stop has four steps
 - **THEN** the first is shown large, with "Step 1 of 4"
 
+### Requirement: The tracker opens the full route
+The tracker SHALL have an icon that opens the Route tab.
+
+#### Scenario: Open the route
+- **WHEN** the player clicks the map icon
+- **THEN** the route window opens on the Route tab
+
 ### Requirement: Every state has a sentence
-The tracker SHALL explain a finished route, unreadable Attune data, unknown flight points, and a time limit with no room left, each with a next action.
+The tracker SHALL explain a finished route, a failed update, unreadable Attune data, unknown flight points, and a time limit with no room left, each with a next action.
 
 #### Scenario: Time is up
 - **WHEN** no stop fits the time limit

@@ -81,6 +81,7 @@ function C.Read(o)
 
     local goals = {}
     for _, entry in ipairs(o.entries) do
+        if o.pause then o.pause() end
         local goal = { key = entry.key, entry = entry, steps = {}, order = {} }
         for _, attune in ipairs(C.Ids(entry, o.faction, o.class)) do
             -- Attune names the faction of a chain. Never follow the other side's.
@@ -114,9 +115,10 @@ end
 
 -- Marks finished steps. ask(step) answers from the game and from Attune; true means done.
 -- A finished step proves the steps it needs, except through an either-or.
-function C.Finished(goals, ask)
+function C.Finished(goals, ask, pause)
     local done = {}
     for _, goal in ipairs(goals) do
+        if pause then pause() end
         local function prove(id)
             local step = goal.steps[id]
             if not step or done[id] then return end

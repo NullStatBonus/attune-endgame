@@ -10,7 +10,35 @@ R.PIN = 100000
 R.STOPS, R.WINDOW, R.STICKY = 60, 9, 1.1
 local Chains = ns.Chains
 
-local function copy(t) local out = {}; for k, v in pairs(t) do out[k] = v end; return out end
+-- What each goal has open, kept with the done table it was worked out for.
+local seen = setmetatable({}, { __mode = "k" })
+local function copy(t)
+    local out, known = {}, {}
+    for k, v in pairs(t) do out[k] = v end
+    for k, v in pairs(seen[t] or {}) do known[k] = v end
+    seen[out] = known
+    return out
+end
+
+-- Marks what fits the time the player has.
+function R.Fit(route, budget)
+    for _, stop in ipairs(route.stops) do stop.beyond = budget ~= nil and stop.finish > budget end
+end
+
+-- Instructions and times for the stops in their order, from a place.
+function R.Time(route, travel, start, budget)
+    local state, at = travel.State(), start
+    for i, stop in ipairs(route.stops) do
+        stop.number = i
+        stop.legs = travel.Legs(at, stop.place.at, stop.place.name, state)
+        stop.travel = travel.Go(at, stop.place.at, state)
+        state.clock = state.clock + stop.work
+        stop.finish = state.clock
+        at = stop.place.at
+    end
+    route.seconds = state.clock
+    R.Fit(route, budget)
+end
 
 -- o: goals (enabled only), done, travel, start, skip = { [step.same] = true }, pin = goal key, current = stop key, budget = seconds,
 --    pause = function called between units of work (a coroutine yield keeps the game smooth)
@@ -19,21 +47,31 @@ function R.Build(o)
     local skip = o.skip or {}
 
     -- Every open, routable step at this point, grouped into stops by place.
+    local function ready(goal, done)
+        local out = {}
+        -- A finished chain asks for nothing more, such as the other two ways into Naxxramas.
+        if Chains.Complete(goal, done) then return out end
+        local want = Chains.Wanted(goal, done)
+        for _, step in ipairs(goal.order) do
+            if want[step.id] and step.type ~= "Spacer" and step.type ~= "End" and Chains.Ready(goal, step, done) then out[#out + 1] = step end
+        end
+        return out
+    end
     local function open(done)
         local stops, list, gates = {}, {}, {}
+        local known = seen[done]
+        if not known then known = {}; seen[done] = known end
         for _, goal in ipairs(o.goals) do
-            -- A finished chain asks for nothing more, such as the other two ways into Naxxramas.
-            local finished = Chains.Complete(goal, done)
-            local want = finished or Chains.Wanted(goal, done)
-            for _, step in ipairs(finished and {} or goal.order) do
-                if want[step.id] and step.type ~= "Spacer" and step.type ~= "End" and not done[step.id] and Chains.Ready(goal, step, done) then
+            if not known[goal.key] then known[goal.key] = ready(goal, done) end
+            for _, step in ipairs(known[goal.key]) do
+                do
                     if Chains.GATE[step.type] or step.type == "Attune" or not step.place or not step.place.at or skip[step.same] then
                         gates[#gates + 1] = { goal = goal, step = step, skipped = skip[step.same] }
                     else
                         local key = step.place.key
                         local stop = stops[key]
                         if not stop then
-                            stop = { key = key, place = step.place, steps = {}, goals = {}, seen = {}, work = 0 }
+                            stop = { key = key, place = step.place, steps = {}, goals = {}, seen = {}, serves = {}, work = 0 }
                             stops[key] = stop
                             list[#list + 1] = stop
                         end
@@ -48,6 +86,8 @@ function R.Build(o)
                             stop.steps[#stop.steps + 1] = step
                             stop.work = stop.work + (R.WORK[step.type] or 60)
                         end
+                        stop.serves[step.same] = stop.serves[step.same] or {}
+                        stop.serves[step.same][goal.key] = true
                         if step.place.approximate then stop.approximate = true end
                     end
                 end
@@ -62,7 +102,10 @@ function R.Build(o)
 
     local at = {}
     for _, goal in ipairs(o.goals) do for _, step in ipairs(goal.order) do at[step.id] = step.place and step.place.key end end
-    local function finish(done, stop) for _, id in ipairs(stop.ids) do done[id] = true end end
+    local function finish(done, stop)
+        for _, id in ipairs(stop.ids) do done[id] = true end
+        for key in pairs(stop.goals) do if seen[done] then seen[done][key] = nil end end
+    end
 
     -- Does more work for this dungeon open up if everything outside it is done first?
     local all = {} -- [stop, with how much of it is done] = its steps once everything outside is done
@@ -119,13 +162,25 @@ function R.Build(o)
         return out
     end
 
+    -- How many steps are open at a place. The short form of open(), for the many orders improve() tries.
+    local function count(done, key)
+        local known, n = seen[done], 0
+        for _, goal in ipairs(o.goals) do
+            if not known[goal.key] then known[goal.key] = ready(goal, done) end
+            for _, step in ipairs(known[goal.key]) do
+                local place = step.place
+                if place and place.key == key and place.at and step.type ~= "Attune" and not Chains.GATE[step.type] and not skip[step.same] then n = n + 1 end
+            end
+        end
+        return n
+    end
+
     -- Time for an order, or nil when a stop is not open yet with all its steps when it is reached.
-    local function time(order, count)
+    local function time(order, length)
         local done, state, at = copy(o.done), o.travel.State(), o.start
-        for i = 1, count do
-            local _, stops = open(done)
-            local now = stops[order[i].key]
-            if not now or #now.ids ~= #order[i].ids then return end
+        for i = 1, length do
+            if count(done, order[i].key) ~= #order[i].ids then return end
+            pause()
             o.travel.Go(at, order[i].place.at, state)
             state.clock = state.clock + order[i].work
             finish(done, order[i])
@@ -135,18 +190,18 @@ function R.Build(o)
     end
 
     local function improve(order, fixed)
-        local count = math.min(#order, R.WINDOW)
-        local best = time(order, count)
+        local length = math.min(#order, R.WINDOW)
+        local best = time(order, length)
         if not best or pinned((open(o.done))) then return end
         for _ = 1, 3 do
             local moved = false
-            for i = (fixed and 2 or 1), count do
+            for i = (fixed and 2 or 1), length do
                 -- The last stop of the window stays, so the way to the rest of the route still counts.
-                for j = (fixed and 2 or 1), count - 1 do
-                    if i ~= j and i < count then
+                for j = (fixed and 2 or 1), length - 1 do
+                    if i ~= j and i < length then
                         local stop = table.remove(order, i)
                         table.insert(order, j, stop)
-                        local secs = time(order, count)
+                        local secs = time(order, length)
                         if secs and secs < best - 1 then
                             best, moved = secs, true
                         else
@@ -182,18 +237,10 @@ function R.Build(o)
         end
     end
 
-    local state, at = o.travel.State(), o.start
-    for i, stop in ipairs(order) do
-        stop.number = i
-        stop.legs = o.travel.Legs(at, stop.place.at, stop.place.name, state)
-        stop.travel = o.travel.Go(at, stop.place.at, state)
-        state.clock = state.clock + stop.work
-        stop.finish = state.clock
-        stop.beyond = o.budget ~= nil and stop.finish > o.budget
-        stop.seen = nil
-        at = stop.place.at
-    end
+    for _, stop in ipairs(order) do stop.seen = nil end
     local list, _, blocked = open(o.done)
     -- stranded: something is left that no allowed way of travel reaches.
-    return { stops = order, blocked = blocked, seconds = state.clock, stranded = order.stranded, pinned = pinned(list) }
+    local route = { stops = order, blocked = blocked, stranded = order.stranded, pinned = pinned(list) }
+    R.Time(route, o.travel, o.start, o.budget)
+    return route
 end
