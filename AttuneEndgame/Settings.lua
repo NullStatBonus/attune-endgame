@@ -115,6 +115,9 @@ end
 local function flightsNow()
     local n = 0
     for _ in pairs(ns.db.char.flights or {}) do n = n + 1 end
+    if (ns.Adapter.level() or 0) >= ns.Travel.MAX then
+        return L["%d flight points recorded. The rest count as known until you open a flight map on that continent."]:format(n)
+    end
     return n > 0 and L["%d flight points known on this character."]:format(n) or L["Flight points unknown. Open any flight master's map once."]
 end
 function S.Status() return goalsNow() .. flightsNow() end

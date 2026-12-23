@@ -88,6 +88,8 @@ lessons := {
 	"#17 the hearthstone is kept for the big saving": "a teleport is kept for a leg that is worth its cooldown",
 	"#18 a row of Attune without a spot": "a quest giver without a spot does not stop the plan",
 	"#19 controls stay inside the window": "filters and the other controls stay inside the window",
+	"#19 steps say where a person is": "numbered steps say where a person is",
+	"#17 no shortcut through Riverglades": "Theramore to the Blasted Lands goes by Booty Bay, not Gadgetzan",
 	"#19 windows keep their place": "windows come back where they were after a reload",
 	"#19 every window follows Appearance": "every window follows the appearance settings and the theme",
 	"#17 a full log hands in first": "a full log hands in before it accepts, and a short talk quest needs a free place",

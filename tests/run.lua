@@ -43,6 +43,21 @@ test("unknown flight points are never used", function()
     local legs = T.New { faction = "Alliance", known = {} }.Legs(IF, { 0, -14444, 510 }, "Booty Bay")
     assert(not kinds(legs):find("fly"), kinds(legs))
 end)
+test("at 60 a continent never looked at counts as known, a recorded one does not", function()
+    local k = T.Known({ [32] = true }, 60)
+    assert(k[45] and k[32] and not k[39], "all of the Eastern Kingdoms, only Theramore in Kalimdor")
+    assert(not T.Known({ [32] = true }, 59)[45] and T.Known(nil, 60)[39] and next(T.Known(nil, 59)) == nil)
+end)
+test("Theramore to the Blasted Lands goes by Booty Bay, not Gadgetzan", function()
+    local kalimdor, from, to = {}, { 1, -3825, -4440 }, { 0, -10999, -3380 }
+    for id, n in pairs(ns.TravelData.nodes) do if n[1] == 1 then kalimdor[id] = true end end
+    for _, known in ipairs { T.Known(kalimdor, 60), kalimdor } do
+        local names = {}
+        for i, l in ipairs(T.New { faction = "Alliance", known = known }.Legs(from, to, "goal")) do names[i] = l.name end
+        local text = table.concat(names, ", ")
+        assert(text:find("Booty Bay") and not text:find("Powderfuse"), text)
+    end
+end)
 test("known flight points beat walking and join into one flight", function()
     local legs = T.New { faction = "Alliance", known = all }.Legs(IF, { 0, -14470, 470 }, "Booty Bay")
     local _, n = kinds(legs):gsub("fly", "")

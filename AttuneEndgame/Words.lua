@@ -76,7 +76,14 @@ function W.Leg(leg)
     if leg.kind == "boat" then return L["Take the boat to %s"]:format(to) end
     if leg.kind == "zeppelin" then return L["Take the zeppelin to %s"]:format(to) end
     if leg.kind == "tram" then return L["Take the tram to %s"]:format(to) end
-    if leg.to == "fly" then return L["Go to the flight master at %s"]:format(to) end
+    if leg.to == "fly" then
+        -- Zones overlap, so take the one in the flight point's own name.
+        local zone = ns.Engine.zones and ns.Engine.zones[to:match(", (.+)$") or ""]
+        local x, y
+        if zone and leg.at then x, y = select(2, ns.Travel.ToMap(leg.at, zone)) end
+        if x then return L["Go to the flight master at %s (%.0f, %.0f)"]:format(to, x * 100, y * 100) end
+        return L["Go to the flight master at %s"]:format(to)
+    end
     if leg.to == "boat" then return L["Go to the boat dock at %s"]:format(to) end
     if leg.to == "zeppelin" then return L["Go to the zeppelin tower at %s"]:format(to) end
     if leg.to == "tram" then return L["Go to the tram in %s"]:format(to) end
@@ -95,6 +102,13 @@ function W.Where(stop)
     if p.instance or stop.approximate or p.approximate or not p.at then return W.Place(stop) end
     local map, x, y = ns.Travel.ToMap(p.at, p.map)
     return map and L["%s (%.0f, %.0f)"]:format(W.Place(stop), x * 100, y * 100) or W.Place(stop)
+end
+
+-- The walk to the person or place of the stop, with the zone and coordinates.
+function W.Go(stop, leg)
+    local name, where = leg.name, W.Where(stop)
+    if stop.place.instance or not name or name == W.Place(stop) then return W.Leg(leg) end
+    return L["Go to %s in %s"]:format(name, where)
 end
 
 -- What a stop or a step is for, the most important first: "Attunement: Onyxia's Lair · Dungeon quests: Blackrock Depths".
@@ -132,13 +146,23 @@ end
 
 -- The numbered instructions of a stop: how to get there, then what to do.
 -- Second: { [number] = "For: <goals>" } when the steps of a stop serve different goals.
-function W.Lines(stop)
+-- brief: without the places, for the tracker, which shows the place on a line of its own.
+function W.Lines(stop, brief)
     if stop.lines then return stop.lines, {} end
     local out, whom = {}, {}
-    for _, leg in ipairs(stop.legs or {}) do if leg.secs >= 5 then out[#out + 1] = W.Leg(leg) end end
+    local legs = stop.legs or {}
+    for i, leg in ipairs(legs) do
+        if leg.secs >= 5 then out[#out + 1] = not brief and i == #legs and leg.kind == "walk" and W.Go(stop, leg) or W.Leg(leg) end
+    end
     if stop.approximate and not stop.place.instance then out[#out + 1] = L["The arrow points to the area, not the exact spot"] end
     for _, s in ipairs(stop.steps) do
         out[#out + 1] = W.Step(s)
+        -- Every step names its own person and place, whatever the line above leads to.
+        local own = { place = s.place }
+        local who = not brief and s.place and not s.place.instance and s.type ~= "Work" and s.place.name
+        if who and who ~= W.Place(own) then
+            out[#out] = s.type == "Interact" and L["%s in %s"]:format(out[#out], W.Where(own)) or L["%s: %s in %s"]:format(out[#out], who, W.Where(own))
+        end
         if s.unsure or s.place and s.place.unsure then out[#out] = L["%s. The exact place is not known. Check your quest log."]:format(out[#out]) end
         if (stop.goalCount or 1) > 1 then whom[#out] = W.For(stop, s) end
     end

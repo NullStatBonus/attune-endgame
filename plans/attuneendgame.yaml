@@ -134,7 +134,7 @@ sections:
     action:
       kind: manual
       text: Open the map of any flight master.
-    expect: The orange note about unknown flight points goes away.
+    expect: The flight points of this continent are recorded.
     verify: [assertions]
     assertions:
     - kind: log

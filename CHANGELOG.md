@@ -4,9 +4,12 @@
 
 - New: **Themes.** Choose one under Settings, Appearance. Black is the default.
 - Changed: The route and settings windows and the toast follow the opacity and size settings too.
+- New: The numbered steps show the zone and coordinates of quest givers and flight masters.
 - New: The route and settings windows remember their place and size.
+- Changed: **Flight points.** At level 60, all flight points on a continent count as known until you open a flight map there.
 - Changed: Small detours together cost at most 5 minutes before the next important stop.
 - Fixed: **The route could not be planned** when Attune has no exact place for a quest giver.
+- Fixed: The walk out of Riverglades was measured straight across the hills, which made the boat to Powderfuse Port look too good.
 - Fixed: Show all was partly outside the window.
 - Fixed: One person could appear as two stops.
 

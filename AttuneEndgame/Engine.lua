@@ -104,10 +104,10 @@ local function network()
     local known = 0
     for _ in pairs(char().flights or {}) do known = known + 1 end
     local speed = char().speed and math.floor(char().speed * 2 + 0.5) / 2
-    local key = ("%s:%d:%s:%s"):format(A.faction(), known, tostring(speed), tostring(ns.db.profile.boats))
+    local key = ("%s:%d:%d:%s:%s"):format(A.faction(), A.level() or 0, known, tostring(speed), tostring(ns.db.profile.boats))
     if E.net_key ~= key then
         E.net_key = key
-        E.net = ns.Travel.New({ faction = A.faction(), known = char().flights, speed = char().speed, boats = ns.db.profile.boats })
+        E.net = ns.Travel.New({ faction = A.faction(), known = ns.Travel.Known(char().flights, A.level()), speed = char().speed, boats = ns.db.profile.boats })
     end
     E.net.teleports = ns.db.profile.teleports ~= false and teleports() or {}
     return E.net

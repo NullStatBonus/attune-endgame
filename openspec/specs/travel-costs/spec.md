@@ -16,11 +16,15 @@ Travel time SHALL consider distance at the character's own speed, discovered fli
 - **WHEN** boats and zeppelins are off in settings
 - **THEN** no step uses one
 
-### Requirement: Only discovered flight points are used
-The addon SHALL learn the character's flight points when a flight map opens. Until then it SHALL use no flights and SHALL say how to fix that.
+### Requirement: Known flight points are used
+The addon SHALL learn the character's flight points of a continent when a flight map opens there. At level 60 it SHALL count the points of a continent without a recorded one as known. Below level 60 it SHALL use only recorded points, and SHALL say how to fix it when there are none.
+
+#### Scenario: Level 60, other continent never opened
+- **WHEN** a level 60 character has recorded flight points only in Kalimdor
+- **THEN** the route uses those, and every flight point of the faction in the Eastern Kingdoms
 
 #### Scenario: Never opened
-- **WHEN** no flight map was opened yet
+- **WHEN** a character below level 60 has not opened a flight map yet
 - **THEN** the tracker says that flight points are unknown and times are for riding
 
 #### Scenario: Map opened

@@ -6,7 +6,7 @@ Show the whole route, the goals and the completed steps in one window.
 ## Requirements
 
 ### Requirement: Stops and steps are numbered
-The Route tab SHALL list numbered stops with place, coordinates when they are exact, the dungeons and raids they are for, and travel time. When a stop serves several goals, each of its steps SHALL name its own. A stop SHALL open to show its numbered steps, such as 1.1 and 1.2.
+The Route tab SHALL list numbered stops with place, coordinates when they are exact, the dungeons and raids they are for, and travel time. When a stop serves several goals, each of its steps SHALL name its own. A stop SHALL open to show its numbered steps, such as 1.1 and 1.2. A step that takes or hands in a quest SHALL name its own person, zone and, when exact, coordinates.
 
 #### Scenario: Open a stop
 - **WHEN** the player opens stop 2

@@ -24,7 +24,7 @@ Common questions, known limits, and how to report a problem.
 
 **Why do dungeon or quest times not match my runs?** Dungeon run times, quest step times, and travel times are averages. Wait times for boats, zeppelins, and the tram are also averages.
 
-**Why are only riding times shown?** The addon does not know your character's flight points until you open a flight master's map once. Open any flight master's map once on that character and the route will plan again with your discovered flight points.
+**Why are only riding times shown?** At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
 
 **Why did the route say "The rest is across the sea"?** **Boats and zeppelins** is turned off under **Settings > Navigation**, and the remaining stops are on the other continent. Turn it back on to route across continents.
 

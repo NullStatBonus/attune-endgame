@@ -41,7 +41,7 @@ Attune Endgame plans a route through your level 60 attunements, dungeons, raids,
 ### Getting started
 
 1. Install **Attune** (by CixiDelmont) and **Attune Endgame** for WoW Forever.
-2. Open any flight master's map once on each character so your discovered flight points are known.
+2. Open a flight master's map once on each continent, so the route uses the flight points you really have.
 3. Follow the tracker, or type `/aeg` for the full route window. Type `/aeg demo` for a safe 15-second sample route.
 
 Quest places come from [MetaForge](https://metaforge.app).
@@ -51,7 +51,7 @@ See the [Player Guide](https://github.com/NullStatBonus/attune-endgame/blob/main
 ### Good to know
 
 - The route is a good estimate, not a proven shortest path. Dungeon, quest, and travel times are averages.
-- Open any flight master's map once per character so flight points are known; riding times are shown until then.
+- At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
 - The time limit resets at login or `/reload` and does not count down.
 - Party sharing sends only which dungeons and raids you still need, with no character name, progress detail, or location.
 - The minimap button and opening the route window at login are both configurable under **Settings > Home**.

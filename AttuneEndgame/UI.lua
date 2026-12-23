@@ -42,7 +42,7 @@ end
 
 function U.FlightNote()
     if not U.demo and E.failed then return L["The last update failed. This route may be old. Type /aeg log and send the report."] end
-    if not U.demo and not ns.db.char.flights then return L["Flight points unknown. Open any flight master's map once. Riding times are shown until then."] end
+    if not U.demo and not ns.db.char.flights and (A.level() or 0) < ns.Travel.MAX then return L["Flight points unknown. Open any flight master's map once. Riding times are shown until then."] end
 end
 
 -- What the tracker adds below the step: a full quest log first, then missing flight points, then active filters.
@@ -159,7 +159,7 @@ function U.DrawTracker()
             if not s.beyond then if not stop then stop = s elseif not next then next = s end end
         end
         if stop then
-            local lines = W.Lines(stop)
+            local lines = W.Lines(stop, true)
             title = L["%d. %s"]:format(stop.number, W.Title(stop))
             where = L["%s · about %s away"]:format(W.Where(stop), W.Time(stop.travel))
             whom = W.For(stop)

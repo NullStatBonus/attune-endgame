@@ -41,7 +41,7 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 
 The planner compares walking or riding at your character's speed, discovered flight paths, boats, zeppelins, the Deeprun Tram, and teleports. Only transport your faction can use is considered.
 
-- **Flight points.** Open any flight master's map once on each character so the addon learns your discovered flight points. Until you do, no flights are planned and riding times are shown with a note on the tracker.
+- **Flight points.** At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
 - **Boats and zeppelins.** Times include an average wait. If you turn **Boats and zeppelins** off under **Settings > Navigation**, the addon never routes across them and tells you if remaining stops are across the sea.
 - **Teleports.** Your hearthstone, class teleports, and owned teleport items are considered with their real cooldowns. Cooldowns carry forward along the planned route, so a teleport is not planned twice before it is ready. The route asks you to wait for a teleport only when waiting is still faster than travelling.
 - **Kept for a big saving.** The hearthstone is used only when it saves at least 5 minutes, so it is still ready for the long trip.
@@ -67,7 +67,7 @@ Open the route window with `/aeg`, by clicking the minimap button, or by clickin
 
 ### Route
 
-Lists every numbered stop with its location, coordinates when exact, the goals it serves, and travel time. Click a stop (or its chevron) to expand its numbered instructions (`1.1`, `1.2`, and so on). When a stop serves multiple goals, each step names which goals it is for.
+Lists every numbered stop with its location, coordinates when exact, the goals it serves, and travel time. Click a stop (or its chevron) to expand its numbered instructions (`1.1`, `1.2`, and so on). Steps that take or hand in a quest name the person, the zone and the coordinates when exact. When a stop serves multiple goals, each step names which goals it is for.
 
 The filters above the list choose what is planned: **Attunements**, **Dungeon quests**, **Raid quests**, and **Where**.
 

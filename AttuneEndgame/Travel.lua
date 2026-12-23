@@ -12,14 +12,33 @@ T.TRAM = { { 0, -8346, 514, "Stormwind" }, { 0, -4840, -1330, "Ironforge" }, rid
 function T.Worth(cooldown) return cooldown > 0 and math.max(60, math.min(300, cooldown / 12)) or 0 end
 local INF = math.huge
 
+-- The game shows only the flight points of the continent the player is on. At level 60 the points of a
+-- continent whose flight map was never opened count as known; one opened map there replaces the guess.
+T.MAX = 60
+T.RARE = { [559] = true } -- Summit of Eternity: not assumed
+function T.Known(mine, level)
+    if (level or 0) < T.MAX then return mine or {} end
+    local out, seen = {}, {}
+    for id in pairs(mine or {}) do
+        out[id] = true
+        if ns.TravelData.nodes[id] then seen[ns.TravelData.nodes[id][1]] = true end
+    end
+    for id, n in pairs(ns.TravelData.nodes) do if not seen[n[1]] and not T.RARE[id] then out[id] = true end end
+    return out
+end
+
 -- Ground that cannot be reached on foot from the rest of its continent.
 function T.Region(p)
     if p[1] == 1 then
         if p[2] > 8350 and p[3] > 300 then return "teldrassil" end
         if p[2] < -3900 and p[2] > -4900 and p[3] > 2900 then return "sardor" end
     end
+    -- The east of Riverglades, with its port and both keeps. Hills close it off: see T.GATES.
+    if p[1] == 0 and p[2] > -9700 and p[2] < -6467 and p[3] < -4600 then return "riverglades" end
     return p[1]
 end
+-- Its roads to Redridge and to the Badlands, on map 2548.
+T.GATES = { { 0.157, 0.692 }, { 0.321, 0.299 } }
 
 function T.Distance(a, b)
     if a[1] ~= b[1] then return INF end
@@ -58,6 +77,9 @@ function T.New(o)
     local speed = o.speed or 11.2
     local nodes, edges, taxi = {}, {}, {}
 
+    local gates = {}
+    for i, g in ipairs(T.GATES) do gates[i] = T.ToWorld(2548, g[1], g[2]) end
+
     local function add(at, name, kind)
         nodes[#nodes + 1] = { at[1], at[2], at[3], name = name, kind = kind, region = T.Region(at) }
         edges[#nodes] = {}
@@ -65,8 +87,12 @@ function T.New(o)
     end
     local function link(a, b, kind, secs) edges[a][#edges[a] + 1] = { b, secs, kind } end
     local function walk(a, b)
-        if (a.region or T.Region(a)) ~= (b.region or T.Region(b)) then return INF end
-        return T.Distance(a, b) * T.WIND / speed
+        local from, to = a.region or T.Region(a), b.region or T.Region(b)
+        if from == to then return T.Distance(a, b) * T.WIND / speed end
+        if not (from == "riverglades" and to == 0 or from == 0 and to == "riverglades") then return INF end
+        local best = INF
+        for _, g in ipairs(gates) do best = math.min(best, T.Distance(a, g) + T.Distance(g, b)) end
+        return best * T.WIND / speed
     end
 
     local D = ns.TravelData

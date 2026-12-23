@@ -26,7 +26,9 @@ ct.test("the tracker shows the current step in words", { failOnError = true }, f
     local ns = stage(ctx)
     ctx.ok(ns.UI.hud:IsVisible(), "tracker visible")
     ctx.eq(ns.UI.hud.title:GetText(), "1. Accept Quest 1001")
-    ctx.ok(ns.UI.hud.note:IsShown(), "says flight points are unknown")
+    ctx.ok(not ns.UI.FlightNote(), "at 60 every flight point counts as known")
+    ns.Adapter.level = function() return 50 end
+    ctx.ok(ns.UI.FlightNote(), "below 60 it says flight points are unknown")
 end)
 
 ct.test("the route window numbers stops and opens their steps", { failOnError = true }, function(ctx)
@@ -245,6 +247,27 @@ ct.test("every window follows the appearance settings and the theme", { failOnEr
     ctx.eq(ns.db.profile.theme, "frostguard")
     ctx.ok(math.abs(ns.UI.window.surface.fill:GetAlpha() - 0.3) < 0.01, "opacity stays after a theme change")
     ctx.ok(ns.Settings.Set("theme", "nothing") == false, "unknown theme refused")
+end)
+
+ct.test("numbered steps say where a person is", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local W, stop = ns.Words, ns.Engine.route.stops[1]
+    local walk = { kind = "walk", name = stop.place.name, at = stop.place.at, secs = 60 }
+    local one = setmetatable({ legs = { walk } }, { __index = stop })
+    ctx.ok(W.Where(stop):find("%(%d+, %d+%)"), W.Where(stop))
+    ctx.eq(W.Lines(one)[1], "Go to " .. stop.place.name .. " in " .. W.Where(stop))
+    -- Each step names its own person, also when the stop leads to another place.
+    ctx.ok(W.Lines(one)[2]:find(stop.place.name .. " in " .. W.Where(stop), 1, true), W.Lines(one)[2])
+    ctx.ok(not W.Lines(one, true)[1]:find("%("), "short on the tracker: " .. W.Lines(one, true)[1])
+    ns.Engine.zones["Dun Morogh"] = 1426
+    local id, zone
+    for i, n in pairs(ns.TravelData.nodes) do
+        zone = n[5]:match(", (.+)$")
+        if zone and ns.Engine.zones[zone] then id = i; break end
+    end
+    local n = ns.TravelData.nodes[id]
+    local text = W.Leg({ kind = "walk", to = "fly", name = n[5], at = n, secs = 60 })
+    ctx.ok(text:find("%(%d+, %d+%)"), text)
 end)
 
 ct.test("windows come back where they were after a reload", { failOnError = true }, function(ctx)
