@@ -24,6 +24,8 @@ function A.class() return select(2, call("UnitClass", UnitClass, "player")) end
 function A.level() return call("UnitLevel", UnitLevel, "player") end
 function A.onTaxi() return call("UnitOnTaxi", UnitOnTaxi, "player") == true end
 function A.busy() return call("InCombatLockdown", InCombatLockdown) or call("UnitOnTaxi", UnitOnTaxi, "player") or false end
+function A.afk() return call("UnitIsAFK", UnitIsAFK, "player") == true end
+function A.dead() return call("UnitIsDeadOrGhost", UnitIsDeadOrGhost, "player") == true end
 function A.now() return GetTime() end
 function A.after(secs, fn) C_Timer.After(secs, fn) end
 function A.millis() return GetTimePreciseSec and GetTimePreciseSec() * 1000 or debugprofilestop() end

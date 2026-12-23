@@ -66,3 +66,57 @@ ct.test("changed Attune data is explained, not an error", { failOnError = true }
     ctx.eq(ns.Engine.problem, "changed")
     ctx.eq(ns.Engine.route, nil)
 end)
+
+ct.test("dungeon runs and trips are measured and used", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx, STEPPES)
+    local E, A, W = ns.Engine, ns.Adapter, ns.Words
+    local inside, air = nil, false
+    A.instance = function() return inside end
+    A.onTaxi = function() return air end
+    A.afk = function() return false end
+    A.dead = function() return false end
+    ctx.eq(#W.Times(), 0)
+    local function work() for _, s in ipairs(E.route.stops) do if s.place.instance and s.place.instance.key == "brd" and not s.talk then return s end end end
+    local guess = work().work
+    for i = 1, 3 do
+        inside, world.at = 230, nil
+        ctx.advance(1500)
+        for _ = 1, 3 do ctx.fire("ENCOUNTER_END", 1, "Boss", 1, 5, 1, {}) end
+        ctx.fire("ENCOUNTER_END", 2, "Wipe", 1, 5, 0, {})
+        ctx.eq(ns.db.char.run.bosses, 3)
+        inside, world.at = nil, STEPPES
+        ctx.advance(140)
+        ctx.eq(ns.db.char.run, nil); ctx.eq(#ns.db.global.times.runs.brd, i)
+    end
+    -- No boss this time: the tasks of the route tell, also when a hand-in takes the items away right after.
+    inside, world.at = 230, nil
+    ctx.advance(1500)
+    ctx.ok(next(ns.db.char.run.steps), "tasks noted")
+    for id in pairs(ns.db.char.run.steps) do E.done[id] = true end
+    ctx.advance(5)
+    inside, world.at = nil, STEPPES
+    ctx.advance(8); E.done = {}; E.Refresh("test")
+    ctx.advance(140)
+    ctx.eq(#ns.db.global.times.runs.brd, 4)
+    table.remove(ns.db.global.times.runs.brd); E.Refresh("test"); ctx.advance(3)
+    local own = work()
+    ctx.ok(math.abs(own.work - 1500) < 30 and own.work < guess and own.runs == 3, tostring(own.work))
+    ctx.ok(W.Run(own):find("from your last 3", 1, true), W.Run(own))
+    ctx.ok(W.Times()[1]:find("runs measured: 3", 1, true), W.Times()[1])
+    -- A flight of the trip, and a ride with a stop on the way.
+    local stop = E.route.stops[1]
+    local function leg(kind, secs, at) return { kind = kind, name = kind, secs = secs, at = at } end
+    E.net.pace = { walk = 1, fly = 1, sail = 1 }
+    E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { leg("fly", 100, IRONFORGE), leg("walk", 60, stop.place.at) } }
+    air = true; ctx.advance(120); world.at = IRONFORGE; air = false; ctx.advance(6)
+    local fly = ns.db.global.times.pace.fly
+    ctx.ok(fly and #fly == 1 and fly[1] > 1.1 and fly[1] < 1.35, tostring(fly and fly[1]))
+    ctx.reload()
+    ctx.eq(#ctx.ns.db.global.times.runs.brd, 3)
+    ctx.ns.db.char.run = { map = 230, began = time() - 5000, tick = time() - 4000, secs = 3000, bosses = 5 }
+    local late = ctx.ns.db.char.run
+    ctx.ns.Engine.ForgetTimes()
+    ctx.eq(#ctx.ns.Words.Times(), 0)
+    ctx.ns.db.char.run = late; ctx.advance(6)
+    ctx.eq(#ctx.ns.Words.Times(), 0) -- a run from before the times were cleared
+end)

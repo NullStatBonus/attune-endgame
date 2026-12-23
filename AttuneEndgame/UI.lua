@@ -235,7 +235,7 @@ function U.DrawTracker()
                 local text, yes = W.Ready(route, stop)
                 ready = text and (yes and green(text) or amber(text))
             end
-            if stop.place.instance then where = L["%s · %s run"]:format(where, W.Time(stop.work)) end
+            if stop.place.instance then where = L["%s · %s"]:format(where, W.Run(stop)) end
             step = at
             now = lines[at] and L["%d. %s"]:format(at, lines[at])
             for i = math.max(1, at - 3), at - 1 do was = (was and was .. "\n" or "") .. TICK .. lines[i] end
@@ -379,7 +379,7 @@ local function sheetRows()
     U.sheet = called
     local sheet = W.Sheet(route, chosen)
     local function head(id, text) rows[#rows + 1] = { id = id, title = text, separator = true } end
-    head("h1", L["%s · stop %d · about %s"]:format(chosen.place.name, chosen.number, W.Time(chosen.work)))
+    head("h1", L["%s · stop %d · %s"]:format(chosen.place.name, chosen.number, W.Run(chosen)))
     if sheet.missed > 0 then rows[#rows + 1] = { id = "missed", title = amber(L["%d quests would be missed on this route."]:format(sheet.missed)) } end
     local function need(id, list, title)
         if #list > 0 then head(id, title) end

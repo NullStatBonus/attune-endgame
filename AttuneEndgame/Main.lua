@@ -58,12 +58,18 @@ function ns.Report()
     ns.copy.Show("diagnostics", L["Attune Endgame report"], ns.ReportText(), L["Press Ctrl+C to copy, then Escape."])
 end
 
-function ns.AskClear()
+local function ask(title, summary, run)
     local lib = ns.LTTProvider(18, "NewConfirmation")
     if not lib then return end
     ns.confirm = ns.confirm or assert(lib.NewConfirmation(UIParent, ns.Dress {}))
-    ns.confirm.Open({ title = L["Clear the recording?"], label = L["Clear"], summary = L["This removes the recorded events. Your settings and progress stay."],
-        confirmTitle = L["Clear"], confirm = function() ns.LogClear(); ns.Say(L["Recording cleared."]) end })
+    ns.confirm.Open({ title = title, label = L["Clear"], summary = summary, confirmTitle = L["Clear"], confirm = run })
+end
+function ns.AskClear()
+    ask(L["Clear the recording?"], L["This removes the recorded events. Your settings and progress stay."], function() ns.LogClear(); ns.Say(L["Recording cleared."]) end)
+end
+local function askTimes()
+    ask(L["Clear the measured times?"], L["The addon goes back to its estimates and learns again from your next runs and trips."],
+        function() E.ForgetTimes(); ns.Say(L["Measured times cleared."]) end)
 end
 
 local function status()
@@ -99,6 +105,12 @@ local run = {
         if not m or m < 0 then ns.Say("/aeg time <minutes>"); return end
         E.Budget(m > 0 and m or nil)
         ns.Say(m > 0 and L["Planning for %s."]:format(ns.Words.Time(m * 60)) or L["No time limit."])
+    end,
+    times = function(rest)
+        if rest == "clear" then askTimes(); return end
+        local lines = ns.Words.Times()
+        if #lines == 0 then ns.Say(L["No times measured yet. The addon learns them from your dungeon runs and trips."]) end
+        for _, line in ipairs(lines) do ns.Say(line) end
     end,
     demo = function() ns.UI.Demo() end,
     debug = function(rest)

@@ -45,6 +45,7 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 The planner compares walking or riding at your character's speed, discovered flight paths, boats, zeppelins, the Deeprun Tram, and teleports. Only transport your faction can use is considered.
 
 - **Flight points.** At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
+- **Your own times.** The addon measures your dungeon runs, rides, flights and boats. From three of each on, it plans with your times instead of its estimates. `/aeg times` lists them.
 - **Boats and zeppelins.** Times include an average wait. If you turn **Boats and zeppelins** off under **Settings > Navigation**, the addon never routes across them and tells you if remaining stops are across the sea.
 - **Teleports.** Your hearthstone, class teleports, and owned teleport items are considered with their real cooldowns. Cooldowns carry forward along the planned route, so a teleport is not planned twice before it is ready. The route asks you to wait for a teleport only when waiting is still faster than travelling.
 - **Kept for a big saving.** The hearthstone is used only when it saves at least 5 minutes, so it is still ready for the long trip.
@@ -145,4 +146,4 @@ If someone leaves the group, the addon forgets previous counts and collects fres
 
 Settings, goals, tracker appearance, theme, window places and sizes, and minimap button visibility are saved in your active **profile**. Open **Settings > Profiles** to switch between your character profile and **Default**, create a new profile, copy from an existing profile, reset the active profile, or delete an unused named profile.
 
-Known flight points, mount speed, stops set aside, your pinned goal, and saved waypoint state are stored **per character**. Learned inn locations, learned dungeon entrances, learned hand-in places, and the debug recording are stored **account-wide**.
+Known flight points, mount speed, stops set aside, your pinned goal, and saved waypoint state are stored **per character**. Measured times, learned inn locations, learned dungeon entrances, learned hand-in places, and the debug recording are stored **account-wide**.

@@ -1,0 +1,4 @@
+- [x] Measure runs and trips
+- [x] Use the times in the route and the time limit
+- [x] Say which times are measured, and add the command
+- [x] Tests, guide, commands, FAQ and changelog

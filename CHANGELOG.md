@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- New: **The route learns your own times.** Dungeon runs, rides, flights and boats are measured, and after three of each they replace the built-in estimates. Breaks do not count, and one odd run changes little. The tracker and the Dungeon checklist say when a run time is yours.
+- New: `/aeg times` lists what was measured. `/aeg times clear` forgets it.
+
 ## 0.4.2
 
 - Fixed: The filter menu could not be closed with the mouse. A second click on its button, or a click anywhere else, now closes it. The time limit, the dungeon picker and Snooze do the same.

@@ -11,6 +11,30 @@ function W.Time(secs)
     return L["%d h %d min"]:format(math.floor(m / 60), m % 60)
 end
 
+-- How long a dungeon takes, and whether that is the player's own time.
+function W.Run(stop)
+    if (stop.runs or 0) >= ns.Learn.SURE then return L["%s run, from your last %d"]:format(W.Time(stop.work), stop.runs) end
+    return L["about %s for a run"]:format(W.Time(stop.work))
+end
+-- Everything the addon learned about times, a line each.
+local PACE = { walk = L["Riding and walking: %s"], fly = L["Flights: %s"], sail = L["Boats and zeppelins: %s"] }
+function W.Times()
+    local out, runs, pace, count = {}, ns.Engine.Runs(), ns.Engine.Pace()
+    for _, e in ipairs(ns.Instances) do
+        local own = runs[e.key]
+        if own then
+            out[#out + 1] = (own[2] >= ns.Learn.SURE and L["%s: %s, runs measured: %d"] or L["%s: %s, still mixed with the estimate, runs measured: %d"]):format(W.Goal(e), W.Time(own[1]), own[2])
+        end
+    end
+    for _, kind in ipairs({ "walk", "fly", "sail" }) do
+        local off = math.floor((pace[kind] - 1) * 100 + 0.5)
+        local text = off > 0 and L["%d%% slower than estimated, trips measured: %d"]:format(off, count[kind])
+            or off < 0 and L["%d%% faster than estimated, trips measured: %d"]:format(-off, count[kind]) or L["as estimated, trips measured: %d"]:format(count[kind])
+        if count[kind] > 0 then out[#out + 1] = PACE[kind]:format(text) end
+    end
+    return out
+end
+
 function W.Goal(entry)
     local _, lang = A.attune()
     return ns.Chains.Word(lang, entry.title or entry.name)

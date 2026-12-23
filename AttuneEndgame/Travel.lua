@@ -133,12 +133,13 @@ function T.Target(trip, flying)
     end
 end
 
--- o: faction "Alliance"/"Horde", known = { [taxi node] = true }, speed (yards a second),
+-- o: faction "Alliance"/"Horde", known = { [taxi node] = true }, speed (yards a second), pace = { walk, fly, sail } (learned, 1 = as estimated),
 --    teleports = { { name, at, cast, cooldown, ready } } with ready = seconds until usable.
 function T.New(o)
     local self = { teleports = o.teleports or {} }
     local side = o.faction == "Horde" and "H" or "A"
-    local speed = o.speed or 11.2
+    local pace = o.pace or {}
+    local speed = (o.speed or 11.2) / (pace.walk or 1)
     local nodes, edges, taxi = {}, {}, {}
 
     local gates = {}
@@ -165,7 +166,7 @@ function T.New(o)
     end
     for _, f in ipairs(D.flights) do
         local a, b = taxi[f[1]], taxi[f[2]]
-        if a and b then link(a, b, "fly", f[3] / T.FLY + T.BOARD) end
+        if a and b then link(a, b, "fly", (f[3] / T.FLY + T.BOARD) * (pace.fly or 1)) end
     end
     for _, t in ipairs(o.boats == false and {} or D.transports) do
         if t[2] == "B" or t[2] == side then
@@ -177,7 +178,7 @@ function T.New(o)
                 for hop = 1, #t.docks - 1 do
                     local from = (i + hop - 2) % #t.docks + 1
                     secs = secs + t.docks[from][5] / T.SAIL + (hop > 1 and stay or 0)
-                    link(at[i], at[(i + hop - 1) % #t.docks + 1], t[1], secs)
+                    link(at[i], at[(i + hop - 1) % #t.docks + 1], t[1], secs * (pace.sail or 1))
                 end
             end
         end
