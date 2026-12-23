@@ -259,7 +259,19 @@ ct.test("numbered steps say where a person is", { failOnError = true }, function
     -- Each step names its own person, also when the stop leads to another place.
     ctx.ok(W.Lines(one)[2]:find(stop.place.name .. " in " .. W.Where(stop), 1, true), W.Lines(one)[2])
     ctx.ok(not W.Lines(one, true)[1]:find("%("), "short on the tracker: " .. W.Lines(one, true)[1])
-    ns.Engine.zones["Dun Morogh"] = 1426
+    -- Nobody knows who takes this quest: the giver is not named. A learned hand-in has a spot but no name.
+    local spot = stop.place
+    local lost = { place = spot, legs = { walk }, steps = { { type = "Turn In", ref = 1001, place = spot, unsure = true } } }
+    for _, line in ipairs(W.Lines(lost)) do ctx.ok(not line:find(spot.name, 1, true), line) end
+    local learned = { key = "hand:1", at = spot.at, map = spot.map }
+    local bare = { place = learned, legs = { { kind = "walk", at = spot.at, secs = 60 } }, steps = { { type = "Turn In", ref = 1001, place = learned } } }
+    for _, brief in ipairs({ false, true }) do
+        local lines = W.Lines(bare, brief)
+        ctx.ok(lines[1]:find("%(%d+, %d+%)") and not lines[1]:find("?", 1, true), lines[1])
+    end
+    ctx.ok(W.Lines(bare)[2]:find("%(%d+, %d+%)"), W.Lines(bare)[2])
+    ns.Engine.zones["Dun Morogh"], ns.Engine.zones.Moonglade = 1426, 1450
+    ctx.ok(W.Leg({ kind = "walk", to = "fly", name = "Moonglade", at = ns.TravelData.nodes[49], secs = 60 }):find("%(%d+, %d+%)"), "Moonglade")
     local id, zone
     for i, n in pairs(ns.TravelData.nodes) do
         zone = n[5]:match(", (.+)$")
