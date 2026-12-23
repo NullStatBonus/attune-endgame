@@ -4,6 +4,7 @@
 
 - New: **Themes.** Choose one under Settings, Appearance. Black is the default.
 - Changed: The route and settings windows and the toast follow the opacity and size settings too.
+- New: The route and settings windows remember their place and size.
 - Changed: Small detours together cost at most 5 minutes before the next important stop.
 - Fixed: **The route could not be planned** when Attune has no exact place for a quest giver.
 - Fixed: Show all was partly outside the window.

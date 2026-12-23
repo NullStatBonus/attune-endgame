@@ -219,6 +219,12 @@ test("a quest giver without a spot does not stop the plan", function()
         assert(#build(g).stops > 0)
     end
 end)
+test("a known spot beats a giver without one", function()
+    local d = {}
+    for k, v in pairs(fix.data) do d[k] = v end
+    d.questGivers = setmetatable({ [1005] = { 1455, nil, nil, "Hall Giver" } }, { __index = fix.data.questGivers })
+    eq(goals({ ony = true }, fix.quests, { data = d })[1].steps["40-10~a"].place.key, "1455:30.0:60.0")
+end)
 test("small detours do not add up to a long one", function()
     -- One attunement stop far down the road, and dungeon quests every few hundred yards beside it.
     local side = {}

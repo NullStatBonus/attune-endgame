@@ -91,6 +91,37 @@ function U.Tracker()
     return h
 end
 
+-- Windows come back where the player left them, with their size. Saved when moved, closed, and at logout or /reload.
+local function views() return { route = U.window, settings = ns.window } end
+local function store(id, view)
+    local l = ns.LTTProvider(15, "CapturePosition")
+    local at = l and l.CapturePosition(view.frame, UIParent, "TOPLEFT")
+    if at and profile().windows then at.width, at.height = view.frame:GetSize(); profile().windows[id] = at end
+end
+function U.Settle(id, view)
+    if not U.kept then U.kept = {} end
+    if not U.kept[id] then
+        U.kept[id] = true
+        view.frame:HookScript("OnHide", function() store(id, view) end)
+        view.frame:HookScript("OnDragStop", function() store(id, view) end)
+    end
+    local saved, l = profile().windows[id], ns.LTTProvider(15, "FitPosition")
+    if not saved or not l then return end
+    if saved.width and saved.height then view.frame:SetSize(saved.width, saved.height) end
+    local at = l.FitPosition(view.frame, UIParent, { point = saved.point, x = saved.x, y = saved.y })
+    if at then view.frame:ClearAllPoints(); view.frame:SetPoint(at.point, UIParent, at.point, at.x, at.y) end
+end
+function U.SettleAll() for id, view in pairs(views()) do U.Settle(id, view); if view.frame:IsShown() then view.Refresh() end end end
+function U.StoreAll() for id, view in pairs(views()) do if view.frame:IsShown() then store(id, view) end end end
+-- A new size keeps the top left corner in its place.
+function U.Scale(id, view)
+    local scale = profile().hud.scale / 100
+    if math.abs(view.frame:GetScale() - scale) < 0.001 then return end
+    if view.frame:IsShown() then store(id, view) end
+    view.frame:SetScale(scale)
+    U.Settle(id, view)
+end
+
 -- The appearance settings, for every window: background and text opacity, size and the theme's colors.
 function U.Look()
     local t, l = profile().hud, ns.LTTProvider(17, "ApplySurface")
@@ -105,7 +136,7 @@ function U.Look()
         l.ApplySurface(U.surface, t.background / 100, 1, 1)
     end
     if U.window then
-        U.window.frame:SetScale(t.scale / 100)
+        U.Scale("route", U.window)
         l.ApplySurface(U.window.surface, t.background / 100, t.text / 100, 1)
         U.window.body:SetAlpha(t.text / 100)
     end
@@ -470,6 +501,7 @@ function U.Open(tab)
     local w = U.Window()
     if not w then return end
     U.tab = tab or U.tab
+    if not w.frame:IsShown() then U.Scale("route", w); U.Settle("route", w) end
     w.Open(); w.Refresh(); U.Look()
     ns.Log("window: %s tab", U.tab)
 end

@@ -308,6 +308,10 @@ function R.Build(o)
                 local _, stops = open(done)
                 local again = stops[best.key]
                 if not again or full(load + best.net, again) then break end
+                if best.rank ~= top then
+                    if strayed + again.work > R.DETOUR then break end
+                    strayed = strayed + again.work
+                end
                 merge(best, again)
                 finish(done, again)
             end

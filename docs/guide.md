@@ -141,6 +141,6 @@ If someone leaves the group, the addon forgets previous counts and collects fres
 
 ## Profiles and saved data
 
-Settings, goals, tracker appearance, and minimap button visibility are saved in your active **profile**. Open **Settings > Profiles** to switch between your character profile and **Default**, create a new profile, copy from an existing profile, reset the active profile, or delete an unused named profile.
+Settings, goals, tracker appearance, theme, window places and sizes, and minimap button visibility are saved in your active **profile**. Open **Settings > Profiles** to switch between your character profile and **Default**, create a new profile, copy from an existing profile, reset the active profile, or delete an unused named profile.
 
 Known flight points, mount speed, stops set aside, your pinned goal, and saved waypoint state are stored **per character**. Learned inn locations, learned dungeon entrances, learned hand-in places, and the debug recording are stored **account-wide**.

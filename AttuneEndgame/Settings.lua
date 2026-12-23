@@ -4,7 +4,7 @@ local L, E = ns.L, ns.Engine
 local S = {}
 ns.Settings = S
 
-ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true, show = { true, true, true }, where = "both", theme = "black",
+ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true, show = { true, true, true }, where = "both", theme = "black", windows = {},
     minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 80, text = 100, locked = false } } }
 
 local function p() return ns.db.profile end
@@ -209,11 +209,11 @@ function ns.OpenSettings(page)
         ns.window = assert(l.NewSettingsWindow(ns.Dress { app = name, title = L["Attune Endgame"], addonTitle = L["Addon"], native = true, width = 760, height = 520,
             formLayout = { headings = "rule", actions = "flow" }, scope = function() return L["Profile: %s"]:format(ns.db:GetCurrentProfile()) end, pages = pages(l) }))
         local launch = ns.LTTProvider(17, "NewSettingsLauncher")
-        if launch then S.launcher = launch.NewSettingsLauncher(ns.window, { app = name, title = L["Attune Endgame"], action = L["Open settings"] }) end
+        if launch then S.launcher = launch.NewSettingsLauncher(ns.window, { app = name, title = L["Attune Endgame"], action = L["Open settings"], open = ns.OpenSettings }) end
     end
     page = page and page ~= "" and page:lower() or "home"
+    -- Only on opening: a window that changes size under the slider that sets it would run away from the mouse.
+    if not ns.window.frame:IsShown() then ns.UI.Scale("settings", ns.window); ns.UI.Settle("settings", ns.window) end
     ns.window.Open(ns.window.HasPage(page) and page or "home")
-    -- Only now: a window that changes size under the slider that sets it would run away from the mouse.
-    ns.window.frame:SetScale(p().hud.scale / 100)
     ns.UI.Look()
 end

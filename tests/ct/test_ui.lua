@@ -247,6 +247,28 @@ ct.test("every window follows the appearance settings and the theme", { failOnEr
     ctx.ok(ns.Settings.Set("theme", "nothing") == false, "unknown theme refused")
 end)
 
+ct.test("windows come back where they were after a reload", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.UI.Open("route"); ns.OpenSettings("home")
+    for i, w in ipairs({ ns.UI.window.frame, ns.window.frame }) do
+        w:ClearAllPoints(); w:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40 * i, -30 * i); w:SetSize(700 + 10 * i, 500 + 10 * i)
+    end
+    ctx.reload(); ctx.advance(3)
+    ns = ctx.ns
+    ns.UI.Open("route"); ns.OpenSettings("home"); ctx.advance(0.2)
+    for i, w in ipairs({ ns.UI.window.frame, ns.window.frame }) do
+        ctx.ok(math.abs(w:GetLeft() - 40 * i) < 1, i .. " left " .. w:GetLeft())
+        ctx.ok(math.abs(UIParent:GetTop() - w:GetTop() - 30 * i) < 1, i .. " top " .. w:GetTop())
+        ctx.ok(math.abs(w:GetWidth() - 700 - 10 * i) < 1, i .. " width")
+    end
+    -- Closed and opened again, and with another size.
+    ns.UI.window.frame:ClearAllPoints(); ns.UI.window.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 90, -90)
+    ns.UI.window.Close(); ns.UI.Open("route")
+    ctx.ok(math.abs(ns.UI.window.frame:GetLeft() - 90) < 1, "after close " .. ns.UI.window.frame:GetLeft())
+    ns.Settings.Set("tracker.scale", 80); ctx.advance(1)
+    ctx.ok(math.abs(ns.UI.window.frame:GetLeft() * 0.8 - 90) < 1, "the corner stays when the size changes")
+end)
+
 ct.test("a full quest log is announced in both windows", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ns.Adapter.questLog = function() return { have = 20, max = 20 } end

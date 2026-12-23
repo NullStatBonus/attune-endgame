@@ -46,7 +46,9 @@ for _, side in ipairs { "Alliance", "Horde" } do
                             for _, b in ipairs(r.blocked) do
                                 if not told[b.step.same] then told[b.step.same] = true; if show then print("   left:", b.goal.key, b.step.type, b.step.ref, b.step.where) end end
                             end
-                            for _, g in ipairs(goals) do if #g.order > 0 and not C.Complete(g, done) and #r.blocked == 0 then fail(who, "never finished: " .. g.key) end end
+                            local waits = {}
+                            for _, b in ipairs(r.blocked) do waits[b.goal.key] = true end
+                            for _, g in ipairs(goals) do if #g.order > 0 and not C.Complete(g, done) and not waits[g.key] then fail(who, "never finished: " .. g.key) end end
                             break
                         end
                         local fresh = {} -- as in the game: a new table for every plan

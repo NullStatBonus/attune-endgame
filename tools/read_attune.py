@@ -16,7 +16,9 @@ def toks(t, i):
 class P:
     def __init__(s, t, i): s.g = toks(t, i); s.odd = []; s.c = next(s.g)
     def nx(s):
-        c = s.c; s.c = next(s.g, (None, None)); return c
+        c = s.c
+        if c[0] is None: raise ValueError('the file ends inside a table')
+        s.c = next(s.g, (None, None)); return c
     def val(s):
         k, v = s.c
         if v == '{': return s.tab()
@@ -52,7 +54,7 @@ class P:
 def get(f, name):
     t = (root / f).read_text(encoding='utf-8', errors='replace')
     m = re.search(r'(?m)^(?:local )?' + re.escape(name) + r'\s*=\s*(?=\{)', t)
-    if not m: print('no', f, name); return {}
+    if not m: raise SystemExit('%s has no table %s. Attune changed: update tools/read_attune.py.' % (f, name))
     p = P(t, m.end()); d = p.tab()
     print(f, name, len(d), 'unread:', sorted(set(p.odd))[:8], len(p.odd)); return d
 def lua(v):
@@ -70,6 +72,7 @@ for f, n in (('AttuneClassQuests.lua', 'classQuestGivers'), ('AttuneDungeonSet.l
     for k, v in get(f, n).items(): q.setdefault(k, v)
 data = {'attunes': cat(get('AttuneData.lua', 'Attune_Data.attunes'), get('AttuneClassQuests.lua', 'classAttunes'), get('AttuneDungeonSet.lua', 'setAttunes')),
         'steps': cat(get('AttuneData.lua', 'Attune_Data.steps'), get('AttuneClassQuests.lua', 'classSteps'), get('AttuneDungeonSet.lua', 'setSteps')), 'questGivers': q}
+if len(data['steps']) < 1000 or len(data['attunes']) < 20: raise SystemExit('Too few steps or chains were read.')
 print('givers without a spot:', [(k, {a: ('name' if isinstance(b, str) else b) for a, b in v.items()}) for k, v in q.items() if not (isinstance(v.get(2), (int, float)) and isinstance(v.get(3), (int, float)))][:40])
 words, zones = {}, {}
 for t in ('npcs', 'creatures'):

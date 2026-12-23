@@ -105,8 +105,9 @@ function C.Read(o)
     -- Where a quest is taken, done and handed in. Second and third are nil when unknown or when there is nothing to do.
     local function parts(step)
         local q, inside = quests[step.ref] or {}, byName[step.where]
+        local from = giver(step.ref, step.where)
         local take = type(q.take) == "string" and known(q.take)
-            or giver(step.ref, step.where) or known(q.take, step.where) or inside and within(inside)
+            or from and not from.unsure and from or known(q.take, step.where) or from or inside and within(inside)
         local give
         if type(q.give) == "number" then give = giver(q.give) else give = known(q.give) end
         -- The player's own hand-in wins where the data has none, or is clearly somewhere else.
