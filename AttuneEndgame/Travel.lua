@@ -27,6 +27,23 @@ function T.Known(mine, level)
     return out
 end
 
+-- Where a hearthstone lands, from the name of the inn's place: a town without a flight master, else the flight point there.
+-- The game and the flight points do not always agree: Stormwind City is Stormwind, Theramore Isle is Theramore.
+function T.Inn(name, faction)
+    name = ns.CityParts[name] or name
+    local town = ns.Inns[name]
+    if town then return T.ToWorld(town[1], town[2], town[3]) end
+    local side, near = faction == "Horde" and "H" or "A", nil
+    for _, n in pairs(ns.TravelData.nodes) do
+        if n[4] == side or n[4] == "B" then
+            local own = n[5]:match("^[^,]+")
+            if own == name then return n end
+            if #own >= 6 and name:sub(1, #own + 1) == own .. " " then near = n end
+        end
+    end
+    return near
+end
+
 -- Ground that cannot be reached on foot from the rest of its continent.
 function T.Region(p)
     if p[1] == 1 then

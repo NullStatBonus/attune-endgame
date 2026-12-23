@@ -179,6 +179,8 @@ function U.Look()
         U.Scale("route", U.window)
         l.ApplySurface(U.window.surface, t.background / 100, t.text / 100, 1)
         U.window.body:SetAlpha(t.text / 100)
+        -- The card lies on the window: its fill is light, so that both together stay see-through.
+        if U.card then l.ApplySurface(U.cardSurface, t.background / 300, 1, 1, t.background / 100) end
     end
     if ns.window then l.ApplySurface(ns.window.surface, t.background / 100, t.text / 100, 1) end
     if U.menu then U.menu.SetOpacity(math.max(0.8, t.background / 100), 1, 1, 1) end
@@ -356,13 +358,6 @@ local function sheetRows()
     local chosen, called = checked()
     if not chosen then return rows end
     U.sheet = called
-    local seen = {}
-    for i, s in ipairs(route.stops) do
-        if s.place.instance and s ~= chosen and not seen[s.key] then
-            seen[s.key] = true
-            rows[#rows + 1] = { id = "run:" .. nameOf(route, i), title = L["Show %s instead"]:format(s.place.name), trailing = L["stop %d"]:format(s.number) }
-        end
-    end
     local sheet = W.Sheet(route, chosen)
     local function head(id, text) rows[#rows + 1] = { id = id, title = text, separator = true } end
     head("h1", L["%s · stop %d · about %s"]:format(chosen.place.name, chosen.number, W.Time(chosen.work)))
@@ -387,7 +382,9 @@ local function sheetRows()
     return rows
 end
 
+-- With U.query only the steps that have that text, and the goals they belong to.
 local function doneRows()
+    local query = U.tab == "done" and U.query and U.query:lower() or ""
     local rows, total, counted = {}, 0, {}
     if E.problem or not E.goals then return rows, total end
     for _, goal in ipairs(E.goals) do
@@ -402,8 +399,15 @@ local function doneRows()
             end
         end
         if #list > 0 then
-            rows[#rows + 1] = { id = goal.key, title = L["%s · %d of %d"]:format(W.Goal(goal.entry), #list, all), separator = true }
-            for _, s in ipairs(list) do rows[#rows + 1] = { id = goal.key .. s.id, title = W.Step(s), detail = s.place and W.Place(s) or s.where, trailing = L["Done"] } end
+            local head = L["%s · %d of %d"]:format(W.Goal(goal.entry), #list, all)
+            local whole, open = query == "" or head:lower():find(query, 1, true), false
+            for _, s in ipairs(list) do
+                local title, detail = W.Step(s), s.place and W.Place(s) or s.where
+                if whole or title:lower():find(query, 1, true) or detail and detail:lower():find(query, 1, true) then
+                    if not open then open = true; rows[#rows + 1] = { id = goal.key, title = head, separator = true } end
+                    rows[#rows + 1] = { id = goal.key .. s.id, title = title, detail = detail, trailing = L["Done"] }
+                end
+            end
         end
     end
     return rows, total
@@ -444,7 +448,6 @@ local SOURCE = { route = routeRows, sheet = sheetRows, done = doneRows }
 local function pick(id)
     id = tostring(id)
     if id:match("^back:") then U.snoozed = nil; E.Wake(id:sub(6)); return end
-    if id:match("^run:") then U.sheet = id:sub(5); U.Refresh(); return end
     local i, route = tonumber(id:match("^s(%d+)$")), U.Route()
     if U.tab ~= "route" or not i or not route or not route.stops[i] then return end
     local _, open = opened()
@@ -521,29 +524,192 @@ local function bind(b, row, width)
     end
 end
 
--- room: the height for the table, or false to hide it.
-function U.Goals(body, width, y, room)
-    if not U.goalTable then
-        if not room then return end
-        local l = lib(15, "NewDataTable", "NewControl")
-        U.back = assert(l.NewControl(body, { kind = "button", title = L["Back"], width = 76, minWidth = 60, run = function() U.picking = nil; U.window.Refresh() end }))
-        U.best = assert(l.NewControl(body, { kind = "button", title = L["Best route"], width = 110, selected = function() return ns.db.char.pin == nil end, run = function() U.Choose(nil) end }))
-        U.kindBar = assert(l.NewControl(body, { kind = "segments", choices = { { id = "all", title = L["All"] }, { id = "raid", title = L["Attunements"] }, { id = "key", title = L["Keys"] }, { id = "dungeon", title = L["Dungeons"] }, { id = "extra", title = L["Optional"] } },
-            get = function() return U.kind end, set = function(id) U.kind = id; U.window.Refresh() end }))
-        U.ask = label(body, "GameFontNormal", 1, 0.82, 0); U.ask:SetText(L["Which goal first?"])
-        U.goalTable = assert(l.NewDataTable(body, { columns = COLUMNS, rowHeight = 38, rowSeparator = true, empty = L["No goals of this kind."], bind = bind,
-            select = function(id) U.Choose(id) end, selected = function() return ns.db.char.pin end,
-            sorted = function() return U.sort[1], U.sort[2] end, sort = function(id, dir) U.sort = { id, dir }; U.window.Refresh() end }))
+-- The header card: the same on every screen. Its title switches the goal or the dungeon, its lower edge is the bar.
+local FILTERS = { { "show.attunements", L["Attunements"] }, { "show.dungeon-quests", L["Dungeon quests"] }, { "show.raid-quests", L["Raid quests"] } }
+local WHERE = { { "both", L["Everywhere"] }, { "outside", L["Outside dungeons and raids only"] }, { "inside", L["Inside dungeons and raids only"] } }
+
+-- What the filters hide, one entry for each filter that is on.
+local function hiding()
+    local out = {}
+    for _, f in ipairs(FILTERS) do if not ns.Settings.Get(f[1]) then out[#out + 1] = L["%s hidden"]:format(f[2]) end end
+    for _, w in ipairs(WHERE) do if w[1] ~= "both" and w[1] == profile().where then out[#out + 1] = w[2] end end
+    return out
+end
+local function menu()
+    local l = lib(15, "NewActionMenu")
+    if l and not U.menu then U.menu = assert(l.NewActionMenu(U.window.frame)); U.Look() end
+    return U.menu
+end
+local function openFilters()
+    local entries = {}
+    for _, f in ipairs(FILTERS) do entries[#entries + 1] = { id = f[1], title = f[2], section = L["Show"], mark = "check", checked = function() return ns.Settings.Get(f[1]) end } end
+    for _, w in ipairs(WHERE) do entries[#entries + 1] = { id = w[1], title = w[2], section = L["Where"], mark = "radio", checked = function() return profile().where == w[1] end } end
+    if not menu() then return end
+    -- It stays open, so several filters are set in one go.
+    U.menu.Open(U.filter.frame, entries, function(id)
+        U.open = nil
+        if id:find("^show%.") then ns.Settings.Set(id, not ns.Settings.Get(id)) else ns.Settings.Set("show.where", id) end
+    end, 260, true)
+end
+local function openRuns()
+    local entries, _, now = {}, checked()
+    for i, s in ipairs(E.route.stops) do
+        if s.place.instance then
+            local id = nameOf(E.route, i)
+            entries[#entries + 1] = { id = id, title = L["%s · stop %d"]:format(s.place.name, s.number), mark = "radio", checked = id == now }
+        end
     end
-    for _, c in ipairs({ U.back, U.best, U.kindBar, U.goalTable }) do c.frame:SetShown(room and true or false) end
-    U.ask:SetShown(room and true or false)
-    if not room then return end
-    U.back.Refresh(76); U.back.frame:ClearAllPoints(); U.back.frame:SetPoint("TOPLEFT", 0, -y)
-    U.ask:ClearAllPoints(); U.ask:SetPoint("TOPLEFT", 88, -y - 7)
-    U.best.Refresh(110); U.best.frame:ClearAllPoints(); U.best.frame:SetPoint("TOPRIGHT", 0, -y)
-    U.kindBar.Refresh(math.min(width, 540)); U.kindBar.frame:ClearAllPoints(); U.kindBar.frame:SetPoint("TOPLEFT", 0, -y - 34)
-    U.goalTable.frame:ClearAllPoints(); U.goalTable.frame:SetPoint("TOPLEFT", 0, -y - 70)
-    assert(U.goalTable.Render(U.GoalRows(), width, math.max(124, room - 70)))
+    if #entries > 0 and menu() then U.menu.Open(U.pick.frame, entries, function(id) U.sheet = id; U.window.Refresh() end, 280) end
+end
+
+local function newCard(body)
+    local l = lib(17, "NewControl", "NewPanel", "NewStatus", "NewDataTable")
+    local dress = ns.Dress {}
+    local card, surface = l.NewPanel(body, dress.rgb, dress.style)
+    local function control(o) return assert(l.NewControl(card, o)) end
+    U.card, U.cardSurface = card, surface
+    U.pick = control { kind = "button", title = L["Best route"], width = 200, minWidth = 60, indicator = true, align = "left", emphasis = "quiet",
+        disabled = function() if U.demo or U.Message() then return L["There is no route yet."] end end,
+        run = function() if U.tab == "sheet" then openRuns() else U.picking = true; U.window.Refresh() end end }
+    U.head = label(card, "GameFontNormal", 1, 0.82, 0)
+    U.clear = control { kind = "button", title = L["Clear"], tip = L["Back to the best route"], width = 64, minWidth = 50, run = function() U.Choose(nil) end }
+    U.time = control { kind = "dropdown", width = 140, choices = { { id = "0", title = L["No time limit"] }, { id = "60", title = L["1 hour"] },
+        { id = "120", title = L["2 hours"] }, { id = "180", title = L["3 hours"] } },
+        get = function() return tostring((E.budget or 0) / 60) end,
+        format = function() return E.budget and W.Time(E.budget) or L["No time limit"] end, set = function(id) E.Budget(id ~= "0" and tonumber(id) or nil) end }
+    U.filter = control { kind = "button", title = L["Filters"], width = 104, minWidth = 60, indicator = true, selected = function() return E.Filtered() end, run = openFilters }
+    U.back = control { kind = "button", title = L["Back"], width = 64, minWidth = 50, run = function() U.picking = nil; U.window.Refresh() end }
+    U.best = control { kind = "button", title = L["Best route"], width = 110, selected = function() return ns.db.char.pin == nil end, run = function() U.Choose(nil) end }
+    U.kindBar = control { kind = "segments", choices = { { id = "all", title = L["All"] }, { id = "raid", title = L["Attunements"] }, { id = "key", title = L["Keys"] },
+        { id = "dungeon", title = L["Dungeons"] }, { id = "extra", title = L["Optional"] } }, get = function() return U.kind end, set = function(id) U.kind = id; U.window.Refresh() end }
+    U.search = control { kind = "search", width = 200, tip = L["Search completed steps"], get = function() return U.query or "" end, set = function(text) U.query = text; U.window.Refresh() end }
+    U.sum = label(card, "GameFontHighlightSmall", 0.75, 0.75, 0.75)
+    U.bar = newBar(card)
+    U.trace = assert(l.NewStatus(body))
+    U.goalTable = assert(l.NewDataTable(body, { columns = COLUMNS, rowHeight = 38, rowSeparator = true, empty = L["No goals of this kind."], bind = bind,
+        select = function(id) U.Choose(id) end, selected = function() return ns.db.char.pin end,
+        sorted = function() return U.sort[1], U.sort[2] end, sort = function(id, dir) U.sort = { id, dir }; U.window.Refresh() end }))
+    U.Look()
+end
+
+local STATS = L["%d done · %d in your log · %d in all"]
+-- What the card says on this screen: title, true when the title is a button, the line below, and the counts for the bar.
+local function cardText(screen)
+    local problem, more = U.Message()
+    problem = problem and (more and problem .. " " .. more or problem)
+    if screen == "table" then return L["Which goal first?"] end
+    if screen == "goals" then
+        local on, all = 0, 0
+        for _, e in ipairs(ns.Instances) do if e.open ~= false then all = all + 1; if E.Enabled(e) then on = on + 1 end end end
+        return L["Goals"], false, L["%d of %d goals on your route"]:format(on, all)
+    end
+    if screen == "done" then
+        return L["Completed"], false, E.problem and L["Progress is unavailable while Attune cannot be read. Nothing was lost."]
+            or L["%d steps finished, including those from before you installed the addon."]:format((select(2, doneRows())))
+    end
+    if screen == "sheet" then
+        local run = not problem and not U.demo and checked()
+        if not run then return L["Dungeon checklist"], false, problem or L["No dungeon on your route."] end
+        -- Everything this run needs, also for other goals.
+        local all, text, yes, got = #W.Sheet(E.route, run).collect, W.Ready(E.route, run)
+        text = yes and green(text) or amber(text)
+        if all > 0 then text = text .. " · " .. L["%d of %d quests collected"]:format(got, all) end
+        return run.place.name, true, text, all > 0 and { all = all, done = 0, log = got } or nil
+    end
+    local goal, p = U.First()
+    local name = goal and L["%s first"]:format(W.Goal(goal.entry)) or L["Best route"]
+    if problem then return name, true, problem end
+    local route, lines = U.Route(), {}
+    if goal then lines[1] = STATS:format(p.done, p.log, p.all) .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. W.Left(p) or "") end
+    if E.budget and not U.demo then
+        local fit, last = 0, 0
+        for _, s in ipairs(route.stops) do if s.beyond then break end; fit, last = fit + 1, s.finish end
+        lines[#lines + 1] = fit > 0 and gold(L["%d of %d stops fit in %s"]:format(fit, #route.stops, W.Time(E.budget))) .. " " .. L["· done in about %s"]:format(W.Time(last))
+            or gold(L["No stop fits in %s"]:format(W.Time(E.budget)))
+    elseif not goal then
+        local text = L["%d stops · about %s in total"]:format(#route.stops, W.Time(route.seconds))
+        lines[1] = route.more and L["The first %s"]:format(text) .. " " .. L["· more after that"] or text
+    end
+    if route.stranded then lines[#lines + 1] = amber(L["More stops are across the sea. Boats and zeppelins are off."]) end
+    if not U.demo and W.Full(route) then lines[#lines + 1] = amber(W.Full(route)) end
+    if not U.demo and E.lost_inn then lines[#lines + 1] = amber(L["Your hearthstone is not used yet: the place of %s is not known. Visit it once."]:format(E.lost_inn)) end
+    if U.FlightNote() then lines[#lines + 1] = amber(U.FlightNote()) end
+    return name, true, table.concat(lines, "\n"), p
+end
+
+-- Draws the card at y and returns where the content starts.
+local function drawCard(body, width, y, screen)
+    if not U.card then newCard(body) end
+    local title, button, text, p = cardText(screen)
+    for _, c in ipairs({ U.pick, U.clear, U.time, U.filter, U.back, U.best, U.kindBar, U.trace }) do c.frame:Hide() end
+    -- Hiding a search box takes the cursor out of it, and every letter draws the card again.
+    U.search.frame:SetShown(screen == "done")
+    local left, right, top = 8, 8, -7
+    local function put(c, w, side)
+        w = math.max(24, w)
+        c.Refresh(w); c.frame:ClearAllPoints(); c.frame:Show()
+        if side == "left" then c.frame:SetPoint("TOPLEFT", U.card, "TOPLEFT", left, top); left = left + w + 6
+        else c.frame:SetPoint("TOPRIGHT", U.card, "TOPRIGHT", -right, top); right = right + w + 6 end
+    end
+    local goal = screen == "route" and U.First()
+    -- In a narrow window the buttons on the right get a row of their own.
+    local function buttons()
+        if not U.demo then
+            local n = #hiding()
+            U.filter.SetText(n > 0 and L["Filters (%d)"]:format(n) or L["Filters"])
+            put(U.filter, 104)
+        end
+        put(U.time, 140)
+    end
+    local narrow = screen == "route" and width < 460
+    if screen == "route" and not narrow then buttons() elseif screen == "table" then put(U.back, 64, "left"); put(U.best, 110) elseif screen == "done" then put(U.search, math.min(200, width / 2)) end
+    U.head:SetShown(not button)
+    U.head:SetText(title)
+    if button then
+        local room = width - left - right - (goal and 70 or 0)
+        U.pick.SetText(gold(title))
+        put(U.pick, math.min(room, U.head:GetStringWidth() + 48), "left")
+        if goal then put(U.clear, 64, "left") end
+    else U.head:ClearAllPoints(); U.head:SetPoint("TOPLEFT", U.card, "TOPLEFT", left + 4, top - 8) end
+    if narrow then top, right = top - 34, 8; buttons() end
+    top = top - 34
+    local height
+    U.sum:SetShown(screen ~= "table")
+    if screen == "table" then
+        U.kindBar.Refresh(math.min(width - 16, 540)); U.kindBar.frame:Show()
+        U.kindBar.frame:ClearAllPoints(); U.kindBar.frame:SetPoint("TOPLEFT", U.card, "TOPLEFT", 8, top)
+        height = -top + U.kindBar.frame:GetHeight() + 7
+    else
+        U.sum:ClearAllPoints(); U.sum:SetPoint("TOPLEFT", U.card, "TOPLEFT", 12, top); U.sum:SetWidth(width - 24); U.sum:SetText(text)
+        height = -top + U.sum:GetStringHeight() + (p and 17 or 11)
+    end
+    height = math.max(66, height)
+    U.card:ClearAllPoints(); U.card:SetPoint("TOPLEFT", 0, -y); U.card:SetSize(width, height)
+    U.bar:SetShown(p ~= nil)
+    if p then U.bar:ClearAllPoints(); U.bar:SetPoint("BOTTOMLEFT", U.card, "BOTTOMLEFT", 1, 1); U.bar.Paint(width - 2, p) end
+    y = y + height + 8
+    local off = screen == "route" and not U.demo and hiding() or {}
+    if #off > 0 then
+        if E.route and E.route.hidden > 0 then off[#off + 1] = L["%d steps not shown"]:format(E.route.hidden) end
+        local tall = assert(U.trace.Render(width, "info", L["Filters"], table.concat(off, " · "), L["Show all"], function() E.ShowAll() end))
+        U.trace.frame:ClearAllPoints(); U.trace.frame:SetPoint("TOPLEFT", 0, -y); U.trace.frame:Show()
+        y = y + tall + 8
+    end
+    return y
+end
+
+local function chosen() if U.tab == "route" and not U.picking and not U.demo then return (opened()) end end
+local HOURS = { 1, 4, 8, 24 }
+local function hours(n) return n == 1 and L["1 hour"] or L["%d hours"]:format(n) end
+local function snooze()
+    local stop = chosen()
+    if not stop or not menu() then return end
+    local entries = {}
+    for i, n in ipairs(HOURS) do entries[i] = { id = tostring(n), title = hours(n) } end
+    U.menu.Open(U.snooze.frame, entries, function(id)
+        U.open, U.snoozed = nil, stop.key
+        E.Snooze(stop, tonumber(id) * 3600, W.Title(stop))
+    end, 180)
 end
 
 local function render(body, width, _, height)
@@ -557,143 +723,45 @@ local function render(body, width, _, height)
                 U.tab, U.picking = id, nil; U.window.Refresh()
             end }))
         U.tabs.frame:SetPoint("TOPLEFT")
-        U.pick = assert(l.NewControl(body, { kind = "button", title = L["Goal first: %s"]:format(L["Best route"]), width = 300, indicator = true, align = "left", tip = L["Choose the goal your route serves first."],
-            disabled = function() if U.demo or U.Message() then return L["There is no route yet."] end end, run = function() U.picking = true; U.window.Refresh() end }))
-        U.clear = assert(l.NewControl(body, { kind = "button", title = L["Clear"], width = 76, minWidth = 60, run = function() U.Choose(nil) end }))
-        U.about, U.bar = label(body, "GameFontHighlightSmall", 0.9, 0.9, 0.9), newBar(body)
-        U.time = assert(l.NewControl(body, { kind = "dropdown", width = 170, choices = { { id = "0", title = L["No time limit"] }, { id = "60", title = L["1 hour"] },
-            { id = "120", title = L["2 hours"] }, { id = "180", title = L["3 hours"] } },
-            get = function() return tostring((E.budget or 0) / 60) end,
-            format = function() return E.budget and W.Time(E.budget) or L["No time limit"] end, set = function(id) E.Budget(id ~= "0" and tonumber(id) or nil) end }))
-        -- The filters: what kind of quests, and where they are done.
-        U.kinds = {}
-        for i, kind in ipairs({ { "show.attunements", L["Attunements"] }, { "show.dungeon-quests", L["Dungeon quests"] }, { "show.raid-quests", L["Raid quests"] } }) do
-            U.kinds[i] = assert(l.NewControl(body, { kind = "toggle", title = kind[2], get = function() return ns.Settings.Get(kind[1]) end,
-                set = function(on) U.open = nil; ns.Settings.Set(kind[1], on) end }))
-        end
-        U.where = assert(l.NewControl(body, { kind = "dropdown", width = 150, choices = { { id = "both", title = L["Where: Both"], tip = L["Quests inside and outside dungeons and raids."] },
-            { id = "outside", title = L["Where: Outside only"], tip = L["Only quests you can finish without entering a dungeon or raid."] },
-            { id = "inside", title = L["Where: Inside only"], tip = L["Dungeon and raid runs, and every step they need."] } },
-            get = function() return profile().where end, set = function(id) U.open = nil; ns.Settings.Set("show.where", id) end }))
-        U.all = assert(l.NewControl(body, { kind = "button", title = L["Show all"], width = 80, minWidth = 70, emphasis = "quiet", run = function() E.ShowAll() end }))
-        U.sum = label(body, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
         U.gates = label(body, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
         U.lists = {}
         for id, rows in pairs(SOURCE) do
-            U.lists[id] = assert(l.NewTracker(body, { items = rows, search = id == "done", rowHeight = 34, empty = EMPTY[id], select = pick,
+            U.lists[id] = assert(l.NewTracker(body, { items = rows, search = false, rowHeight = 34, empty = EMPTY[id], select = pick,
                 selected = function() local _, i = opened(); return id == "route" and i and "s" .. i or nil end,
                 expand = id == "route" and pick or nil, expandIcon = "chevron" }))
         end
         U.goals = assert(l.NewForm(body, goalItems(), function() U.window.Refresh() end, { headings = "rule" }))
+        U.snooze = assert(l.NewControl(body, { kind = "button", title = L["Snooze..."], width = 110, disabled = function() if not chosen() then return L["Open a stop on the Route tab."] end end, run = snooze }))
     end
-    local y = 0
+    local screen = U.tab == "route" and U.picking and not U.demo and not U.Message() and "table" or U.tab
     U.tabs.Refresh(width)
-    y = y + U.tabs.frame:GetHeight() + 8
-    local picking = U.tab == "route" and U.picking and not U.demo and not U.Message()
-    for id, list in pairs(U.lists) do list.frame:SetShown(id == U.tab and not picking) end
-    U.goals.frame:SetShown(U.tab == "goals"); U.gates:SetShown(U.tab == "goals")
-    U.time.frame:SetShown(U.tab == "route" and not picking); U.pick.frame:SetShown(U.tab == "route" and not picking)
-    U.about:Hide(); U.bar:Hide(); U.clear.frame:Hide()
-    local bar = U.tab == "route" and not U.demo and not picking
-    for _, k in ipairs(U.kinds) do k.frame:SetShown(bar) end
-    U.where.frame:SetShown(bar); U.all.frame:SetShown(bar and E.Filtered())
-    U.Goals(body, width, y, picking and math.max(160, (height or 420) - y - 4))
-    if picking then U.sum:Hide(); return math.max(y + 160, height or 420) end
-    if bar then
-        local x = 0
-        for i, k in ipairs(U.kinds) do
-            local w = math.floor((width - 146 - 12) * (i == 2 and 0.36 or 0.32))
-            k.frame:ClearAllPoints(); k.frame:SetPoint("TOPLEFT", x, -y); k.Refresh(w); x = x + w + 4
-        end
-        U.where.frame:ClearAllPoints(); U.where.frame:SetPoint("TOPLEFT", x, -y); U.where.Refresh(146); x = x + 150
-        U.edge = x - 4
-        y = y + 34
-    end
-    -- The goal bar: for the goal the player put first, and on the checklist for the dungeon itself.
-    local function about(p, text, clear)
-        U.about:Show(); U.bar:Show(); U.clear.frame:SetShown(clear)
-        U.about:ClearAllPoints(); U.about:SetPoint("TOPLEFT", 0, -y - 4); U.about:SetWidth(width - (clear and 90 or 0)); U.about:SetText(text)
-        if clear then U.clear.Refresh(76); U.clear.frame:ClearAllPoints(); U.clear.frame:SetPoint("TOPRIGHT", 0, -y) end
-        y = y + math.max(clear and 30 or 0, U.about:GetStringHeight() + 10)
-        U.bar:ClearAllPoints(); U.bar:SetPoint("TOPLEFT", 0, -y); U.bar.Paint(width, p)
-        y = y + 14
-    end
-    if U.tab == "route" then
-        local goal, p = U.First()
-        U.pick.SetText(L["Goal first: %s"]:format(goal and W.Goal(goal.entry) or L["Best route"]))
-        U.pick.Refresh(math.min(320, width - 180)); U.pick.frame:ClearAllPoints(); U.pick.frame:SetPoint("TOPLEFT", 0, -y)
-        U.time.Refresh(170); U.time.frame:ClearAllPoints(); U.time.frame:SetPoint("TOPRIGHT", 0, -y)
-        y = y + 34
-        if goal then
-            about(p, gold(L["%s first"]:format(W.Goal(goal.entry))) .. " · " .. L["%d done · %d in your log · %d in all"]:format(p.done, p.log, p.all)
-                .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. W.Left(p) or ""), true)
-        end
-        if bar then U.all.frame:ClearAllPoints(); U.all.frame:SetPoint("TOPRIGHT", 0, -y); U.all.Refresh(76) end
-    elseif U.tab == "sheet" and not U.demo and not U.Message() then
-        local run = checked()
-        if run then
-            -- Everything this run needs, also for other goals.
-            local sheet, text, yes, got = W.Sheet(E.route, run), W.Ready(E.route, run)
-            text = yes and green(text) or amber(text)
-            if #sheet.collect > 0 then text = text .. " · " .. L["%d of %d quests collected"]:format(got, #sheet.collect) end
-            about({ all = #sheet.collect, done = 0, log = got }, text, false)
-        end
-    end
-
-    local title, more = U.Message()
-    local text = title and (more and title .. " " .. more or title)
-    if U.tab == "route" and not text then
-        local route = U.Route()
-        text = L["%d stops · about %s in total"]:format(#route.stops, W.Time(route.seconds))
-        if route.more then text = L["The first %s"]:format(text) .. " " .. L["· more after that"] end
-        if E.budget and not U.demo then
-            local fit, last = 0, 0
-            for _, s in ipairs(route.stops) do if s.beyond then break end; fit, last = fit + 1, s.finish end
-            text = fit > 0 and gold(L["%d of %d stops fit in %s"]:format(fit, #route.stops, W.Time(E.budget))) .. " " .. L["· done in about %s"]:format(W.Time(last))
-                or gold(L["No stop fits in %s"]:format(W.Time(E.budget)))
-        end
-        if route.stranded then text = text .. "\n" .. amber(L["More stops are across the sea. Boats and zeppelins are off."]) end
-        if not U.demo and route.hidden > 0 then text = text .. " " .. dim(L["· %d steps hidden by your filters"]:format(route.hidden)) end
-        if not U.demo and W.Full(route) then text = text .. "\n" .. amber(W.Full(route)) end
-        local note = U.FlightNote()
-        if note then text = text .. "\n" .. amber(note) end
-    elseif U.tab == "done" and E.problem then text = L["Progress is unavailable while Attune cannot be read. Nothing was lost."]
-    elseif U.tab == "done" then text = L["%d steps finished, including those from before you installed the addon."]:format((select(2, doneRows())))
-    elseif U.tab == "goals" or (U.tab == "sheet" and not E.problem) then text = nil end
-    U.sum:SetShown(text ~= nil)
-    if text then
-        U.sum:ClearAllPoints(); U.sum:SetPoint("TOPLEFT", 0, -y - 6); U.sum:SetWidth(width - (bar and E.Filtered() and 84 or 0)); U.sum:SetText(text)
-        y = y + math.max(bar and E.Filtered() and 34 or 0, U.sum:GetStringHeight() + 14)
-    end
-
-    if U.tab == "goals" then
+    local y = drawCard(body, width, U.tabs.frame:GetHeight() + 8, screen)
+    for id, list in pairs(U.lists) do list.frame:SetShown(id == screen) end
+    U.goalTable.frame:SetShown(screen == "table")
+    U.goals.frame:SetShown(screen == "goals"); U.gates:SetShown(screen == "goals")
+    U.snooze.frame:SetShown(screen == "route")
+    if screen == "goals" then
         U.goals.frame:ClearAllPoints(); U.goals.frame:SetPoint("TOPLEFT", 0, -y)
         y = y + U.goals.Refresh(width) + 10
         U.gates:ClearAllPoints(); U.gates:SetPoint("TOPLEFT", 0, -y); U.gates:SetWidth(width); U.gates:SetText(gateText())
         return y + U.gates:GetStringHeight() + 8
     end
-    local list = U.lists[U.tab]
+    -- Only the route has something at the bottom: Snooze.
+    local room = math.max(140, (height or 420) - y - (screen == "route" and 40 or 4))
+    if screen == "table" then
+        U.goalTable.frame:ClearAllPoints(); U.goalTable.frame:SetPoint("TOPLEFT", 0, -y)
+        assert(U.goalTable.Render(U.GoalRows(), width, room))
+        return y + room
+    end
+    local list = U.lists[screen]
     list.frame:ClearAllPoints(); list.frame:SetPoint("TOPLEFT", 0, -y)
-    local room = math.max(140, (height or 420) - y - 4)
     assert(list.Refresh(width, room))
-    return y + room
-end
-
-local function chosen() if U.tab == "route" and not U.picking and not U.demo then return (opened()) end end
-local function none() if not chosen() then return L["Open a stop on the Route tab."] end end
-
-local HOURS = { 1, 4, 8, 24 }
-local function hours(n) return n == 1 and L["1 hour"] or L["%d hours"]:format(n) end
-local function snooze()
-    local l, stop = lib(6, "NewActionMenu"), chosen()
-    if not l or not stop then return end
-    U.menu = U.menu or assert(l.NewActionMenu(U.window.frame))
-    local entries = {}
-    for i, n in ipairs(HOURS) do entries[i] = { id = tostring(n), title = hours(n) } end
-    U.menu.Open(U.window.buttons[1], entries, function(id)
-        U.open, U.snoozed = nil, stop.key
-        E.Snooze(stop, tonumber(id) * 3600, W.Title(stop))
-    end, 180)
+    y = y + room
+    if screen == "route" then
+        U.snooze.Refresh(110); U.snooze.frame:ClearAllPoints(); U.snooze.frame:SetPoint("TOPRIGHT", 0, -y - 6)
+        y = y + 36
+    end
+    return y
 end
 
 function U.Window()
@@ -701,10 +769,9 @@ function U.Window()
     local l = lib(17, "NewWindow")
     if not l then return end
     U.fresh = true
-    U.window = assert(l.NewWindow(ns.Dress { title = L["Attune Endgame"], width = 620, height = 600, render = render, actions = {
-        { title = L["Snooze..."], disabled = none, run = snooze },
-        { title = L["Settings"], settings = true, run = function() ns.OpenSettings("home") end },
-    } }))
+    U.window = assert(l.NewWindow(ns.Dress { title = L["Attune Endgame"], width = 620, height = 600, render = render }))
+    U.cog = assert(l.NewControl(U.window.frame, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = function() ns.OpenSettings("home") end }))
+    U.cog.Refresh(24); U.cog.frame:SetPoint("RIGHT", U.window.close, "LEFT", -4, 0)
     return U.window
 end
 

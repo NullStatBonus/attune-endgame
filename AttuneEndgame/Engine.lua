@@ -74,23 +74,25 @@ local function skipped()
     return out
 end
 
--- Where the hearthstone lands: a saved inn, else a flight point with the same name.
+-- Where the hearthstone lands: a saved inn, else the place with that name.
 local function inn()
     local name = A.bindLocation()
     if not name then return end
     local saved = shared().inns and shared().inns[name]
     if saved then return saved, name end
-    local side = A.faction() == "Horde" and "H" or "A"
-    for _, n in pairs(ns.TravelData.nodes) do
-        if (n[4] == side or n[4] == "B") and n[5]:match("^[^,]+") == name then return n, name end
-    end
-    return nil, name
+    return ns.Travel.Inn(name, A.faction()), name
 end
 
 local function teleports()
     local out, home, homeName = {}, inn()
     for _, t in ipairs(ns.Teleports) do
         local ready = A.teleportReady(t)
+        if t.item and t.hearth then
+            local text = ("%s, %s, %s"):format(tostring(homeName), home and "place known" or "place unknown", ready and ("ready in %d min"):format(ready / 60) or "not usable")
+            if text ~= E.hearth then E.hearth = text; log("hearthstone: %s", text) end
+            -- The player should know why the hearthstone is never used.
+            if ready and homeName and not home then E.lost_inn = homeName end
+        end
         local at = t.hearth and home or t.at
         if ready and at then
             out[#out + 1] = { item = t.item, spell = t.spell, cast = t.cast, cooldown = t.cooldown, ready = ready, at = at,
@@ -110,8 +112,17 @@ local function network()
         E.net_key = key
         E.net = ns.Travel.New({ faction = A.faction(), known = ns.Travel.Known(char().flights, A.level()), speed = char().speed, boats = ns.db.profile.boats })
     end
+    E.lost_inn = nil
     E.net.teleports = ns.db.profile.teleports ~= false and teleports() or {}
     return E.net
+end
+
+-- The auction house that crafted and bought items are planned for.
+local function market()
+    local list = ns.Markets[A.faction()]
+    local home, use = A.bindLocation(), list[1]
+    for _, m in ipairs(list) do if home and (home:find(m[1], 1, true) == 1 or ns.CityParts[home] == m[1]) then use = m end end
+    return { key = "market:" .. use[1], at = ns.Travel.ToWorld(use[2], use[3] / 100, use[4] / 100), name = ns.L["the auction house"], map = use[2], market = true }
 end
 
 local function asker(db)
@@ -127,7 +138,16 @@ local function asker(db)
             local have = A.reputation(tonumber(step.where))
             return have ~= nil and have >= (step.ref or 0)
         end
+        -- What the player has now counts, not what Attune once saw. Goods in the bank are no use at the quest giver.
+        if step.goods then return (A.inBags(step.ref) or 0) >= step.count end
+        if step.type == "Gold" then
+            local enough = (A.money() or 0) >= (step.ref or 0)
+            if E.gold then E.gold[step.ref or 0] = enough end
+            return enough
+        end
         if marks[step.id] then return true end
+        -- The other things this quest asks for have steps of their own.
+        if step.type == "Work" and (ns.Needs[step.ref] or {}).fetch and A.onQuest(step.ref) and A.oneDone(step.ref) then return true end
         if Chains.QUEST[step.type] and step.ref then
             return A.questDone(step.ref) == true or step.type == "Pick Up" and A.onQuest(step.ref) == true
                 or step.type == "Work" and A.onQuest(step.ref) == true and A.questReady(step.ref)
@@ -229,9 +249,10 @@ local function plan(why)
         E.zones = E.zones or A.zones()
         E.stale = nil -- first, so an entrance learned meanwhile counts for the next plan
         known = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
-            zones = E.zones, places = ns.Places, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, log = log, pause = pause })
+            zones = E.zones, places = ns.Places, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = market(), log = log, pause = pause })
         E.data = data
     end
+    E.gold = {} -- which sums this plan finds in the purse
     local done = ns.Chains.Finished(known, asker(db), pause)
     E.goals, E.done = known, done
     local goals = {}
@@ -312,9 +333,11 @@ function E.Step(id)
     for _, g in ipairs(E.active or {}) do if g.steps[id] then return g.steps[id] end end
 end
 
+local learnInn
 function E.Tick()
     if not ns.enabled then return end
     A.after(E.TICK, E.Tick)
+    learnInn()
     local speed = A.mountSpeed()
     if speed and speed ~= char().speed then char().speed = speed end
     if A.busy() then return end
@@ -375,11 +398,17 @@ function E.Flights()
     if count > 0 then E.Refresh("flights") end
 end
 
+-- The game names the inn but not its place. Standing there once is enough.
+function learnInn()
+    local name = A.bindLocation()
+    if name and not (shared().inns and shared().inns[name]) and A.standsIn(name) then E.Bound() end
+end
 function E.Bound()
     local name, at = A.bindLocation(), A.position()
     if name and at then
         shared().inns = shared().inns or {}
         shared().inns[name] = at
+        E.stale = true -- the auction house may be another one now
         E.Refresh("inn")
     end
 end
@@ -407,6 +436,11 @@ E.events = {
     PLAYER_REGEN_ENABLED = function()
         if E.held then local go = E.held; E.held = nil; go() end
         if E.late then E.late = nil; E.Refresh("after combat") end
+    end,
+    -- Money changes with every coin. Only a sum that a quest waits for matters.
+    PLAYER_MONEY = function()
+        local have = A.money() or 0
+        for sum, enough in pairs(E.gold or {}) do if (have >= sum) ~= enough then return E.Refresh("gold") end end
     end,
     BAG_UPDATE_DELAYED = function() E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
 }

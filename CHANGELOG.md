@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- New: **Items to craft or buy.** The route has a stop at the auction house before the trip that needs them, such as Thorium Bars for the Scholomance key and Gromsblood for The Love Potion. Only items in your bags count.
+- New: Quests that cost gold wait until you have it, and say how much.
+- New: **One header on every screen.** Its title switches the goal or the dungeon, and filters are in one menu that stays open. A line says what is hidden.
+- Changed: The settings gear is next to the close button. Snooze shows only on the Route tab.
+- Changed: The addon says waypoint, not arrow.
+- Fixed: **The hearthstone was never used** when the inn's place has another name than its flight point, such as Stormwind City. The Route tab says when the place of your inn is not known.
+- Fixed: Some quests had no step for their objectives: the forge in Un'Goro Crater for the Scholomance key, Egg Freezing in Upper Blackrock Spire, and Into the Depths in the Temple of Atal'Hakkar.
+- Fixed: Dungeon Set 2 stopped at the first materials.
+
 ## 0.3.0
 
 - New: **Choose the goal that comes first from a table.** It shows quests done, quests in your log, time left and what is next for each goal. Sort by any column, or show only attunements, keys or dungeons.

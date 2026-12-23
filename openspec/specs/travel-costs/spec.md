@@ -45,3 +45,10 @@ The hearthstone, class teleports and owned teleport items SHALL be considered wi
 #### Scenario: Used once
 - **WHEN** the route uses the hearthstone early
 - **THEN** it is not planned again before its cooldown ends
+
+### Requirement: The place of the inn is found
+The addon SHALL find the place of the player's inn from its name, also when the flight point there has another name or the town has none, and SHALL learn it when the player binds or stands there. When the place is not known, the Route tab SHALL say that the hearthstone is not used.
+
+#### Scenario: Stormwind City
+- **WHEN** the hearthstone is set to Stormwind City
+- **THEN** the route can use it

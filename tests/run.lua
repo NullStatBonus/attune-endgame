@@ -78,6 +78,13 @@ test("a ready hearthstone is used", function()
     local n = T.New { faction = "Alliance", known = all, teleports = { hearth(0) } }
     assert(kinds(n.Legs(IF, WS, "x")):find("^teleport"))
 end)
+test("the hearthstone finds its inn also when the name is not the flight point's", function()
+    for _, n in ipairs { "Stormwind City", "Trade District", "Ironforge", "Theramore Isle", "Goldshire", "Darnassus", "Everlook", "Feathermoon Stronghold" } do
+        assert(T.Inn(n, "Alliance"), n)
+    end
+    assert(T.Inn("Stormwind City", "Alliance")[1] == 0 and T.Inn("Theramore Isle", "Alliance")[1] == 1)
+    assert(not T.Inn("Stormwind City", "Horde") and not T.Inn("Nowhere", "Alliance"))
+end)
 test("a short cooldown is waited out, a long one is not", function()
     assert(kinds(T.New { faction = "Alliance", known = all, teleports = { hearth(120) } }.Legs(IF, WS, "x")):find("^wait>teleport"))
     assert(not kinds(T.New { faction = "Alliance", known = all, teleports = { hearth(3500) } }.Legs(IF, WS, "x")):find("teleport"))
@@ -346,6 +353,91 @@ end)
 test("quests of another chain wait for the same run", function()
     local g = errands { { goal = "ony", into = "brd", spots = { { 1428, 0.8, 0.6 } } }, { goal = "set2", into = "brd", spots = { { 1446, 0.5, 0.3 } } } }
     eq(runs(build(g), "in:brd"), 1)
+end)
+test("crafted and bought items get a stop at the auction house before the trip that needs them", function()
+    local d, base = fix.data, #fix.data.steps
+    local last
+    for _, s in ipairs(d.steps) do if s.ID_ATTUNE == "390" and s.TYPE == "End" then last = s end end
+    local follows = last.FOLLOWS
+    last.FOLLOWS = follows .. "&903&912"
+    local function row(id, kind, ref, needs, stage, more)
+        local s = { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "", ID_WOWHEAD = tostring(ref), FOLLOWS = needs, STAGE = tostring(stage) }
+        for k, v in pairs(more or {}) do s[k] = v end
+        d.steps[#d.steps + 1] = s
+    end
+    -- One person hands out both quests; the second one is forged elsewhere and needs bars. A third asks for a crafted item that Attune lists.
+    row(900, "Pick Up", 5538, "0", 1, { LOCATION = "Ironforge" }); row(901, "Turn In", 5538, "900", 2, { LOCATION = "Winterspring" })
+    row(902, "Pick Up", 5801, "901", 3, { LOCATION = "Winterspring" }); row(903, "Turn In", 5801, "902", 4, { LOCATION = "Ironforge" })
+    row(910, "Pick Up", 1005, "0", 1, { LOCATION = "Ironforge" }); row(911, "Item", 14342, "910", 2, { COUNT = 3, ANYTIME = true }); row(912, "Turn In", 1005, "911", 3, { LOCATION = "Ironforge" })
+    d.questGivers[5538], d.questGivers[5801] = { 1455, 40, 50, "Ironforge Giver" }, { 1452, 61, 39, "Smith" }
+    local quests = { [5538] = { take = { 1455, 40, 50, "Ironforge Giver" }, give = { 1452, 61, 39, "Smith" } }, [5801] = { take = { 1452, 61, 39, "Smith" }, work = { 1449, 50, 48 }, give = { 1455, 40, 50, "Ironforge Giver" } } }
+    local market = { key = "market:x", at = { 0, -4900, -950 }, name = "the auction house", market = true }
+    local ok, err = pcall(function()
+        local g = goals({ brd = true }, quests, { market = market })[1]
+        local function id(kind, ref) for _, s in ipairs(g.order) do if s.type == kind and s.ref == ref then return s end end end
+        local bars, cloth, work = id("Item", 12359), id("Item", 14342), id("Work", 5801)
+        assert(bars and bars.count == 2 and bars.place == market and cloth.place == market, "both are bought in one place")
+        assert(work and work.place.map == 1449, "the forge is a stop of its own")
+        local function play(rich)
+            local have = { ["Quest1005"] = false }
+            local o, seen = {}, {}
+            local r = build({ g }, have, { done = C.Finished({ g }, function(s) return s.type == "Level" or s.type == "Gold" and rich end) })
+            for i, s in ipairs(r.stops) do for _, st in ipairs(s.steps) do seen[st.type .. st.ref] = seen[st.type .. st.ref] or i end end
+            return seen, r
+        end
+        local at = play(true)
+        assert(at.Item12359 < at["Turn In5538"], "before the first visit to the one who needs them next")
+        assert(at["Turn In5538"] < at.Work5801 and at.Work5801 < at["Turn In5801"], "then the forge, then back")
+        assert(at.Item14342 <= at["Pick Up1005"], "listed items come before their quest")
+        local _, poor = play(false)
+        local waits = false
+        for _, b in ipairs(poor.blocked) do if b.step.type == "Gold" then waits = true end end
+        local seen = play(false)
+        assert(not seen["Turn In5538"], "no trip without the gold")
+        for _, s in ipairs(poor.stops) do for _, st in ipairs(s.steps) do assert(st.ref ~= 5801) end end
+        assert(waits or g.steps[id("Turn In", 5538).also[1]], "the gold is a condition")
+        -- The bars are used up at the forge. That does not send anyone back to the auction house.
+        local used = C.Finished({ g }, function(s) return s.type == "Gold" or s.type == "Level" or s.type == "Work" and s.ref == 5801 end)
+        assert(not C.Wanted(g, used)[bars.id], "used bars are not asked for again")
+        -- Having the cloth early proves nothing about its quest: it must still be taken before it is handed in.
+        local cloth_only = C.Finished({ g }, function(s) return s.goods ~= nil end)
+        assert(not C.Ready(g, id("Turn In", 1005), cloth_only) and C.Ready(g, id("Pick Up", 1005), cloth_only), "take it, then hand it in")
+    end)
+    for i = #d.steps, base + 1, -1 do d.steps[i] = nil end
+    d.questGivers[5538], d.questGivers[5801], last.FOLLOWS = nil, nil, follows
+    assert(ok, err)
+end)
+test("moved items keep what came before them, through a spacer, and never bind an either-or", function()
+    local d, base = fix.data, #fix.data.steps
+    local function row(id, kind, ref, needs, stage, where) d.steps[#d.steps + 1] = { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where or "", ID_WOWHEAD = tostring(ref), FOLLOWS = needs, STAGE = tostring(stage), ANYTIME = kind == "Item" or nil } end
+    row(960, "Pick Up", 1005, "0", 1, "Ironforge"); row(961, "Spacer", 0, "960", 2); row(962, "Item", 14342, "961", 3); row(963, "Turn In", 1005, "962", 4, "Ironforge")
+    row(970, "Pick Up", 1002, "0", 1, "Burning Steppes"); row(971, "Item", 12810, "970", 2); row(972, "Item", 15407, "970", 2); row(973, "Turn In", 1002, "971|972", 3, "Burning Steppes")
+    local ok, err = pcall(function()
+        local g = goals({ brd = true }, {}, { market = { key = "market:x", at = { 0, -4900, -950 }, name = "x", market = true } })[1]
+        local function ready(id, ...) local done = {}; for _, x in ipairs({ ... }) do done["390-" .. x] = true end; return C.Ready(g, g.steps["390-" .. id], done) end
+        assert(not ready(963, 962) and ready(963, 962, 960), "the spacer passes the question on")
+        assert(ready(970), "either item will do, so neither is needed first")
+        assert(ready(973, 970, 971) and ready(973, 970, 972), "one of the two is enough")
+    end)
+    for i = #d.steps, base + 1, -1 do d.steps[i] = nil end
+    assert(ok, err)
+end)
+test("The Love Potion is done outside, in two places, between two visits to the dungeon", function()
+    local d, base = fix.data, #fix.data.steps
+    d.steps[base + 1] = { ID_ATTUNE = "390", ID = "950", TYPE = "Quest", STEP = "", LOCATION = "Blackrock Depths", ID_WOWHEAD = "4201", FOLLOWS = "0", STAGE = "1", MARKER = "dungeon" }
+    local market = { key = "market:x", at = { 0, -4900, -950 }, name = "the auction house", market = true }
+    local ok, err = pcall(function()
+        local g = goals({ brd = true }, { [4201] = ns.Quests[4201] }, { market = market })[1]
+        local step = {}
+        for _, s in ipairs(g.order) do if s.ref == 4201 or s.quest == 4201 then step[s.type .. s.ref] = s end end
+        local take, work, veins, herb, give = step["Pick Up4201"], step.Work4201, step.Item11405, step.Item8846, step["Turn In4201"]
+        assert(take.place.key == "in:brd" and give.place.key == "in:brd" and work.place.map == 1449 and veins.place.map == 1447)
+        local function ready(s, ...) local done = {}; for _, x in ipairs({ ... }) do done[x.id] = true end; for _, x in ipairs(g.order) do if x.type == "Level" then done[x.id] = true end end; return C.Ready(g, s, done) end
+        assert(ready(take) and not ready(veins) and ready(veins, take) and ready(work, take))
+        assert(not ready(give, take, work, herb) and not ready(give, take, work, veins) and ready(give, take, work, veins, herb))
+    end)
+    d.steps[base + 1] = nil
+    assert(ok, err)
 end)
 test("a teleport is kept for a leg that is worth its cooldown", function()
     eq(T.Worth(0), 0); eq(T.Worth(600), 60); eq(T.Worth(3600), 300); eq(T.Worth(86400), 300)

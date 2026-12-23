@@ -106,3 +106,14 @@ Planning SHALL be split over frames, with about 2 milliseconds of work before it
 #### Scenario: Full plan
 - **WHEN** all goals are open
 - **THEN** the plan is finished over several frames
+
+### Requirement: Items to craft or buy come before the trip
+Items that a quest asks for and that are crafted, gathered or bought SHALL be a stop at an auction house, before the first visit to the place that needs them. The step SHALL show the count needed, the count in the bags and whether they are in the bank. Only items in the bags SHALL count. Gold that a quest costs SHALL be a condition that shows with its amount.
+
+#### Scenario: Thorium Bars
+- **WHEN** the Scholomance key chain is on the route and the player has no Thorium Bars
+- **THEN** the auction house comes before the visit to the goblin who gives the mold
+
+#### Scenario: Used at the forge
+- **WHEN** the items were used for the quest
+- **THEN** the route does not ask for them again

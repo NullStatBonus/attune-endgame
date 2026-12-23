@@ -76,7 +76,7 @@ ct.test("the buttons act on the open stop, and custom time limits are shown", { 
     ctx.ok(list.items[1].title:find("cffffd100", 1, true), "the current stop is gold")
     local second = ns.Engine.route.stops[2].key
     ns.UI.Pick("s2")
-    ns.UI.window.buttons[1]:Click()
+    ns.UI.snooze.buttons[1]:Click()
     ctx.eq(#ns.UI.menu.buttons, 4)
     ns.UI.menu.buttons[2]:Click(); ctx.advance(3)
     ctx.eq(ns.Engine.Aside()[1].key, second)
@@ -101,7 +101,7 @@ ct.test("the goal table sorts, filters, and puts a goal first", { failOnError = 
         if r.off then seen = true; ctx.ok(r.disabledReason, r.id) else ctx.ok(not seen, "goals without a stop come last"); ctx.ok(i == 1 or rows[i - 1].by.left <= r.by.left, "least time first") end
     end
     for _, id in ipairs({ "goal", "quests", "left", "status" }) do for _, dir in ipairs({ "asc", "desc" }) do U.sort = { id, dir }; U.window.Refresh() end end
-    U.window.buttons[1]:Click()
+    ctx.ok(not U.snooze.frame:IsShown(), "Snooze is only on the route")
     ctx.ok(not (U.menu and U.menu.frame:IsShown()), "no snooze while the stops are hidden")
     U.kind = "dungeon"
     for _, r in ipairs(U.GoalRows()) do ctx.eq(r.what, "Dungeon") end
@@ -312,16 +312,23 @@ ct.test("the filters change the route, are saved, and can be reset", { failOnErr
     local ns = stage(ctx)
     ns.UI.Open("route")
     local before = #ns.Engine.route.stops
-    ns.UI.kinds[2].buttons[1]:Click(); ctx.advance(3)
+    ctx.ok(not ns.UI.trace.frame:IsShown(), "no filter, no line")
+    ns.UI.filter.buttons[1]:Click()
+    ctx.eq(#ns.UI.menu.buttons, 6)
+    ns.UI.menu.buttons[2]:Click(); ctx.advance(3)
+    ctx.ok(ns.UI.menu.frame:IsShown(), "the menu stays open for the next filter")
+    ns.UI.menu.Close()
+    ctx.eq(ns.UI.filter.GetText(), "Filters (1)")
+    ctx.ok(ns.UI.trace.message:GetText():find("Dungeon quests hidden", 1, true), ns.UI.trace.message:GetText())
     ctx.eq(ns.db.profile.show[2], false)
     for _, s in ipairs(ns.Engine.route.stops) do ctx.eq(s.rank, 1) end
-    ctx.ok(ns.UI.all.frame:IsShown(), "Show all")
-    ns.UI.all.buttons[1]:Click(); ctx.advance(3)
+    ctx.ok(ns.UI.trace.frame:IsShown(), "Show all")
+    ns.UI.trace.button:Click(); ctx.advance(3)
     ctx.eq(#ns.Engine.route.stops, before)
-    ctx.ok(not ns.UI.all.frame:IsShown(), "nothing to reset")
+    ctx.ok(not ns.UI.trace.frame:IsShown(), "nothing to reset")
     ctx.slash("/aeg set show.where outside"); ctx.advance(3)
     for _, s in ipairs(ns.Engine.route.stops) do ctx.ok(not s.place.instance, s.key) end
-    ctx.ok(ns.UI.sum:GetText():find("hidden by your filters", 1, true), ns.UI.sum:GetText())
+    ctx.ok(ns.UI.trace.message:GetText():find("steps not shown", 1, true), ns.UI.trace.message:GetText())
     ctx.ok(shown(ns.UI.lists.route.items):find("attunement needs steps your filter hides", 1, true), shown(ns.UI.lists.route.items))
     ctx.ok(ns.Settings.Set("show.where", "nowhere") == false, "bad value refused")
 end)
@@ -339,8 +346,10 @@ ct.test("filters and the other controls stay inside the window", { failOnError =
     local ns = stage(ctx)
     ns.UI.Open("route"); ns.Settings.Set("show.dungeon-quests", false); ctx.advance(3)
     local body = ns.UI.window.body
-    local list = { ns.UI.where.frame, ns.UI.all.frame, ns.UI.time.frame, ns.UI.pick.frame }
-    for _, k in ipairs(ns.UI.kinds) do list[#list + 1] = k.frame end
+    ns.UI.Choose("ony"); ctx.advance(3)
+    for _, size in ipairs({ 340, 460, 620, 900 }) do
+    ns.UI.window.frame:SetSize(size, 600); ns.UI.window.Refresh()
+    local list = { ns.UI.trace.frame, ns.UI.time.frame, ns.UI.pick.frame, ns.UI.filter.frame, ns.UI.clear.frame, ns.UI.snooze.frame }
     for i, f in ipairs(list) do
         ctx.ok(f:IsShown(), i)
         ctx.ok(f:GetLeft() >= body:GetLeft() - 1 and f:GetRight() <= body:GetRight() + 1, i .. ": " .. f:GetLeft() .. "-" .. f:GetRight() .. " in " .. body:GetLeft() .. "-" .. body:GetRight())
@@ -349,6 +358,81 @@ ct.test("filters and the other controls stay inside the window", { failOnError =
             ctx.ok(f:GetRight() <= o:GetLeft() + 1 or o:GetRight() <= f:GetLeft() + 1 or f:GetTop() <= o:GetBottom() + 1 or o:GetTop() <= f:GetBottom() + 1, i .. " covers " .. j)
         end
     end
+    end
+end)
+
+ct.test("a hearthstone with an unknown inn is explained, and standing there teaches it", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local A, E, U = ns.Adapter, ns.Engine, ns.UI
+    local here = false
+    A.bindLocation = function() return "Hidden Hollow" end
+    A.itemCount = function(id) return id == 6948 and 1 or 0 end
+    A.teleportReady = function(t) if t.item == 6948 then return 0 end end
+    A.standsIn = function(name) return here and name == "Hidden Hollow" end
+    E.Refresh("test"); ctx.advance(3); U.Open("route")
+    ctx.ok(U.sum:GetText():find("the place of Hidden Hollow is not known", 1, true), U.sum:GetText())
+    here = true; ctx.advance(10)
+    ctx.ok(not U.sum:GetText():find("Hidden Hollow", 1, true), U.sum:GetText())
+    ctx.eq(#E.net.teleports, 1)
+end)
+
+ct.test("items to craft or buy are named with what is in the bags, and the bank is not enough", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local A, W = ns.Adapter, ns.Words
+    local bags, all, gold = 0, 0, 0
+    A.inBags = function() return bags end
+    A.itemCount = function() return all end
+    A.money = function() return gold end
+    local step = { type = "Item", ref = 12359, count = 2, goods = "craft", quest = 5801 }
+    ctx.eq(W.Step(step), "Craft Item 12359 or buy it at the auction house (0 of 2), for Quest 5801")
+    bags, all = 1, 2
+    ctx.eq(W.Step(step), "Take Item 12359 from your bank (1 of 2 in your bags), for Quest 5801")
+    bags = 2
+    ctx.eq(W.Step(step), "Item 12359 (2 in your bags)")
+    gold = 31234
+    ctx.eq(W.Gate({ type = "Gold", ref = 150000, quest = 5538 }), "Quest 5538 needs: 15 gold. You have 3.")
+    local stop = { steps = { step, step }, goals = {}, legs = {}, place = { market = true, name = "the auction house" } }
+    ctx.eq(W.Title(stop), "Get 2 items before you go on")
+    -- A sum that a quest waits for plans again, other coins do not.
+    local E, plans = ns.Engine, 0
+    local refresh = E.Refresh
+    E.Refresh = function() plans = plans + 1 end
+    E.gold = { [150000] = false }
+    E.events.PLAYER_MONEY(); ctx.eq(plans, 0)
+    gold = 150000; E.events.PLAYER_MONEY(); ctx.eq(plans, 1)
+    E.Refresh = refresh
+end)
+
+ct.test("the header card is on every screen, with the cog by the close button", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local U = ns.UI
+    world.quests[1001] = true; ns.Engine.Refresh("test"); ctx.advance(3)
+    local least, most = 1000, 0
+    for _, screen in ipairs({ "route", "sheet", "goals", "done", "table" }) do
+        U.Open(screen == "table" and "route" or screen)
+        if screen == "table" then U.pick.buttons[1]:Click() end
+        ctx.ok(U.card:IsShown(), screen)
+        for id, list in pairs(U.lists) do ctx.ok(not list.search, "one search box, in the card: " .. id) end
+        least, most = math.min(least, U.card:GetHeight()), math.max(most, U.card:GetHeight())
+        ctx.eq(U.snooze.frame:IsShown(), screen == "route")
+        ctx.ok(U.cog.frame:IsVisible() and U.cog.frame:GetRight() <= U.window.close:GetLeft(), "cog on " .. screen)
+    end
+    ctx.ok(most - least <= 12, ("%d to %d high"):format(least, most))
+    U.cog.buttons[1]:Click(); ctx.ok(ns.window.frame:IsShown(), "settings open")
+    -- The title of the checklist switches the dungeon, and the search is in the card.
+    U.Open("sheet"); U.pick.buttons[1]:Click()
+    ctx.ok(U.menu.frame:IsShown() and #U.menu.buttons > 0, "dungeons")
+    U.menu.Close()
+    U.Open("done")
+    local all = #U.lists.done.items
+    ctx.ok(U.search.frame:IsShown(), "search")
+    local hidden = 0
+    U.search.frame:HookScript("OnHide", function() hidden = hidden + 1 end)
+    U.window.Refresh(); ctx.eq(hidden, 0) -- hiding it would take the cursor out while the player types
+    U.query = "no such step"; U.window.Refresh(); ctx.eq(#U.lists.done.items, 0)
+    U.query = "quest 1001"; U.window.Refresh()
+    ctx.ok(#U.lists.done.items > 0 and #U.lists.done.items <= all, "found")
+    U.query = nil
 end)
 
 ct.test("every window follows the appearance settings and the theme", { failOnError = true }, function(ctx)

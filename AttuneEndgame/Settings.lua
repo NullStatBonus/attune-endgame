@@ -155,7 +155,7 @@ local function pages(l)
             { actions = { { title = L["Choose goals"], run = function() ns.UI.Open("goals") end } } },
         } })),
         assert(l.NewFormPage({ id = "navigation", title = L["Navigation"], scope = scope, items = {
-            { heading = L["Arrow"], rule = true },
+            { heading = L["Waypoint"], rule = true },
             check("waypoint", L["Point to the next place"], L["Your own map pin comes back when the route ends."]),
             { kind = "choice", title = L["Waypoint"], fieldKey = "navigation", choices = (function()
                 local c = {}

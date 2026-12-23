@@ -78,7 +78,7 @@ Example:
 
 ## Settings window
 
-Open settings with `/aeg settings`, by right-clicking the minimap button, by clicking the gear icon on the tracker, by clicking **Settings** in the route window, or under **Options > AddOns > Attune Endgame**. The header displays the active profile name.
+Open settings with `/aeg settings`, by right-clicking the minimap button, by clicking the gear icon on the tracker, by clicking the gear next to the close button of the route window, or under **Options > AddOns > Attune Endgame**. The header displays the active profile name.
 
 - **Home.** Toggles for **Show the tracker**, **Open the route window at login**, **Show the minimap button**, **Tell me when the next stop changes**, and **Share needs with my party**. Also summarizes disabled goals and provides a **Choose goals** button.
 - **Navigation.** Toggles **Point to the next place**, chooses the **Waypoint** provider (`Automatic`, `TomTom`, `WaypointUI`, `Game waypoint`), toggles **Hearthstone and other teleports** and **Boats and zeppelins**, and reports how many flight points are known on the current character.

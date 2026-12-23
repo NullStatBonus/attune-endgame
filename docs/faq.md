@@ -18,7 +18,11 @@ Common questions, known limits, and how to report a problem.
 
 **Is the route guaranteed to be the shortest possible path?** No. The route is a good estimate, not a proven shortest path.
 
-**Why is a quest not on my route?** Look under **Waiting on** at the end of the Route tab: it may need a level or a reputation. The filters above the list can hide it too; **Show all** brings everything back.
+**Why is a quest not on my route?** Look under **Waiting on** at the end of the Route tab: it may need a level, a reputation or gold. **Filters** can hide it too; **Show all** brings everything back.
+
+**Why does the route send me to the auction house?** A quest further on asks for items that are crafted or bought, such as Thorium Bars for the Scholomance key. The stop goes away once they are in your bags. Items in your bank do not count until you take them.
+
+**Why does the route not use my hearthstone?** It is used when it saves at least 5 minutes and is ready, or nearly so. If the addon does not know where your inn is, the Route tab says so: visit the inn once.
 
 **Where do the quest places come from?** From [MetaForge](https://metaforge.app), and from your own hand-ins. If a place is wrong, please report the quest.
 
@@ -40,11 +44,11 @@ Common questions, known limits, and how to report a problem.
 
 **How do I bring back a snoozed stop?** Click **Undo** at the top of the Route tab right after you snooze. Later, scroll to **Snoozed** at the bottom and click the stop. It also returns by itself when its time ends.
 
-**Why is there no arrow for the current step?** When the first instruction is to use a teleport (such as your hearthstone), the addon shows no arrow. Check also that **Point to the next place** is on under **Settings > Navigation**.
+**Why is there no waypoint for the current step?** When the first instruction is to use a teleport (such as your hearthstone), the addon shows no waypoint. Check also that **Point to the next place** is on under **Settings > Navigation**.
 
-**Why does the arrow point to the middle of a zone?** When Attune provides only a zone without exact coordinates, the arrow points to the area and the stop instructions say so.
+**Why is the waypoint in the middle of a zone?** When Attune provides only a zone without exact coordinates, the waypoint marks the area and the stop instructions say so.
 
-**Will Attune Endgame overwrite my own map pin?** Before setting a game waypoint, the addon saves your existing map pin and restores it when the route no longer needs the arrow, including after a `/reload`.
+**Will Attune Endgame overwrite my own map pin?** Before setting a game waypoint, the addon saves your existing map pin and restores it when the route no longer needs the waypoint, including after a `/reload`.
 
 ## Party sharing and UI
 

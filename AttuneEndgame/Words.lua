@@ -46,6 +46,15 @@ function W.Step(step)
         if kind == "Work" then return L["Do the objectives of %s"]:format(quest) end
         return L["Complete %s"]:format(quest)
     end
+    if step.goods then
+        local item, bags = ref and A.itemName(ref) or L["an item"], A.inBags(ref) or 0
+        if bags >= step.count then return L["%s (%d in your bags)"]:format(item, bags) end
+        local text = (A.itemCount(ref) or 0) >= step.count and L["Take %s from your bank (%d of %d in your bags)"]
+            or step.goods == "craft" and L["Craft %s or buy it at the auction house (%d of %d)"] or L["Buy %s at the auction house or gather it (%d of %d)"]
+        text = text:format(item, math.min(bags, step.count), step.count)
+        local quest = step.quest and A.questName(step.quest)
+        return quest and L["%s, for %s"]:format(text, quest) or text
+    end
     if kind == "Item" then
         return L["Collect %s (%d of %d)"]:format(ref and A.itemName(ref) or L["an item"], math.min(ref and A.itemCount(ref) or 0, step.count), step.count)
     end
@@ -66,6 +75,7 @@ function W.Gate(step, goal)
         local id = tonumber(step.where)
         local have, name = A.reputation(id), step.text ~= "" and step.text or A.factionName(id) or L["a faction"]
         text = have and L["%s: %d of %d reputation"]:format(name, have, step.ref or 0) or L["%s: your reputation is not known"]:format(name)
+    elseif step.type == "Gold" then text = L["%d gold. You have %d."]:format(math.ceil((step.ref or 0) / 10000), math.floor((A.money() or 0) / 10000))
     else return W.Step(step) end
     local quest = step.quest
     for _, s in ipairs(not quest and goal and goal.order or {}) do
@@ -150,6 +160,7 @@ end
 function W.Title(stop)
     if stop.place.instance then return L["Run %s"]:format(stop.place.name) end
     if #stop.steps == 1 then return W.Step(stop.steps[1]) end
+    if stop.place.market then return L["Get %d items before you go on"]:format(#stop.steps) end
     local take, give = 0, 0
     for _, s in ipairs(stop.steps) do
         if s.type == "Pick Up" or s.type == "Quest" then take = take + 1 elseif s.type == "Turn In" then give = give + 1 end
@@ -173,12 +184,12 @@ function W.Lines(stop, brief)
     for i, leg in ipairs(legs) do
         if leg.secs >= 5 and not (#legs == 1 and stop.number == 1 and W.at == stop.key) then out[#out + 1] = i == #legs and leg.kind == "walk" and W.Go(stop, leg, brief) or W.Leg(leg) end
     end
-    if stop.approximate and not stop.place.instance then out[#out + 1] = L["The arrow points to the area, not the exact spot"] end
+    if stop.approximate and not stop.place.instance then out[#out + 1] = L["The waypoint marks the area, not the exact spot"] end
     for _, s in ipairs(stop.steps) do
         out[#out + 1] = W.Step(s)
         -- Every step names its own person and place, whatever the line above leads to.
         local own = { place = s.place }
-        if not brief and s.place and not s.place.instance and s.type ~= "Work" and not doubt(s) and s.place.name ~= W.Place(own) then
+        if not brief and s.place and not s.place.instance and not s.goods and s.type ~= "Work" and not doubt(s) and s.place.name ~= W.Place(own) then
             out[#out] = (s.type == "Interact" or not s.place.name) and L["%s in %s"]:format(out[#out], W.Where(own))
                 or L["%s: %s in %s"]:format(out[#out], s.place.name, W.Where(own))
         end
@@ -254,7 +265,8 @@ function W.Progress(goal, route)
             end
         end
     end
-    p.ready = p.run ~= nil and p.collect == 0
+    -- The run is ready when its checklist says so: items count as well.
+    p.ready = p.run ~= nil and p.collect == 0 and (p.run.lines ~= nil or #W.Lack(W.Sheet(route, p.run)) == 0)
     return p
 end
 
@@ -298,6 +310,12 @@ function W.Have(n)
 end
 -- Whether the player can go into the dungeon of this stop: one sentence, true when so, and how many quests are collected.
 local kept = setmetatable({}, { __mode = "k" })
+-- The items to craft or buy that are not in the bags yet.
+function W.Lack(sheet)
+    local out = {}
+    for _, n in ipairs(sheet.bring) do if n.step.goods and (A.inBags(n.step.ref) or 0) < n.step.count then out[#out + 1] = n end end
+    return out
+end
 function W.Ready(route, stop)
     if not stop.place.instance or stop.lines then return end
     local sheet, left, log, missed, got = kept[stop], 0, 0, 0, 0
@@ -309,6 +327,8 @@ function W.Ready(route, stop)
         elseif n.done or n.stop and n.stop < stop.number then left = left + 1
         else missed = missed + 1 end
     end
+    local lack = #W.Lack(sheet)
+    if left == 0 and lack > 0 then return L["Get %d more items before you enter"]:format(lack), false, got end
     if left > 0 then return L["Collect %d more quests before you enter"]:format(left), false, got end
     if missed > 0 then return L["%d quests for this run would be missed"]:format(missed), false, got end
     if log > 0 then return L["Ready to enter: %d quests in your log"]:format(log), true, got end
@@ -336,6 +356,10 @@ function W.Sheet(route, stop)
         for _, goal in ipairs(E.active or {}) do
             local want, walked = wanted(goal), {}
             local function before(step)
+                for _, id in ipairs(step.also or {}) do
+                    local need = goal.steps[id]
+                    if not missing and need and need.goods and (want[id] or E.done[id]) then list(need) end
+                end
                 for _, id in ipairs(step.needs) do
                     local need = goal.steps[id]
                     -- When one way of an either-or is done, the other ways are not needed.

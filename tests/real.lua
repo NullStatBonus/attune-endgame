@@ -20,12 +20,13 @@ for _, side in ipairs { "Alliance", "Horde" } do
                 local ok, err = xpcall(function()
                     local goals = {}
                     for _, g in ipairs(C.Read { data = real.data, lang = words, faction = side, class = class, entries = ns.Instances, zones = real.zones, places = ns.Places, quests = ns.Quests,
+                        market = { key = "market", at = T.ToWorld(ns.Markets[side][1][2], ns.Markets[side][1][3] / 100, ns.Markets[side][1][4] / 100), name = "auction house", market = true },
                         log = function(t, ...) if t:find("FAILED") then fail(who, t:format(...)) end end }) do
                         if extras or g.entry.open ~= false and not g.entry.optional then goals[#goals + 1] = g end
                     end
                     -- The character is 60 and has every reputation. Items and kills come from the route.
                     local told = {}
-                    local done = C.Finished(goals, function(s) return C.GATE[s.type] == true end)
+                    local done = C.Finished(goals, function(s) return C.GATE[s.type] == true or s.type == "Gold" end)
                     for _, g in ipairs(goals) do for _, s in ipairs(g.order) do
                         if C.QUEST[s.type] and not (s.place and s.place.at) then fail(who, g.key .. ": quest " .. tostring(s.ref) .. " has no place") end
                     end end

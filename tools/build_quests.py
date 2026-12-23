@@ -33,6 +33,10 @@ LINKS = {
     4903: {"take": (1427, 85.2, 38.8, "Warlord Goretooth")}, 5125: {"take": "Stratholme", "give": "Stratholme"}, 5463: {"give": "Stratholme"},
     5464: {"take": "Stratholme", "work": None}, # from the same object that takes 5463
     5528: {"take": "Dire Maul", "give": "Dire Maul"}, 7703: {"take": "Dire Maul", "give": "Dire Maul"}, 7761: {"drop": 9046, "item": 18987, "work": "Upper Blackrock Spire", "give": "Upper Blackrock Spire"},
+    # The vial is filled at the Golakka Hot Springs.
+    4201: {"take": BRD, "work": (1449, 31.0, 50.5), "give": BRD},
+    # The bones and the gold are all it takes. The key is forged on Fire Plume Ridge.
+    5514: {"work": None}, 5538: {"work": None}, 5801: {"work": (1449, 49.6, 48.4)}, 5802: {"work": (1449, 49.6, 48.4)},
     6402: {"give": (*GATE, "Squire Rowe")}, 6403: {"take": (*GATE, "Reginald Windsor")},
     92345: {"give": 92344}, 92346: {"give": 92343}, 86752: {"give": 86798}, 86797: {"give": 86798},
     86798: {"give": 87346}, 86814: {"give": 86798}, 86796: {"give": 86792}, 86791: {"give": 86792},

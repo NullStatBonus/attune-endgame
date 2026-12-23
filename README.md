@@ -12,7 +12,8 @@ Attune Endgame is currently released for **WoW Forever**. Classic Era support is
 
 - **One route for all enabled goals.** Steps that share a location are grouped into one numbered stop. The route respects each chain's prerequisites and updates as you move, finish steps, or change goals.
 - **The right order.** Attunements first, then dungeon quests, then raid quests. The route knows where a quest is taken, done and handed in, and mixes steps of many quests to save travel.
-- **Filters and warnings.** Show only attunements, dungeon quests or raid quests, inside or outside dungeons. The addon warns before your quest log gets too full, and names the level or reputation a quest waits for.
+- **Filters and warnings.** Show only attunements, dungeon quests or raid quests, inside or outside dungeons. The addon warns before your quest log gets too full, and names the level, reputation or gold a quest waits for.
+- **Come prepared.** Items to craft or buy get a stop at the auction house before the trip that needs them.
 - **Travel-aware ordering.** Travel times account for your mount speed, discovered flight points, boats, zeppelins, the Deeprun Tram, and teleports with their real cooldowns. A teleport on cooldown is used only when waiting is still faster than travelling.
 - **Tracker and route window.** A movable on-screen tracker shows your current stop, coordinates when exact, which goals the stop serves, the first step, and what comes next. Click the map icon on the tracker or type `/aeg` to open the full route window.
 - **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. It lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns if quests would be missed.
@@ -37,7 +38,7 @@ Click the minimap button to open or close the route window, right-click it for s
 - **Flight points.** At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
 - **Time limits.** A time limit marks stops that do not fit tonight. It resets at login or `/reload` and does not count down as time passes.
 - **Party sharing.** Party sharing sends only the list of dungeons and raids you still need, with no character name, progress detail, or location. You can turn it off in settings.
-- **Approximate locations.** When only the zone of a step is known, the arrow points to the area and the step says so.
+- **Approximate locations.** When only the zone of a step is known, the waypoint marks the area and the step says so.
 - **Unopened raids.** Raids that are not open yet are listed under Goals and join your route when an update opens them.
 
 ## Documentation

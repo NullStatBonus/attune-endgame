@@ -56,7 +56,7 @@ sections:
     action:
       kind: manual
       text: Check the installed version.
-    expect: Attune Endgame is 0.3.0 or newer.
+    expect: Attune Endgame is 0.4.0 or newer.
     verify: [assertions]
     call: { addon: AttuneEndgame, entry: version }
     timeout: 30
@@ -66,8 +66,8 @@ sections:
       addon: AttuneEndgame
       key: entry.version
       op: ge
-      value: 300
-      label: Attune Endgame is 0.3.0 or newer
+      value: 400
+      label: Attune Endgame is 0.4.0 or newer
   - id: aeg.s1.2
     title: Turn on Lua errors and the debug log, then reload
     auto: true
@@ -158,13 +158,13 @@ sections:
       scope: attempt
       label: The times were refreshed after moving
   - id: aeg.s2.4
-    title: Follow the arrow
+    title: Follow the waypoint
     action:
       kind: manual
-      text: Compare the arrow or map pin with the tracker.
+      text: Compare the waypoint with the tracker.
     expect: Both name the same place. Press Pass.
     verify: [player]
-    notes: A teleport as the first step shows no arrow, so skip this step then.
+    notes: A teleport as the first step shows no waypoint, so skip this step then.
   - id: aeg.s2.5
     title: Turn a dungeon off and on
     auto: true

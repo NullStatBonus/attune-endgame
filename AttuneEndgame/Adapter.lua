@@ -148,6 +148,19 @@ end
 
 function A.bindLocation() return (call("GetBindLocation", GetBindLocation)) end
 
+-- Whether the objective of a quest that asks for a single thing is done, whatever else the quest wants.
+function A.oneDone(quest)
+    local list = call("GetQuestObjectives", from(C_QuestLog, "GetQuestObjectives"), quest)
+    for _, o in ipairs(type(list) == "table" and list or {}) do if o.numRequired == 1 and o.finished then return true end end
+    return false
+end
+function A.money() return call("GetMoney", GetMoney) end
+
+-- Whether the player stands in the place with this name.
+function A.standsIn(name)
+    return call("GetSubZoneText", GetSubZoneText) == name or call("GetMinimapZoneText", GetMinimapZoneText) == name
+end
+
 local function left(start, duration)
     if issecretvalue and (issecretvalue(start) or issecretvalue(duration)) then return end
     if type(start) ~= "number" or type(duration) ~= "number" then return end

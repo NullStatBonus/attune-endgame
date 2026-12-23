@@ -152,7 +152,7 @@ function R.Build(o)
                             stop.ends = (stop.ends or 0) + (step.type == "Turn In" and 1 or 0)
                             table.insert(stop.steps, step.type == "Turn In" and stop.ends or #stop.steps + 1, step)
                             if step.type == "Quest" and not onQuest(step.ref) then stop.quick = 1 end
-                            stop.work = stop.work + (R.WORK[step.type] or 60)
+                            stop.work = stop.work + (step.goods and 60 or R.WORK[step.type] or 60)
                             stop.net = stop.net + (step.type == "Pick Up" and 1 or step.type == "Turn In" and -1
                                 or step.type == "Quest" and onQuest(step.ref) and -1 or 0)
                             stop.talk = stop.talk ~= false and (step.type == "Pick Up" or step.type == "Turn In")

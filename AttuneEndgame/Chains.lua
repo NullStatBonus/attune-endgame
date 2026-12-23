@@ -48,6 +48,7 @@ function C.Class(entry)
 end
 
 -- o: data, lang, faction, class, entries, zones = { [localized zone name] = uiMapID }, places, entrances = { [instance map] = point },
+--    market = the place of an auction house, for crafted and bought items,
 --    quests = ns.Quests, handins = { [quest] = point } learned from the player's own hand-ins
 -- Returns goals = { { key, entry, steps = { id = step }, order = { step, ... } } } with every step placed.
 function C.Read(o)
@@ -118,7 +119,8 @@ function C.Read(o)
             give = give or { key = ("hand:%d"):format(step.ref), at = learned }
         end
         local work
-        if inside and (q.work ~= nil or not quests[step.ref]) then work = within(inside)
+        local out = ns.Needs[step.ref] and ns.Needs[step.ref].fetch -- known to be done outside, whatever Attune says
+        if inside and not out and (q.work ~= nil or not quests[step.ref]) then work = within(inside)
         elseif type(q.work) == "string" then work = known(q.work)
         elseif type(q.work) == "table" then
             local at = T.ToWorld(q.work[1], q.work[2] / 100, q.work[3] / 100)
@@ -169,17 +171,19 @@ function C.Read(o)
                     group = s.MARKER, order = tonumber(s.STAGE) or 0, offset = s.OFFSET,
                     -- Can be done at any time, so it says nothing about the steps before it.
                     loose = s.ANYTIME == true or s.TYPE == "Gold" }
+                -- Crafted and bought items need no quest first.
+                if step.type == "Item" and ns.Goods[step.ref] and o.market then step.goods, step.loose, step.was, step.needs, step.any = ns.Goods[step.ref], true, not step.any and step.needs or {}, {}, false end
                 step.same = step.type .. ":" .. tostring(step.ref) .. ":" .. (GATE[step.type] and tostring(step.where) or "")
                 if step.type == "Click" or step.type == "Attune" then step.same = step.id end
                 local function add(new) goal.steps[new.id] = new; goal.order[#goal.order + 1] = new end
                 if step.type ~= "Spacer" and step.type ~= "End" and not GATE[step.type] then
-                    step.place = place(step, o.data.questGivers[step.ref])
+                    step.place = step.goods and o.market or place(step, o.data.questGivers[step.ref])
                 end
                 if QUEST[step.type] and step.ref then
                     local q = quests[step.ref] or {}
                     local take, work, give = parts(step)
                     local first = step
-                    if step.type == "Pick Up" then step.place = take or step.place
+                    if step.type == "Pick Up" then step.place, step.spot = take or step.place, work
                     elseif step.type == "Turn In" then
                         if give then step.place = give elseif step.place then step.place.unsure = true end
                     else
@@ -258,6 +262,7 @@ function C.Read(o)
             end
             offers = {}
         end
+        C.Provide(goal, quests, o.market)
         table.sort(goal.order, function(a, b)
             if a.order ~= b.order then return a.order < b.order end
             return a.id < b.id
@@ -267,6 +272,115 @@ function C.Read(o)
         goals[#goals + 1] = goal
     end
     return goals
+end
+
+-- Puts the errands of a quest before the trip that needs them: its own work where Attune only has accept and hand in,
+-- and the items and gold that nothing on the way gives.
+function C.Provide(goal, quests, market)
+    local function also(step, id)
+        step.also = step.also or {}
+        for _, have in ipairs(step.also) do if have == id then return end end
+        step.also[#step.also + 1] = id
+    end
+    local function new(step, mark, more)
+        local out = { id = step.id .. mark, attune = step.attune, text = "", needs = {}, any = false, count = 1, order = step.order - 0.3, quest = step.ref }
+        for k, v in pairs(more) do out[k] = v end
+        goal.steps[out.id] = out; goal.order[#goal.order + 1] = out
+        return out
+    end
+    -- The items are needed on arrival. Steps before it at the same person need them too, or the player goes there twice.
+    local function bring(step, id, seen)
+        if seen[step.id] then return end
+        seen[step.id] = true
+        also(step, id)
+        for _, list in ipairs({ step.needs, step.also }) do
+            for _, need in ipairs(list) do
+                local other = goal.steps[need]
+                if other and QUEST[other.type] and other.place and step.place and other.place.key == step.place.key then bring(other, id, seen) end
+            end
+        end
+    end
+    for i = 1, #goal.order do
+        local step = goal.order[i]
+        if QUEST[step.type] and step.type ~= "Pick Up" and step.type ~= "Work" then
+            local first, spot = nil, quests[step.ref] and quests[step.ref].work
+            for _, id in ipairs(step.needs) do
+                local need = goal.steps[id]
+                if need and need.type == "Pick Up" and need.ref == step.ref then first = need end
+            end
+            -- Attune's own steps between the two say more than one general step.
+            if first and spot and #step.needs == 1 and first.spot then
+                local at = first.spot
+                local work = new(step, "~b", { type = "Work", ref = step.ref, where = step.where, needs = { first.id }, order = step.order - 0.1, group = step.group, place = at, same = "Work:" .. step.ref .. ":" })
+                step.needs = { work.id }
+            end
+        end
+    end
+    for i = 1, #goal.order do
+        local step = goal.order[i]
+        local want = QUEST[step.type] and ns.Needs[step.ref]
+        if want then
+            if want.fetch and step.type == "Work" then
+                local f = want.fetch
+                local at = ns.Travel.ToWorld(f[3], f[4] / 100, f[5] / 100)
+                local more = new(step, "~f", { type = "Item", quest = step.ref, ref = f[1], count = f[2], needs = step.needs, order = step.order, group = step.group, same = "Item:" .. f[1] .. ":",
+                    place = { key = ("do:%d:%d"):format(step.ref, f[1]), at = at, map = f[3], approximate = true } })
+                for k = 1, #goal.order do
+                    local last = goal.order[k]
+                    if last ~= more and last.needs[1] == step.id and #last.needs == 1 then last.needs = { step.id, more.id } end
+                end
+            end
+            for n, item in ipairs(market and want.goods or {}) do
+                local id = step.attune .. "-g" .. step.ref .. "~" .. n
+                if not goal.steps[id] then
+                    new(step, "", { id = id, type = "Item", ref = item[1], count = item[2], goods = ns.Goods[item[1]], loose = true, place = market, same = "Item:" .. item[1] .. ":" })
+                end
+                -- Whoever has done the work has used them already.
+                local worked = step.type == "Turn In" and goal.steps[step.needs[1]]
+                if want.late then if step.type == "Turn In" then also(step, id) end
+                elseif not (worked and worked.type == "Work") then bring(step, id, {}) end
+            end
+            if want.gold and (step.type == "Turn In" or step.type == "Quest") then
+                also(step, new(step, "~gold", { type = "Gold", ref = want.gold, loose = true, same = "Gold:" .. want.gold .. ":" }).id)
+            end
+        end
+    end
+    -- One of several ways: nothing may be moved, or every way would be needed.
+    for i = 1, #goal.order do
+        local step = goal.order[i]
+        for _, id in ipairs(step.any and step.needs or {}) do
+            local item = goal.steps[id]
+            if item and item.was then item.needs, item.was = item.was, nil end
+        end
+    end
+    -- Items that Attune lists between accept and hand in of one quest: have them before the first of the two.
+    for i = 1, #goal.order do
+        local step = goal.order[i]
+        if step.type == "Turn In" and not step.any then
+            local goods = {}
+            for _, id in ipairs(step.needs) do if goal.steps[id] and goal.steps[id].goods then goods[#goods + 1] = id end end
+            if #goods > 0 then
+                for _, id in ipairs(goods) do goal.steps[id].quest = goal.steps[id].quest or step.ref end
+                for k = 1, #goal.order do
+                    local first = goal.order[k]
+                    if first.type == "Pick Up" and first.ref == step.ref and first.attune == step.attune then
+                        for _, id in ipairs(goods) do bring(first, id, {}) end
+                    end
+                end
+            end
+        end
+        -- The items no longer lead back to what came before them, so whoever needs them does.
+        local seen = {}
+        local function back(id)
+            local item = goal.steps[id]
+            if not item or not item.was or seen[id] then return end
+            seen[id] = true
+            for _, before in ipairs(item.was) do
+                if goal.steps[before] and goal.steps[before].was then back(before) else also(step, before) end
+            end
+        end
+        for _, id in ipairs(step.needs) do back(id) end
+    end
 end
 
 -- Marks steps for the inside and outside filter.
@@ -285,7 +399,7 @@ function C.Mark(goal)
         for _, need in ipairs(step.also or {}) do lead(need) end
     end
     for _, step in ipairs(goal.order) do
-        step.inside = step.place ~= nil and step.place.instance ~= nil or QUEST[step.type] and quests[step.ref] or false
+        step.inside = step.place ~= nil and step.place.instance ~= nil or QUEST[step.type] and quests[step.ref] or step.type == "Item" and quests[step.quest] or false
     end
     for _, step in ipairs(goal.order) do if step.inside then lead(step.id) end end
 end
@@ -326,7 +440,10 @@ end
 -- The same, with the level, reputation and faction that the quest itself asks for.
 function C.Ready(goal, step, done)
     if step.shut then return false end
-    for _, id in ipairs(step.also or {}) do if not done[id] then return false end end
+    for _, id in ipairs(step.also or {}) do
+        local need = goal.steps[id]
+        if not done[id] and not (need and need.type == "Spacer" and met(goal, need, done)) then return false end
+    end
     return met(goal, step, done)
 end
 
