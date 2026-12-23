@@ -91,6 +91,7 @@ lessons := {
 	"#20 quests that come before another": "a quest waits for the quest that must be handed in before it",
 	"#22 quests from a drop": "a quest from a drop is taken where the item drops, not from the one who takes it in",
 	"#22 a drop is killed, looted and used": "a quest from a drop says kill, loot and use",
+	"#28 menus close with the mouse": "a menu closes on its button and on a click outside",
 	"#27 one trip is followed": "one trip is followed from start to end, also at the dock and at sea",
 	"#27 nothing is planned from the air": "nothing is planned from the air, and the tracker shows which step is done and which is next",
 	"#26 items before the trip": "crafted and bought items get a stop at the auction house before the trip that needs them",

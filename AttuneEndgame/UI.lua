@@ -554,10 +554,25 @@ local function hiding()
     for _, w in ipairs(WHERE) do if w[1] ~= "both" and w[1] == profile().where then out[#out + 1] = w[2] end end
     return out
 end
+-- A click outside an open menu closes it. Its button does that itself: closed here, the click would open it again.
+local function closeOutside(m, anchor)
+    local watch = CreateFrame("Frame")
+    watch:SetScript("OnEvent", function()
+        if not m.frame:IsMouseOver() and not anchor():IsMouseOver() then m.Close() end
+    end)
+    m.frame:HookScript("OnShow", function() watch:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
+    m.frame:HookScript("OnHide", function() watch:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
+end
 local function menu()
     local l = lib(15, "NewActionMenu")
-    if l and not U.menu then U.menu = assert(l.NewActionMenu(U.window.frame)); U.Look() end
+    if l and not U.menu then U.menu = assert(l.NewActionMenu(U.window.frame)); closeOutside(U.menu, function() return U.menuAt end); U.Look() end
     return U.menu
+end
+-- A second click on its button closes a menu.
+local function openMenu(anchor, ...)
+    if U.menu.frame:IsShown() and U.menuAt == anchor then return U.menu.Close() end
+    U.menuAt = anchor
+    U.menu.Open(anchor, ...)
 end
 local function openFilters()
     local entries = {}
@@ -566,7 +581,7 @@ local function openFilters()
     for i, w in ipairs(WHERE) do entries[#entries + 1] = { id = w[1], title = w[2], section = i == 1 and L["Where"] or nil, mark = "radio", checked = function() return profile().where == w[1] end } end
     if not menu() then return end
     -- It stays open, so several filters are set in one go.
-    U.menu.Open(U.filter.frame, entries, function(id)
+    openMenu(U.filter.frame, entries, function(id)
         U.open = nil
         if id:find("^show%.") then ns.Settings.Set(id, not ns.Settings.Get(id)) else ns.Settings.Set("show.where", id) end
     end, 260, true)
@@ -579,7 +594,7 @@ local function openRuns()
             entries[#entries + 1] = { id = id, title = L["%s · stop %d"]:format(s.place.name, s.number), mark = "radio", checked = id == now }
         end
     end
-    if #entries > 0 and menu() then U.menu.Open(U.pick.frame, entries, function(id) U.sheet = id; U.window.Refresh() end, 280) end
+    if #entries > 0 and menu() then openMenu(U.pick.frame, entries, function(id) U.sheet = id; U.window.Refresh() end, 280) end
 end
 
 local function newCard(body)
@@ -597,6 +612,7 @@ local function newCard(body)
         { id = "120", title = L["2 hours"] }, { id = "180", title = L["3 hours"] } },
         get = function() return tostring((E.budget or 0) / 60) end,
         format = function() return E.budget and W.Time(E.budget) or L["No time limit"] end, set = function(id) E.Budget(id ~= "0" and tonumber(id) or nil) end }
+    if U.time.menu then closeOutside(U.time.menu, function() return U.time.frame end) end
     U.filter = control { kind = "button", title = L["Filters"], width = 104, minWidth = 60, indicator = true, selected = function() return E.Filtered() end, run = openFilters }
     U.back = control { kind = "button", title = L["Back"], width = 64, minWidth = 50, run = function() U.picking = nil; U.window.Refresh() end }
     U.best = control { kind = "button", title = L["Best route"], width = 110, selected = function() return ns.db.char.pin == nil end, run = function() U.Choose(nil) end }
@@ -726,7 +742,7 @@ local function snooze()
     if not stop or not menu() then return end
     local entries = {}
     for i, n in ipairs(HOURS) do entries[i] = { id = tostring(n), title = hours(n) } end
-    U.menu.Open(U.snooze.frame, entries, function(id)
+    openMenu(U.snooze.frame, entries, function(id)
         U.open, U.snoozed = nil, stop.key
         E.Snooze(stop, tonumber(id) * 3600, W.Title(stop))
     end, 180)

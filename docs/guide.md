@@ -72,7 +72,7 @@ Open the route window with `/aeg`, by clicking the minimap button, or by clickin
 
 Lists every numbered stop with its location, coordinates when exact, the goals it serves, and travel time. Click a stop (or its chevron) to expand its numbered instructions (`1.1`, `1.2`, and so on). Steps that take or hand in a quest name the person, the zone and the coordinates when exact. When a stop serves multiple goals, each step names which goals it is for.
 
-**Filters** opens a menu that stays open while you choose what is planned: **Attunements**, **Dungeon quests**, **Raid quests**, and where:
+**Filters** opens a menu that stays open while you choose. Click **Filters** again, or anywhere else, to close it. Choose what is planned: **Attunements**, **Dungeon quests**, **Raid quests**, and where:
 
 - **Everywhere.** Everything.
 - **Outside dungeons and raids only.** Only quests you can finish without entering a dungeon or raid.

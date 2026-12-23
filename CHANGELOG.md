@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- Fixed: The filter menu could not be closed with the mouse. A second click on its button, or a click anywhere else, now closes it. The time limit, the dungeon picker and Snooze do the same.
+
 ## 0.4.1
 
 - New: **The tracker follows your steps.** Finished steps stay listed with a tick, the current one stands out, and the next one shows below it. The Route tab does the same for the current stop.

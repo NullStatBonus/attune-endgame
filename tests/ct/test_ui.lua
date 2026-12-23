@@ -532,6 +532,33 @@ ct.test("nothing is planned from the air, and the tracker shows which step is do
     ctx.ok(E.planned ~= planned, "planned again after landing")
 end)
 
+ct.test("a menu closes on its button and on a click outside", { failOnError = true }, function(ctx)
+    local U = stage(ctx).UI
+    U.Open("route")
+    local over
+    local function watch(m, c)
+        m.frame.IsMouseOver = function() return over == "menu" end
+        c.frame.IsMouseOver = function() return over == "button" end
+    end
+    local function press(where) over = where; ctx.fire("GLOBAL_MOUSE_DOWN", "LeftButton") end
+    U.filter.buttons[1]:Click()
+    watch(U.menu, U.filter); watch(U.time.menu, U.time); watch(U.menu, U.snooze)
+    U.menu.Close()
+    for name, c in pairs({ filter = U.filter, time = U.time, snooze = U.snooze }) do
+        local m = c == U.time and c.menu or U.menu
+        press("button"); c.buttons[1]:Click()
+        ctx.ok(m.frame:IsShown(), name .. " opens")
+        press("menu"); ctx.ok(m.frame:IsShown(), name .. " stays for a click inside")
+        press("button"); c.buttons[1]:Click()
+        ctx.ok(not m.frame:IsShown(), name .. " closes on its button")
+        c.buttons[1]:Click(); press("elsewhere")
+        ctx.ok(not m.frame:IsShown(), name .. " closes on a click outside")
+    end
+    -- Another button moves the shared menu instead of closing it.
+    U.filter.buttons[1]:Click(); over = "button"; U.snooze.buttons[1]:Click()
+    ctx.ok(U.menu.frame:IsShown() and #U.menu.buttons >= 4, "snooze")
+end)
+
 ct.test("a loading cover shows until the first route is ready", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local U, E = ns.UI, ns.Engine

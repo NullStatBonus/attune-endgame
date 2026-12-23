@@ -40,3 +40,10 @@ Route, Dungeon checklist, Goals, Completed and the goal table SHALL have the sam
 #### Scenario: Filter on
 - **WHEN** dungeon quests are hidden
 - **THEN** the filter button counts one filter, and the line under the header says that dungeon quests are hidden
+
+### Requirement: Menus close with the mouse
+A second click on the button of an open menu SHALL close it, and so SHALL a click outside the menu. A click on a filter SHALL keep the filter menu open.
+
+#### Scenario: Close the filters
+- **WHEN** the filter menu is open and the player clicks Filters again
+- **THEN** the menu closes and stays closed
