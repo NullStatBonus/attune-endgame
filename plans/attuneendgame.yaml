@@ -1,0 +1,241 @@
+ct: 1
+kind: plan
+purpose: feature
+addon: AttuneEndgame
+title: Attune Endgame core plan
+preamble: Use a character of level 55 or higher with an unfinished attunement, in a capital near a flight master. Attune must be on. Your own settings come back at the end.
+commands:
+- /aeg
+logs:
+  # FAILED lines, checkthat, party, toast, waypoint restore and learned entrances are diagnostic only.
+  debug:
+    global: AttuneEndgameDB
+    path: global.log.entries
+    format: entries
+    cap: 1000
+  facts:
+    global: CheckThatDB
+    path: global.facts
+    format: strings
+    cap: 300
+  errors:
+    global: CheckThatDB
+    path: global.errors
+    format: strings
+    quiet: true
+    cap: 100
+requirements:
+  loaded:
+    text: Attune Endgame is loaded
+    probe: addon-loaded
+    name: AttuneEndgame
+offline:
+  level: 9
+  toc: AttuneEndgame/AttuneEndgame_Vanilla.toc
+  tocs:
+    era: AttuneEndgame/AttuneEndgame_Vanilla.toc
+    forever: AttuneEndgame/AttuneEndgame_Camelot.toc
+  steps:
+  - label: The CheckThat integration works after a real load
+    call: { addon: AttuneEndgame, entry: integration }
+    returns: [working]
+  - label: Attune's data can be read
+    call: { addon: AttuneEndgame, entry: problem }
+    returns: [none]
+  - label: Blackrock Depths is on by default
+    call: { addon: AttuneEndgame, entry: goal, args: [brd] }
+    returns: [true]
+sections:
+- id: s1
+  title: Setup
+  requires: [loaded]
+  steps:
+  - id: aeg.s1.1
+    title: Check the Attune Endgame version
+    auto: true
+    action:
+      kind: manual
+      text: Check the installed version.
+    expect: Attune Endgame is 0.1.0 or newer.
+    verify: [assertions]
+    call: { addon: AttuneEndgame, entry: version }
+    timeout: 30
+    assertions:
+    - kind: fact
+      source: facts
+      addon: AttuneEndgame
+      key: entry.version
+      op: ge
+      value: 100
+      label: Attune Endgame is 0.1.0 or newer
+  - id: aeg.s1.2
+    title: Turn on Lua errors and the debug log, then reload
+    auto: true
+    reload: after_action
+    timeout: 120
+    action:
+      kind: manual
+      text: Press Run to reload the game.
+      commands:
+      - "/console scriptErrors 1"
+      - "/aeg debug on"
+      - "/reload"
+    expect: The route is planned a few seconds after the reload.
+    verify: [assertions]
+    assertions:
+    - kind: log-sequence
+      source: debug
+      sequence:
+      - contains: "---- login ----"
+      - pattern: "route %(%a+%): %d+ stops"
+      scope: attempt
+      label: A route was planned after login
+  - id: aeg.s1.3
+    title: Read the real Attune data
+    auto: true
+    action:
+      kind: manual
+      text: Check that Attune was read.
+    expect: Nothing is wrong with Attune's data.
+    verify: [assertions]
+    call: { addon: AttuneEndgame, entry: problem }
+    timeout: 30
+    assertions:
+    - kind: fact
+      source: facts
+      addon: AttuneEndgame
+      key: entry.problem
+      op: eq
+      value: none
+      label: Attune's data was read
+- id: s2
+  title: The route
+  requires: [loaded]
+  steps:
+  - id: aeg.s2.1
+    title: Read your route
+    action:
+      kind: manual
+      text: Press Run and open the first two stops.
+      commands: ["/aeg goals", "/aeg", "/aeg"]
+    expect: The Route tab shows numbered stops and the first one is something you can do now. Press Pass.
+    verify: [player, assertions]
+    assertions:
+    - kind: log
+      source: debug
+      contains: "window: goals tab"
+      scope: attempt
+      label: The window opened
+    notes: Only a player can judge whether the order makes sense.
+  - id: aeg.s2.2
+    title: Learn your flight points
+    auto: true
+    timeout: 300
+    action:
+      kind: manual
+      text: Open the map of any flight master.
+    expect: The orange note about unknown flight points goes away.
+    verify: [assertions]
+    assertions:
+    - kind: log
+      source: debug
+      pattern: "flight points: %d+ new"
+      scope: attempt
+      label: Flight points were read
+  - id: aeg.s2.3
+    title: Move and get a new route
+    auto: true
+    timeout: 300
+    action:
+      kind: manual
+      text: Ride about 200 yards away, outside.
+    expect: The travel times change without a click.
+    verify: [assertions]
+    assertions:
+    - kind: log
+      source: debug
+      contains: "route (moved):"
+      scope: attempt
+      label: The route was planned again after moving
+  - id: aeg.s2.4
+    title: Follow the arrow
+    action:
+      kind: manual
+      text: Compare the arrow or map pin with the tracker.
+    expect: Both name the same place. Press Pass.
+    verify: [player]
+    notes: A teleport as the first step shows no arrow, so skip this step then.
+  - id: aeg.s2.5
+    title: Turn a dungeon off and on
+    auto: true
+    action:
+      kind: manual
+      text: Press Run.
+      commands: ["/aeg off brd", "/aeg on brd"]
+    expect: Chat says goal.brd is off, then on.
+    verify: [assertions]
+    assertions:
+    - kind: log-sequence
+      source: debug
+      sequence:
+      - contains: "goal off: brd"
+      - contains: "goal on: brd"
+      scope: attempt
+      label: Blackrock Depths was turned off and on
+  - id: aeg.s2.6
+    title: Use the minimap button
+    auto: true
+    timeout: 120
+    action:
+      kind: manual
+      text: Click the map icon on the edge of the minimap.
+    expect: The route window opens or closes.
+    verify: [assertions]
+    assertions:
+    - kind: log
+      source: debug
+      contains: "minimap button: clicked"
+      scope: attempt
+      label: The minimap button was clicked
+  - id: aeg.s2.7
+    title: Open the window at login
+    auto: true
+    reload: after_action
+    timeout: 120
+    action:
+      kind: manual
+      text: Press Run to reload the game.
+      commands: ["/aeg set login-window on", "/reload"]
+    expect: The route window opens by itself.
+    verify: [assertions]
+    assertions:
+    - kind: log
+      source: debug
+      contains: "window: opened at login"
+      scope: attempt
+      label: The window opened at login
+- id: s3
+  title: Finish
+  steps:
+  - id: aeg.s3.1
+    title: Get your settings back and check for Lua errors
+    auto: true
+    timeout: 60
+    action:
+      kind: manual
+      text: Press Run.
+      commands: ["/aeg testsettings off"]
+    expect: Your own settings are back and there was no Lua error.
+    verify: [assertions]
+    assertions:
+    - kind: log
+      source: debug
+      contains: "test settings: off (own settings restored)"
+      scope: attempt
+      label: Your own settings are back
+    - kind: log
+      source: errors
+      contains: "[AttuneEndgame]"
+      absent: true
+      scope: run
+      label: Attune Endgame raised no Lua error in this run

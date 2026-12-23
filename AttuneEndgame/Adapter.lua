@@ -1,0 +1,170 @@
+-- Every game call lives here, guarded. Unknown answers are nil, never 0 or false.
+local _, ns = ...
+local A = {}
+ns.Adapter = A
+A.onError = function() end
+
+local function call(name, fn, ...)
+    if type(fn) ~= "function" then return end
+    local r = { pcall(fn, ...) }
+    if not r[1] then A.onError(name, tostring(r[2])); return end
+    local n = table.maxn(r)
+    -- The game may hide a value during combat. Hidden is unknown.
+    if issecretvalue then for i = 2, n do if issecretvalue(r[i]) then r[i] = nil end end end
+    return unpack(r, 2, n)
+end
+local function from(space, key) return type(space) == "table" and space[key] or nil end
+
+function A.attune()
+    return rawget(_G, "Attune_Data"), rawget(_G, "AttuneLang"), rawget(_G, "Attune_DB")
+end
+
+function A.faction() return (call("UnitFactionGroup", UnitFactionGroup, "player")) end
+function A.class() return select(2, call("UnitClass", UnitClass, "player")) end
+function A.level() return call("UnitLevel", UnitLevel, "player") end
+function A.busy() return call("InCombatLockdown", InCombatLockdown) or call("UnitOnTaxi", UnitOnTaxi, "player") or false end
+function A.now() return GetTime() end
+function A.after(secs, fn) C_Timer.After(secs, fn) end
+function A.millis() return GetTimePreciseSec and GetTimePreciseSec() * 1000 or debugprofilestop() end
+
+-- Attune's key for this character: "First Last" on Forever, "Name-Realm" on Classic Era.
+function A.attuneKeys()
+    local name, extra = call("UnitName", UnitName, "player")
+    if not name then return {} end
+    local realm = call("GetNormalizedRealmName", GetNormalizedRealmName)
+    return { extra and extra ~= "" and name .. " " .. extra or name, realm and name .. "-" .. realm or name, name }
+end
+
+function A.questDone(id) return call("IsQuestFlaggedCompleted", from(C_QuestLog, "IsQuestFlaggedCompleted") or IsQuestFlaggedCompleted, id) end
+function A.onQuest(id) return call("IsOnQuest", from(C_QuestLog, "IsOnQuest"), id) end
+function A.questName(id) return call("GetQuestInfo", from(C_QuestLog, "GetQuestInfo") or from(C_QuestLog, "GetTitleForQuestID"), id) end
+function A.itemCount(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id, true) end
+function A.itemName(id) return (call("GetItemInfo", from(C_Item, "GetItemInfo") or GetItemInfo, id)) end
+
+local names = {}
+function A.npcName(id)
+    if names[id] then return names[id] end
+    local tip = call("GetHyperlink", from(C_TooltipInfo, "GetHyperlink"), ("unit:Creature-0-0-0-0-%d-0"):format(id))
+    local line = type(tip) == "table" and type(tip.lines) == "table" and tip.lines[1]
+    names[id] = line and line.leftText ~= "" and line.leftText or nil
+    return names[id]
+end
+
+function A.inCombat() return call("InCombatLockdown", InCombatLockdown) == true end
+function A.groupSize() return call("GetNumGroupMembers", GetNumGroupMembers) or 0 end
+function A.send(prefix, text)
+    local send = from(C_ChatInfo, "SendAddonMessage")
+    return call("SendAddonMessage", send, prefix, text, call("IsInRaid", IsInRaid) and "RAID" or "PARTY")
+end
+function A.listen(prefix) return call("RegisterAddonMessagePrefix", from(C_ChatInfo, "RegisterAddonMessagePrefix"), prefix) end
+-- The game writes a sender as "Name", "Name-Realm" or, on Forever, "First Last".
+function A.isMe(sender)
+    for _, key in ipairs(A.attuneKeys()) do if sender == key or sender:match("^[^-]+") == key then return true end end
+    return false
+end
+function A.version(addon) return (call("GetAddOnMetadata", from(C_AddOns, "GetAddOnMetadata") or GetAddOnMetadata, addon, "Version")) end
+function A.checkThat() return rawget(_G, "CheckThat") end
+
+-- Total reputation, on the scale where Neutral starts at 0.
+function A.reputation(id)
+    local data = call("GetFactionDataByID", from(C_Reputation, "GetFactionDataByID"), id)
+    if type(data) == "table" then return data.currentStanding end
+    return (select(6, call("GetFactionInfoByID", GetFactionInfoByID, id)))
+end
+
+function A.instance()
+    local _, kind, _, _, _, _, _, map = call("GetInstanceInfo", GetInstanceInfo)
+    if kind == "party" or kind == "raid" then return map end
+end
+
+-- The player's place in the world, or nil inside instances.
+function A.position()
+    local map = call("GetBestMapForUnit", from(C_Map, "GetBestMapForUnit"), "player")
+    local p = map and call("GetPlayerMapPosition", from(C_Map, "GetPlayerMapPosition"), map, "player")
+    if p and type(p.x) == "number" and (p.x > 0 or p.y > 0) then
+        local at = ns.Travel.ToWorld(map, p.x, p.y)
+        if at then return at, map end
+    end
+    if A.instance() then return end
+    local x, y, _, continent = call("UnitPosition", UnitPosition, "player")
+    if x and (continent == 0 or continent == 1) then return { continent, x, y } end
+end
+
+function A.mapName(id)
+    local info = call("GetMapInfo", from(C_Map, "GetMapInfo"), id)
+    return type(info) == "table" and info.name or nil
+end
+
+-- { [localized zone name] = uiMapID } for every zone the travel data knows.
+function A.zones()
+    local out = {}
+    for id in pairs(ns.TravelData.zones) do
+        local name = A.mapName(id)
+        if name and (not out[name] or id < out[name]) then out[name] = id end
+    end
+    return out
+end
+
+-- Flight points this character can use, read while the flight map is open.
+function A.flightPoints()
+    local out, any = {}, false
+    local map = call("GetTaxiMapID", GetTaxiMapID)
+    local list = map and call("GetAllTaxiNodes", from(C_TaxiMap, "GetAllTaxiNodes"), map)
+    for _, n in ipairs(type(list) == "table" and list or {}) do
+        -- 0 is here, 1 is reachable. 2 is not discovered.
+        if n.nodeID and (n.state == 0 or n.state == 1) then out[n.nodeID], any = true, true end
+    end
+    if any then return out end
+    local side = A.faction() == "Horde" and "H" or "A"
+    for i = 1, call("NumTaxiNodes", NumTaxiNodes) or 0 do
+        local kind, name = call("TaxiNodeGetType", TaxiNodeGetType, i), call("TaxiNodeName", TaxiNodeName, i)
+        if kind == "CURRENT" or kind == "REACHABLE" then
+            for id, n in pairs(ns.TravelData.nodes) do
+                if n[5] == name and (n[4] == side or n[4] == "B") then out[id], any = true, true end
+            end
+        end
+    end
+    return any and out or nil
+end
+
+function A.bindLocation() return (call("GetBindLocation", GetBindLocation)) end
+
+local function left(start, duration)
+    if issecretvalue and (issecretvalue(start) or issecretvalue(duration)) then return end
+    if type(start) ~= "number" or type(duration) ~= "number" then return end
+    -- Under two seconds is the global cooldown.
+    if start == 0 or duration <= 2 then return 0 end
+    return math.max(0, start + duration - GetTime())
+end
+
+-- Seconds until a teleport can be used, or nil when the player does not have it.
+function A.teleportReady(t)
+    if t.item then
+        if (A.itemCount(t.item) or 0) < 1 then return end
+        return left(call("GetItemCooldown", from(C_Container, "GetItemCooldown") or from(C_Item, "GetItemCooldown") or GetItemCooldown, t.item))
+    end
+    local known = call("IsSpellKnown", IsSpellKnown, t.spell) or call("IsPlayerSpell", IsPlayerSpell, t.spell)
+    if not known then return end
+    local info = call("GetSpellCooldown", from(C_Spell, "GetSpellCooldown"), t.spell)
+    if type(info) == "table" then return left(info.startTime, info.duration) end
+    return left(call("GetSpellCooldown", GetSpellCooldown, t.spell))
+end
+
+function A.teleportName(t)
+    if t.item then return A.itemName(t.item) end
+    local name = call("GetSpellName", from(C_Spell, "GetSpellName"), t.spell)
+    return name or (call("GetSpellInfo", GetSpellInfo, t.spell))
+end
+
+-- Ground speed while mounted now, so travel times follow the player's own mount.
+function A.mountSpeed()
+    if not call("IsMounted", IsMounted) or call("UnitOnTaxi", UnitOnTaxi, "player") then return end
+    local _, run = call("GetUnitSpeed", GetUnitSpeed, "player")
+    return type(run) == "number" and run >= 7 and run or nil
+end
+
+function A.navApi(print)
+    return { isAddOnLoaded = from(C_AddOns, "IsAddOnLoaded") or IsAddOnLoaded or function() end, TomTom = rawget(_G, "TomTom"),
+        WaypointUIAPI = rawget(_G, "WaypointUIAPI"), C_Map = C_Map, C_SuperTrack = C_SuperTrack, UiMapPoint = UiMapPoint,
+        mapName = A.mapName, print = print }
+end

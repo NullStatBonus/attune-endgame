@@ -1,0 +1,5 @@
+schema: spec-driven
+context: |
+  WoW Forever is released first; Classic Era must keep passing the simulated tests.
+  Attune has no license: read it at run time, never copy its code or data.
+  Player text is short, plain English. The approved design is docs/review/mockup.html.

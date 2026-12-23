@@ -1,0 +1,13 @@
+.release/
+*.zip
+tools/data/
+build/
+.playwright-mcp/
+evidence/
+.claude/
+__pycache__/
+*.pyc
+.DS_Store
+debug.txt
+Screenshot*.png
+screenshots/

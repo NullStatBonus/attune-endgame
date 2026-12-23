@@ -1,0 +1,170 @@
+-- Settings pages and the keys behind /aeg get and /aeg set.
+local name, ns = ...
+local L, E = ns.L, ns.Engine
+local S = {}
+ns.Settings = S
+
+ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true,
+    minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 80, text = 100, locked = false } } }
+
+local function p() return ns.db.profile end
+local function apply(what)
+    if what == "route" then E.aimed = nil; E.Refresh("settings") end
+    ns.UI.Minimap(); ns.UI.Refresh()
+end
+
+-- key -> { field, kind, what changes, min, max }
+S.KEYS = {
+    tracker = { "tracker", "bool" }, toast = { "toast", "bool" }, party = { "party", "bool" }, ["login-window"] = { "loginWindow", "bool" },
+    ["minimap-button"] = { "minimap", "bool" }, waypoint = { "waypoint", "bool", "route" }, teleports = { "teleports", "bool", "route" },
+    boats = { "boats", "bool", "route" }, navigation = { "navigation", "nav", "route" },
+    ["tracker.scale"] = { "scale", "number", nil, 50, 200 }, ["tracker.background-opacity"] = { "background", "number", nil, 0, 100 },
+    ["tracker.text-opacity"] = { "text", "number", nil, 20, 100 }, ["tracker.locked"] = { "locked", "bool" },
+}
+local function home(key) return key:match("^tracker%.") and p().hud or p() end
+
+function S.Get(key)
+    local goal = key:match("^goal%.(%w+)$")
+    if goal then for _, e in ipairs(ns.Instances) do if e.key == goal then return E.Enabled(e) end end; return end
+    local k = S.KEYS[key]
+    if k then return home(key)[k[1]] end
+end
+function S.Set(key, value)
+    local goal = key:match("^goal%.(%w+)$")
+    if goal and S.Get(key) == nil or not goal and not S.KEYS[key] then return false, L["There is no setting named %s."]:format(key) end
+    local k = goal and { nil, "bool" } or S.KEYS[key]
+    if type(value) == "string" then
+        local text = value:lower()
+        if k[2] == "bool" then value = text == "on" or text == "true" or (text ~= "off" and text ~= "false" and value) end
+        if k[2] == "number" then value = tonumber(text) end
+        if k[2] == "nav" then value = ns.Nav.FindProvider(text) end
+    end
+    if k[2] == "bool" and type(value) ~= "boolean" then return false, L["Use on or off."] end
+    if k[2] == "nav" and not value then return false, L["Use auto, tomtom, waypointui or native."] end
+    if k[2] == "number" and not (type(value) == "number" and value >= k[4] and value <= k[5]) then
+        return false, L["Use a number from %d to %d."]:format(k[4], k[5])
+    end
+    if goal then E.SetEnabled(goal, value) else home(key)[k[1]] = value; apply(k[3]) end
+    ns.Log("setting %s = %s", key, tostring(value))
+    return true
+end
+
+local function scope() return ns.db:GetCurrentProfile() end
+local function check(key, title, help)
+    return { kind = "check", title = title, help = help, fieldKey = key, scope = scope, get = function() return S.Get(key) end, set = function(v) return S.Set(key, v) end }
+end
+
+local function mover()
+    return { owner = scope, locked = function() return p().hud.locked end,
+        preview = function() ns.UI.moving = true; ns.UI.DrawTracker() end, stop = function() if ns.UI.hud then ns.UI.hud:StopMovingOrSizing() end end,
+        candidate = function() return ns.LTTProvider(15, "CapturePosition").CapturePosition(ns.UI.hud, UIParent, "TOPLEFT") end,
+        commit = function(at) p().hud.position = at end, apply = function() ns.UI.dragged = nil; ns.UI.DrawTracker() end,
+        finish = function() ns.UI.moving = nil; ns.UI.DrawTracker() end }
+end
+
+-- Sentences that report the current state.
+local function goalsNow()
+    local off = {}
+    for _, e in ipairs(ns.Instances) do if not e.optional and not E.Enabled(e) then off[#off + 1] = ns.Words.Goal(e) end end
+    return #off > 0 and L["Off: %s. Everything else is on."]:format(table.concat(off, ", ")) or L["All level 60 dungeons and raids are on."]
+end
+local function flightsNow()
+    local n = 0
+    for _ in pairs(ns.db.char.flights or {}) do n = n + 1 end
+    return n > 0 and L["%d flight points known on this character."]:format(n) or L["Flight points unknown. Open any flight master's map once."]
+end
+function S.Status() return goalsNow() .. flightsNow() end
+local function live(text)
+    return { create = function(parent)
+        local f = CreateFrame("Frame", nil, parent)
+        local s = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        s:SetPoint("TOPLEFT"); s:SetJustifyH("LEFT"); s:SetWordWrap(true)
+        return { frame = f, Refresh = function(width) s:SetWidth(width); s:SetText(text()); f:SetSize(width, s:GetStringHeight() + 6); return s:GetStringHeight() + 6 end }
+    end }
+end
+
+local MAP = { background = "tracker.background-opacity", text = "tracker.text-opacity", scale = "tracker.scale", locked = "tracker.locked" }
+S.COMMANDS = {
+    { "/aeg", L["Open or close the route window."] }, { "/aeg next", L["Say the next stop in chat."] }, { "/aeg goals", L["Choose dungeons and raids."] },
+    { "/aeg done", L["See every finished step."] }, { "/aeg on <goal>", L["Turn a goal on, such as brd. Use off to turn it off."] },
+    { "/aeg time <minutes>", L["Plan for the time you have. 0 removes the limit."] }, { "/aeg settings <page>", L["Open settings."] },
+    { "/aeg status", L["Show your settings and route in chat."] }, { "/aeg get <key>", L["Read one setting."] }, { "/aeg set <key> <value>", L["Change one setting."] },
+    { "/aeg demo", L["Show a sample route for 15 seconds."] }, { "/aeg debug on", L["Record a problem. Use off to stop."] },
+    { "/aeg log", L["Open the report to copy."] }, { "/aeg log clear", L["Clear the recording."] }, { "/aeg testsettings on", L["For testers: use default settings for a while."] },
+}
+
+local function pages(l)
+    local provider = assert(ns.LTTProvider(16, "NewProfilesPage"))
+    local out = {
+        assert(l.NewFormPage({ id = "home", title = L["Home"], scope = scope, items = {
+            { heading = L["Your route"], rule = true },
+            check("tracker", L["Show the tracker"], L["Keeps the current step on screen."]),
+            check("login-window", L["Open the route window at login"], L["Shows your numbered steps when you enter the game."]),
+            check("minimap-button", L["Show the minimap button"], L["Click it for the route, right-click for settings."]),
+            check("toast", L["Tell me when the next stop changes"], L["A short toast, never in combat."]),
+            check("party", L["Share needs with my party"], L["Sends only which dungeons and raids you need."]),
+            { heading = L["Goals"], rule = true },
+            live(goalsNow),
+            { actions = { { title = L["Choose goals"], run = function() ns.UI.Open("goals") end } } },
+        } })),
+        assert(l.NewFormPage({ id = "navigation", title = L["Navigation"], scope = scope, items = {
+            { heading = L["Arrow"], rule = true },
+            check("waypoint", L["Point to the next place"], L["Your own map pin comes back when the route ends."]),
+            { kind = "choice", title = L["Waypoint"], fieldKey = "navigation", choices = (function()
+                local c = {}
+                for i, n in ipairs(ns.Nav.PROVIDERS) do c[i] = { id = n[1], title = n[2] } end
+                return c
+            end)(), get = function() return p().navigation end, set = function(v) return S.Set("navigation", v) end },
+            { heading = L["Ways to travel"], rule = true },
+            check("teleports", L["Hearthstone and other teleports"], L["Used when ready, or when waiting is still faster."]),
+            check("boats", L["Boats and zeppelins"], L["Times include an average wait."]),
+            live(flightsNow),
+        } })),
+        assert(l.NewFormPage({ id = "appearance", title = L["Appearance"], scope = scope, items = {
+            { heading = L["Tracker size and position"], rule = true },
+            { create = function(parent, reflow)
+                local a = assert(ns.LTTProvider(17, "NewAppearanceEditor"))
+                return assert(a.NewAppearanceEditor(parent, { scope = scope, reflow = reflow, move = mover(),
+                    get = function(k) return MAP[k] and S.Get(MAP[k]) end, set = function(k, v) if MAP[k] then return S.Set(MAP[k], v) end end,
+                    resetPosition = function() p().hud.position = nil; ns.UI.DrawTracker() end,
+                    fields = { color = false, icon = false, scale = { min = 50, max = 200 }, text = { min = 20, max = 100 } } }))
+            end },
+        } })),
+        assert(l.NewFormPage({ id = "advanced", title = L["Advanced"], scope = scope, items = {
+            { heading = L["Report a problem"], rule = true },
+            { kind = "check", title = L["Recording"], fieldKey = "debug", help = L["Turn on, repeat the problem, then copy the report."], get = function() return ns.Debug() end, set = function(v) ns.Debug(v) end },
+            { actions = { { title = L["Debug report"], run = function() ns.Report() end }, { title = L["Clear"], run = function() ns.AskClear() end } } },
+        } })),
+        assert(provider.NewProfilesPage(ns.ProfileActions(ns.db))),
+    }
+    local about, list
+    out[#out + 1] = assert(l.NewTabbedPage({ id = "about", title = L["About"], tabs = {
+        { id = "summary", title = L["About"], render = function(body, width)
+            about = about or assert(l.NewAbout(body, width, ns.LibThatThatPins, { heading = L["Attune Endgame · Version %s"]:format(tostring(ns.Adapter.version(name))),
+                purpose = L["Plans the best route through your level 60 attunements, dungeons and raids. Quest chains come from Attune by CixiDelmont."],
+                gettingStarted = L["Getting started"], guide = L["Open a flight master's map once, then follow the tracker. Type /aeg for the full route."],
+                libraries = L["Libraries"], library = L["Library"], status = L["Status"], libraryHelp = L["Compare the included versions with the ones loaded now."],
+                embedded = L["Embedded"], active = L["Active"], missing = L["Missing"], older = L["Older"], newer = L["Newer"], matching = L["Matching"] }))
+            about.Refresh(width)
+            return about.height
+        end },
+        { id = "cli", title = L["CLI"], render = function(body, width)
+            if not list then list = assert(l.NewCommandList(body, S.COMMANDS)); list.frame:SetPoint("TOPLEFT") end
+            return assert(list.Refresh(width))
+        end },
+    } }))
+    return out
+end
+
+function ns.OpenSettings(page)
+    if not ns.window then
+        local l, why = ns.LTTProvider(17, "NewSettingsWindow", "NewFormPage", "NewTabbedPage", "NewAbout", "NewCommandList")
+        if not l then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
+        ns.window = assert(l.NewSettingsWindow({ app = name, title = L["Attune Endgame"], addonTitle = L["Addon"], native = true, rgb = { 0, 0, 0 }, width = 760, height = 520,
+            formLayout = { headings = "rule", actions = "flow" }, scope = function() return L["Profile: %s"]:format(ns.db:GetCurrentProfile()) end, pages = pages(l) }))
+        local launch = ns.LTTProvider(17, "NewSettingsLauncher")
+        if launch then S.launcher = launch.NewSettingsLauncher(ns.window, { app = name, title = L["Attune Endgame"], action = L["Open settings"] }) end
+    end
+    page = page and page ~= "" and page:lower() or "home"
+    ns.window.Open(ns.window.HasPage(page) and page or "home")
+end

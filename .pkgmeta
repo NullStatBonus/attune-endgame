@@ -1,0 +1,19 @@
+package-as: AttuneEndgame
+move-folders:
+  AttuneEndgame/AttuneEndgame: AttuneEndgame
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+ignore:
+  - .claude
+  - .github
+  - AGENTS.md
+  - CLAUDE.md
+  - Makefile
+  - README.md
+  - build
+  - docs
+  - openspec
+  - plans
+  - tests
+  - tools

@@ -1,0 +1,202 @@
+-- The travel network: walking, flights, boats, zeppelins, the tram and teleports with cooldowns.
+-- Plain Lua. Points are { continent, x, y } in world yards; times are seconds and always estimates.
+local _, ns = ...
+local T = {}
+ns.Travel = T
+
+T.FLY, T.SAIL = 32, 30 -- yards a second
+T.WIND = 1.25 -- roads are longer than a straight line
+T.BOARD = 8 -- talking to a flight master
+T.TRAM = { { 0, -8346, 514, "Stormwind" }, { 0, -4840, -1330, "Ironforge" }, ride = 75, wait = 60 }
+T.WORTH = 60 -- a teleport with a cooldown must save this much
+local INF = math.huge
+
+-- Ground that cannot be reached on foot from the rest of its continent.
+function T.Region(p)
+    if p[1] == 1 then
+        if p[2] > 8350 and p[3] > 300 then return "teldrassil" end
+        if p[2] < -3900 and p[2] > -4900 and p[3] > 2900 then return "sardor" end
+    end
+    return p[1]
+end
+
+function T.Distance(a, b)
+    if a[1] ~= b[1] then return INF end
+    local dx, dy = a[2] - b[2], a[3] - b[3]
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+-- Map position (0-1) to world and back, from the client's own zone rectangles.
+function T.ToWorld(map, mx, my)
+    local z = ns.TravelData.zones[map]
+    if z then return { z[1], z[4] - my * (z[4] - z[2]), z[5] - mx * (z[5] - z[3]) } end
+end
+
+function T.ToMap(p, map)
+    local best, size = map, INF
+    if not best then
+        for id, z in pairs(ns.TravelData.zones) do
+            local area = (z[4] - z[2]) * (z[5] - z[3])
+            if z[1] == p[1] and p[2] >= z[2] and p[2] <= z[4] and p[3] >= z[3] and p[3] <= z[5]
+                and (area < size or area == size and id < best) then best, size = id, area end
+        end
+    end
+    local z = best and ns.TravelData.zones[best]
+    if z then return best, (z[5] - p[3]) / (z[5] - z[3]), (z[4] - p[2]) / (z[4] - z[2]) end
+end
+
+function T.Centre(map)
+    return T.ToWorld(map, 0.5, 0.5)
+end
+
+-- o: faction "Alliance"/"Horde", known = { [taxi node] = true }, speed (yards a second),
+--    teleports = { { name, at, cast, cooldown, ready } } with ready = seconds until usable.
+function T.New(o)
+    local self = { teleports = o.teleports or {} }
+    local side = o.faction == "Horde" and "H" or "A"
+    local speed = o.speed or 11.2
+    local nodes, edges, taxi = {}, {}, {}
+
+    local function add(at, name, kind)
+        nodes[#nodes + 1] = { at[1], at[2], at[3], name = name, kind = kind, region = T.Region(at) }
+        edges[#nodes] = {}
+        return #nodes
+    end
+    local function link(a, b, kind, secs) edges[a][#edges[a] + 1] = { b, secs, kind } end
+    local function walk(a, b)
+        if (a.region or T.Region(a)) ~= (b.region or T.Region(b)) then return INF end
+        return T.Distance(a, b) * T.WIND / speed
+    end
+
+    local D = ns.TravelData
+    for id, n in pairs(D.nodes) do
+        if o.known and o.known[id] and (n[4] == "B" or n[4] == side) then taxi[id] = add(n, n[5], "fly") end
+    end
+    for _, f in ipairs(D.flights) do
+        local a, b = taxi[f[1]], taxi[f[2]]
+        if a and b then link(a, b, "fly", f[3] / T.FLY + T.BOARD) end
+    end
+    for _, t in ipairs(o.boats == false and {} or D.transports) do
+        if t[2] == "B" or t[2] == side then
+            local loop = t[3] / T.SAIL + t[4]
+            local at, stay = {}, t[4] / #t.docks
+            for i, d in ipairs(t.docks) do at[i] = add(d, d[4], t[1]) end
+            for i in ipairs(t.docks) do
+                local secs = loop / 2 -- the average wait
+                for hop = 1, #t.docks - 1 do
+                    local from = (i + hop - 2) % #t.docks + 1
+                    secs = secs + t.docks[from][5] / T.SAIL + (hop > 1 and stay or 0)
+                    link(at[i], at[(i + hop - 1) % #t.docks + 1], t[1], secs)
+                end
+            end
+        end
+    end
+    local a, b = add(T.TRAM[1], T.TRAM[1][4], "tram"), add(T.TRAM[2], T.TRAM[2][4], "tram")
+    link(a, b, "tram", T.TRAM.ride + T.TRAM.wait)
+    link(b, a, "tram", T.TRAM.ride + T.TRAM.wait)
+
+    -- Shortest times from a point to every node.
+    local vectors = {}
+    local function vector(p)
+        local key = p[1] .. ":" .. math.floor(p[2] + 0.5) .. ":" .. math.floor(p[3] + 0.5)
+        local v = vectors[key]
+        if v then return v end
+        v = { dist = {}, prev = {}, kind = {} }
+        local closed = {}
+        for i, n in ipairs(nodes) do v.dist[i], v.kind[i] = walk(p, n), "walk" end
+        while true do
+            local at, low = nil, INF
+            for i = 1, #nodes do
+                if not closed[i] and v.dist[i] < low then at, low = i, v.dist[i] end
+            end
+            if not at then break end
+            closed[at] = true
+            local function relax(to, secs, kind)
+                if low + secs < v.dist[to] then v.dist[to], v.prev[to], v.kind[to] = low + secs, at, kind end
+            end
+            for _, e in ipairs(edges[at]) do relax(e[1], e[2], e[3]) end
+            for i, n in ipairs(nodes) do
+                if not closed[i] then relax(i, walk(nodes[at], n), "walk") end
+            end
+        end
+        vectors[key] = v
+        return v
+    end
+
+    -- Seconds from p to q without teleports, and the node the last walk starts at (nil: walk all the way).
+    local function ground(p, q)
+        local best, last = walk(p, q), nil
+        local v = vector(p)
+        for i, n in ipairs(nodes) do
+            local secs = v.dist[i] + walk(n, q)
+            if secs < best then best, last = secs, i end
+        end
+        return best, last
+    end
+
+    local function legs(p, q, name)
+        local _, last = ground(p, q)
+        local v, back = vector(p), {}
+        while last do
+            back[#back + 1] = { kind = v.kind[last], name = nodes[last].name, at = nodes[last],
+                secs = v.dist[last] - (v.prev[last] and v.dist[v.prev[last]] or 0), to = nodes[last].kind }
+            last = v.prev[last]
+        end
+        local out = {}
+        for i = #back, 1, -1 do
+            local leg, before = back[i], out[#out]
+            -- One flight with changes is one instruction. A zero walk between two docks is none.
+            if before and leg.kind == "fly" and before.kind == "fly" then
+                before.name, before.at, before.secs = leg.name, leg.at, before.secs + leg.secs
+            elseif leg.kind ~= "walk" or leg.secs > 1 then
+                out[#out + 1] = leg
+            end
+        end
+        local from = out[#out] and out[#out].at or p
+        out[#out + 1] = { kind = "walk", name = name, at = q, secs = walk(from, q) }
+        return out
+    end
+
+    -- state: { clock, ready = { [teleport] = clock time it can be used } }. Teleport cooldowns run down along the route.
+    function self.State()
+        local s = { clock = 0, ready = {} }
+        for i, t in ipairs(self.teleports) do s.ready[i] = t.ready or 0 end
+        return s
+    end
+
+    -- Seconds from p to q at state, and the teleport used (nil for none).
+    function self.Cost(p, q, state)
+        local best = ground(p, q)
+        local use
+        for i, t in ipairs(self.teleports) do
+            local wait = state and math.max(0, state.ready[i] - state.clock) or t.ready or 0
+            local secs = wait + t.cast + (ground(t.at, q))
+            if secs + (t.cooldown > 0 and T.WORTH or 0) < best then best, use = secs, i end
+        end
+        return best, use
+    end
+
+    -- Moves the state from p to q. Returns the seconds.
+    function self.Go(p, q, state)
+        local secs, use = self.Cost(p, q, state)
+        if use then
+            local t = self.teleports[use]
+            state.ready[use] = math.max(state.clock, state.ready[use]) + t.cast + t.cooldown
+        end
+        state.clock = state.clock + secs
+        return secs, use
+    end
+
+    -- The instructions for p to q: { kind, name, at, secs }. kind is walk, fly, boat, zeppelin, tram, wait or teleport.
+    function self.Legs(p, q, name, state)
+        local _, use = self.Cost(p, q, state)
+        if not use then return legs(p, q, name) end
+        local t, out = self.teleports[use], {}
+        local wait = state and math.max(0, state.ready[use] - state.clock) or t.ready or 0
+        if wait > 0 then out[1] = { kind = "wait", name = t.name, tool = t.tool, at = p, secs = wait, item = t.item, spell = t.spell } end
+        out[#out + 1] = { kind = "teleport", name = t.name, tool = t.tool, at = t.at, secs = t.cast, item = t.item, spell = t.spell }
+        for _, leg in ipairs(legs(t.at, q, name)) do out[#out + 1] = leg end
+        return out
+    end
+    return self
+end

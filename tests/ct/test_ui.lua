@@ -1,0 +1,154 @@
+local ct = ...
+
+local function stage(ctx)
+    local ns = ctx.ns
+    local A, world = ns.Adapter, { at = { 0, -4821, -1155 }, quests = {} }
+    A.position = function() return world.at end
+    A.faction = function() return "Alliance" end
+    A.class = function() return "MAGE" end
+    A.level = function() return 60 end
+    A.busy = function() return false end
+    A.reputation = function() return 100 end
+    A.questDone = function(id) return world.quests[id] == true end
+    A.onQuest = function() return false end
+    A.questName = function(id) return "Quest " .. id end
+    A.npcName = function(id) return "Boss " .. id end
+    A.itemName = function(id) return "Item " .. id end
+    A.itemCount = function() return 0 end
+    A.zones = function() return { Ironforge = 1455, ["Burning Steppes"] = 1428, Winterspring = 1452 } end
+    ns.Engine.zones, ns.Engine.goals = nil, nil
+    ns.Engine.Refresh("test"); ctx.advance(3)
+    return ns, world
+end
+local function shown(list) local o = {}; for i, r in ipairs(list) do o[i] = r.title end; return table.concat(o, "\n") end
+
+ct.test("the tracker shows the current step in words", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ctx.ok(ns.UI.hud:IsVisible(), "tracker visible")
+    ctx.eq(ns.UI.hud.title:GetText(), "1. Accept Quest 1001")
+    ctx.ok(ns.UI.hud.note:IsShown(), "says flight points are unknown")
+end)
+
+ct.test("the route window numbers stops and opens their steps", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ctx.slash("/aeg")
+    ctx.ok(ns.UI.window.frame:IsVisible(), "window visible")
+    local text = shown(ns.UI.lists.route.items)
+    ctx.ok(text:find("1. Accept Quest 1001", 1, true) and text:find("1.1", 1, true) and text:find("Run Blackrock Depths", 1, true), text)
+    ctx.slash("/aeg")
+    ctx.ok(not ns.UI.window.frame:IsShown(), "second /aeg closes it")
+end)
+
+ct.test("every tab draws, and completed steps are listed", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    world.quests[1001] = true
+    ns.Engine.Refresh("test"); ctx.advance(3)
+    for _, tab in ipairs({ "route", "sheet", "goals", "done" }) do ns.UI.Open(tab); ctx.advance(0.1) end
+    ctx.ok(shown(ns.UI.lists.done.items):find("Hand in Quest 1001", 1, true), shown(ns.UI.lists.done.items))
+    ns.UI.Open("sheet")
+    local sheet = shown(ns.UI.lists.sheet.items)
+    ctx.ok(sheet:find("Collect first", 1, true) and sheet:find("Collect Item 5001 (0 of 3)", 1, true), sheet)
+end)
+
+ct.test("skipped and snoozed stops can be brought back", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local stop = ns.Engine.route.stops[1]
+    ns.Engine.Skip(stop, nil, "Sample"); ctx.advance(3)
+    ctx.ok(ns.Engine.route.stops[1].key ~= stop.key, "left the route")
+    ctx.eq(#ns.Engine.Aside(), 1)
+    ns.Engine.Unskip(stop.key); ctx.advance(3)
+    ctx.eq(ns.Engine.route.stops[1].key, stop.key)
+    ns.Engine.Skip(stop, 60, "Sample"); ctx.advance(3)
+    ctx.ok(ns.Engine.route.stops[1].key ~= stop.key, "snoozed")
+    ctx.advance(70)
+    ctx.eq(#ns.Engine.Aside(), 0)
+    ctx.eq(ns.Engine.route.stops[1].key, stop.key)
+end)
+
+ct.test("the buttons act on the open stop, and custom time limits are shown", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.UI.Open("route")
+    local list = ns.UI.lists.route
+    ctx.ok(list.items[1].title:find("cffffd100", 1, true), "the current stop is gold")
+    local second = ns.Engine.route.stops[2].key
+    ns.UI.Pick("s2")
+    ns.UI.window.buttons[1]:Click(); ctx.advance(3)
+    ctx.eq(ns.Engine.Aside()[1].key, second)
+    ctx.slash("/aeg time 240"); ctx.advance(3)
+    ctx.eq(ns.Words.Time(ns.Engine.budget), "4 h")
+    ns.UI.window.buttons[3]:Click()
+    ctx.ok(ns.UI.menu.frame:IsShown(), "goal menu opens")
+end)
+
+ct.test("goals, settings and the login window work from the command line", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ctx.slash("/aeg off brd"); ctx.eq(ns.Settings.Get("goal.brd"), false)
+    ctx.slash("/aeg on brd"); ctx.eq(ns.Settings.Get("goal.brd"), true)
+    ctx.eq(ns.Settings.Get("login-window"), false)
+    ctx.slash("/aeg set login-window on"); ctx.eq(ns.Settings.Get("login-window"), true)
+    ctx.slash("/aeg set tracker.scale 999"); ctx.eq(ns.Settings.Get("tracker.scale"), 100)
+    ctx.reload(); ctx.advance(4)
+    ctx.ok(ctx.ns.UI.window and ctx.ns.UI.window.frame:IsVisible(), "opens at login")
+end)
+
+ct.test("the minimap button opens the route and can be hidden", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ctx.ok(ns.UI.button:IsShown(), "shown by default")
+    ns.UI.button:GetScript("OnClick")(ns.UI.button, "LeftButton")
+    ctx.ok(ns.UI.window.frame:IsVisible(), "opens the route")
+    ctx.slash("/aeg set minimap-button off")
+    ctx.ok(not ns.UI.button:IsShown(), "hidden")
+end)
+
+ct.test("every settings page draws", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    for _, page in ipairs({ "home", "navigation", "appearance", "advanced", "profiles", "about" }) do
+        ctx.slash("/aeg settings " .. page)
+        ctx.eq(ns.window.id, page)
+    end
+end)
+
+ct.test("demo, report and test settings leave the player's settings alone", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ctx.slash("/aeg set toast off")
+    ctx.slash("/aeg testsettings on"); ctx.eq(ns.Settings.Get("toast"), true)
+    ctx.slash("/aeg testsettings off"); ctx.eq(ns.Settings.Get("toast"), false)
+    ctx.slash("/aeg demo"); ctx.advance(16); ctx.eq(ns.UI.demo, nil)
+    ctx.slash("/aeg debug on"); ns.Engine.Refresh("test"); ctx.advance(2)
+    local text = ns.ReportText()
+    ctx.ok(text:find("route (test)", 1, true), text)
+    ctx.slash("/aeg log")
+end)
+
+ct.test("a kill Attune marks moves the route on, and a wrong-side chain is refused", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local first = ns.Engine.route.stops[1]
+    Attune_DB.toons[ns.Adapter.attuneKeys()[1]] = { done = { [first.ids[1]] = true } }
+    ctx.advance(12)
+    ctx.ok(ns.Engine.done[first.ids[1]], "the mark was noticed without an event")
+    Attune_Data.attunes[1].FACTION = "Horde"
+    ns.Engine.stale = true; ns.Engine.Refresh("test"); ctx.advance(3)
+    for _, g in ipairs(ns.Engine.goals) do if g.key == "brd" then ctx.eq(#g.order, 0) end end
+end)
+
+ct.test("combat puts planning off until it ends", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local fight = true
+    ns.Adapter.inCombat = function() return fight end
+    world.quests[1001] = true
+    ctx.fire("QUEST_TURNED_IN", 1001, 0, 0); ctx.advance(3)
+    ctx.ok(ns.Engine.late, "waiting")
+    fight = false
+    ctx.fire("PLAYER_REGEN_ENABLED"); ctx.advance(3)
+    ctx.eq(ns.Engine.late, nil)
+    ctx.ok(ns.Engine.done["390-20"], "caught up")
+end)
+
+ct.test("party needs are counted, and bad messages ignored", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.Adapter.groupSize = function() return 3 end
+    ns.Party.Heard(nil, "AttuneEndgame", "1:brd,lbrs", "PARTY", "Someone-Realm")
+    ns.Party.Heard(nil, "AttuneEndgame", "junk |T", "PARTY", "Other-Realm")
+    local need, heard, others = ns.Party.Count("brd")
+    ctx.eq(need, 1); ctx.eq(heard, 1); ctx.eq(others, 2)
+end)

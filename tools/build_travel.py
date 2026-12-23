@@ -1,0 +1,131 @@
+"""Build AttuneEndgame/Data/Travel.lua from the client's own tables (wago.tools CSV exports).
+
+Usage: python3 tools/build_travel.py DIR   (DIR holds TaxiNodes, TaxiPath, TaxiPathNode, UiMapAssignment .csv)
+Distances are yards along the real path. Speeds are chosen in Travel.lua, so times stay estimates.
+"""
+import csv
+import math
+import os
+import sys
+
+BUILD = "1.60.1.71309"
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AttuneEndgame", "Data", "Travel.lua")
+# Druid-only, battleground and tower flights are not part of the public network.
+SKIP_NODES = {62, 63, 59, 60, 84, 85, 86, 87}
+# path id: (kind, side, stop names in path order). A new transport must be added here on purpose.
+TRANSPORTS = {
+    241: ("boat", "B", {1: "Ratchet", 0: "Booty Bay"}),
+    285: ("zeppelin", "H", {0: "Grom'gol", 1: "Orgrimmar"}),
+    292: ("boat", "A", {0: "Menethil Harbor", 1: "Theramore"}),
+    293: ("boat", "A", None),
+    301: ("zeppelin", "H", None),
+    302: ("zeppelin", "H", {1: "Orgrimmar", 0: "Undercity"}),
+    303: ("boat", "A", None),
+    11167: ("boat", "A", None),
+    11391: ("boat", "B", {0: "Powderfuse Port", 1: "Steamwheedle Port"}),
+    11616: ("boat", "A", {1: "Auberdine", 0: "Stormwind Harbor"}),
+}
+NAMES = {(293, 0): "Rut'theran Village", (293, 1): "Auberdine", (301, 0): "Grom'gol", (301, 1): "Undercity",
+         (303, 0): "Feathermoon Stronghold", (303, 1): "The Forgotten Coast",
+         (11167, 0): "Menethil Harbor", (11167, 1): "Southshore", (11167, 2): "Auberdine"}
+# 295 is the old Menethil route and 436 is not a player transport. 11398 (Dalaran) and 11457 (Mulgore) are the
+# skycutters to Zephras Isle: who may board them is not confirmed in game yet.
+KNOWN_UNUSED = {295, 436, 11398, 11457}
+
+
+def rows(folder, name):
+    with open(os.path.join(folder, name + ".csv"), encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def length(points):
+    total = 0.0
+    for a, b in zip(points, points[1:]):
+        if a["ContinentID"] != b["ContinentID"]:
+            continue
+        d = math.dist([float(a["Loc_%d" % i]) for i in range(3)], [float(b["Loc_%d" % i]) for i in range(3)])
+        if d < 3000:
+            total += d
+    return total
+
+
+def quote(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def main(folder):
+    nodes = {}
+    for r in rows(folder, "TaxiNodes"):
+        i, flags, name = int(r["ID"]), int(r["Flags"]), r["Name_lang"]
+        if not flags & 3 or i in SKIP_NODES or name.startswith("zz") or r["ContinentID"] not in ("0", "1"):
+            continue
+        side = {1: "A", 2: "H", 3: "B"}[flags & 3]
+        nodes[i] = (int(r["ContinentID"]), float(r["Pos_0"]), float(r["Pos_1"]), side, name)
+    points = {}
+    for r in rows(folder, "TaxiPathNode"):
+        points.setdefault(int(r["PathID"]), []).append(r)
+    for p in points.values():
+        p.sort(key=lambda r: int(r["NodeIndex"]))
+    flights = []
+    for r in rows(folder, "TaxiPath"):
+        a, b = int(r["FromTaxiNode"]), int(r["ToTaxiNode"])
+        if a in nodes and b in nodes and int(r["ID"]) in points:
+            flights.append((a, b, round(length(points[int(r["ID"])]))))
+    used = {i for f in flights for i in f[:2]}
+    nodes = {i: n for i, n in nodes.items() if i in used}
+
+    transports = []
+    for pid, pts in sorted(points.items()):
+        stops = [i for i, r in enumerate(pts) if int(r["Delay"]) > 0]
+        if not stops or pid in KNOWN_UNUSED:
+            continue
+        if pid not in TRANSPORTS:
+            raise SystemExit(f"transport path {pid} is new: name it in TRANSPORTS or KNOWN_UNUSED")
+        kind, side, by_map = TRANSPORTS[pid]
+        # A path can pass one dock twice in a loop. Keep each dock once, in order.
+        docks = []
+        for i in stops:
+            xy = (int(pts[i]["ContinentID"]), float(pts[i]["Loc_0"]), float(pts[i]["Loc_1"]))
+            if not any(d[0] == xy[0] and math.dist(d[1:3], xy[1:3]) < 50 for d in docks):
+                docks.append(xy + (i,))
+        if len(docks) < 2:
+            raise SystemExit(f"transport path {pid} has {len(docks)} dock(s)")
+        ring = length(pts)
+        delay = sum(int(pts[i]["Delay"]) for i in stops)
+        out = []
+        for n, d in enumerate(docks):
+            name = by_map[d[0]] if by_map else NAMES[(pid, n)]
+            after = length(pts[d[3]:docks[n + 1][3] + 1]) if n + 1 < len(docks) else ring - length(pts[docks[0][3]:d[3] + 1])
+            out.append((d[0], d[1], d[2], name, round(after)))
+        transports.append((pid, kind, side, round(ring), delay, out))
+
+    zones = []
+    for r in rows(folder, "UiMapAssignment"):
+        ui = int(r["UiMapID"])
+        if r["MapID"] in ("0", "1") and ui not in (947, 1414, 1415, 1463, 1464):
+            zones.append((ui, int(r["MapID"])) + tuple(round(float(r["Region_%d" % i]), 2) for i in (0, 1, 3, 4)))
+
+    lines = ["-- Generated by tools/build_travel.py from client build " + BUILD + ". Do not edit.",
+             "local _, ns = ...", "ns.TravelData = {",
+             "  -- [taxi node] = { continent, x, y, side, name }", "  nodes = {"]
+    lines += [f"    [{i}] = {{ {n[0]}, {n[1]:.0f}, {n[2]:.0f}, \"{n[3]}\", {quote(n[4])} }}," for i, n in sorted(nodes.items())]
+    lines += ["  },", "  -- { from, to, yards }", "  flights = {"]
+    lines += [f"    {{ {a}, {b}, {d} }}," for a, b, d in sorted(flights)]
+    lines += ["  },", "  -- { kind, side, loop yards, seconds docked per loop, docks = { continent, x, y, name, yards to the next dock } }",
+              "  transports = {"]
+    for pid, kind, side, ring, delay, docks in transports:
+        lines.append(f"    {{ \"{kind}\", \"{side}\", {ring}, {delay}, docks = {{ -- path {pid}")
+        lines += [f"      {{ {d[0]}, {d[1]:.0f}, {d[2]:.0f}, {quote(d[3])}, {d[4]} }}," for d in docks]
+        lines.append("    } },")
+    lines += ["  },", "  -- [uiMapID] = { continent, x min, y min, x max, y max } in world yards", "  zones = {"]
+    lines += ["    [%d] = { %d, %s, %s, %s, %s }," % z for z in sorted(zones)]
+    lines += ["  },", "}", ""]
+    with open(OUT, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    print(f"{len(nodes)} flight points, {len(flights)} flights, {len(transports)} transports, {len(zones)} zones")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    main(sys.argv[1])

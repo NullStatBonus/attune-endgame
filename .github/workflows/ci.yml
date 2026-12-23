@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit python3-venv
+      # The newest published CheckThat release. Use the same pin in ci.yml and release.yml.
+      - uses: actions/checkout@v5
+        with:
+          repository: NullStatBonus/wow-checkthat
+          ref: 22eb337744103bb9e85887bdba2968ce393ac448 # v1.8.0
+          path: .checkthat
+      - run: .checkthat/tools/ct setup
+      - run: make check test plan CT=$PWD/.checkthat/tools/ct

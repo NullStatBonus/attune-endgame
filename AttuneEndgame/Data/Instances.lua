@@ -1,0 +1,55 @@
+-- The dungeons, raids and keys Attune Endgame plans for. Facts only: chains and quest names come from Attune.
+--   key      saved in settings, never change it
+--   attune   Attune's chain ids by faction (a table of ids by class for Dungeon Set 2)
+--   name     Attune's English key for the place, translated through Attune's own locale table
+--   map      the game's instance id; at = { continent, x, y } of the entrance from the client's Map table
+--   zone     uiMapID to aim at while the entrance is unknown (the addon learns it on the first visit)
+--   minutes  a typical run, an estimate the player can see but the game cannot confirm
+--   open     false: this client's game has not opened it, so it is listed but never routed
+--   optional true: off until the player turns it on
+local _, ns = ...
+ns.Instances = {
+    { key = "st", kind = "dungeon", name = "The Temple of Atal'Hakkar", levels = "50-60", attune = { Alliance = "370", Horde = "380" }, map = 109, at = { 0, -10170, -3996 }, minutes = 75 },
+    { key = "brd", kind = "dungeon", name = "Blackrock Depths", levels = "52-60", attune = { Alliance = "390", Horde = "400" }, map = 230, at = { 0, -7178, -929 }, minutes = 90 },
+    { key = "lbrs", kind = "dungeon", name = "Lower Blackrock Spire", levels = "55-60", attune = { Alliance = "345", Horde = "346" }, map = 229, at = { 0, -7523, -1233 }, minutes = 75 },
+    { key = "ubrs", kind = "dungeon", name = "Upper Blackrock Spire", levels = "59-60", attune = { Alliance = "365", Horde = "366" }, map = 229, at = { 0, -7523, -1233 }, minutes = 60 },
+    { key = "dm", kind = "dungeon", name = "Dire Maul", levels = "55-60", attune = { Alliance = "340", Horde = "341" }, map = 429, at = { 1, -3908, 1130 }, minutes = 60 },
+    { key = "scholo", kind = "dungeon", name = "Scholomance", levels = "58-60", attune = { Alliance = "410", Horde = "420" }, map = 289, at = { 0, 1275, -2553 }, minutes = 75 },
+    { key = "strat", kind = "dungeon", name = "Stratholme", levels = "58-60", attune = { Alliance = "360", Horde = "361" }, map = 329, at = { 0, 3392, -3378 }, minutes = 60 },
+    { key = "blackmaw", kind = "dungeon", name = "Blackmaw Hold", levels = "55-60", attune = { Alliance = "405", Horde = "406" }, map = 2974, zone = 1447, minutes = 60 },
+    { key = "shaper", kind = "dungeon", name = "The Shapers Terrace", levels = "58-60", attune = { Alliance = "415", Horde = "417" }, map = 3001, zone = 1449, minutes = 60 },
+
+    { key = "ony", kind = "raid", name = "Onyxia's Lair", levels = "60", attune = { Alliance = "40", Horde = "30" }, map = 249, at = { 1, -4753, -3752 }, minutes = 60 },
+    { key = "barrow", kind = "raid", name = "Barrow Deeps", levels = "60" },
+    { key = "hyjal", kind = "raid", name = "Hyjal Summit", levels = "60" },
+    { key = "mc", kind = "raid", name = "Molten Core", levels = "60", map = 409, at = { 0, -7511, -1037 }, open = false },
+    { key = "bwl", kind = "raid", name = "Blackwing Lair", levels = "60", attune = { Alliance = "50", Horde = "50" }, map = 469, at = { 0, -7663, -1219 }, open = false },
+    { key = "zg", kind = "raid", name = "Zul'Gurub", levels = "60", map = 309, at = { 0, -11916, -1225 }, open = false },
+    { key = "aq20", kind = "raid", name = "Ruins of Ahn'Qiraj", levels = "60", map = 509, at = { 1, -8114, 1526 }, open = false },
+    { key = "aq40", kind = "raid", name = "Temple of Ahn'Qiraj", levels = "60", map = 531, at = { 1, -8112, 1527 }, open = false },
+    { key = "naxx", kind = "raid", name = "Naxxramas", levels = "60", attune = { Alliance = "60", Horde = "60" }, map = 533, open = false },
+
+    { key = "brdkey", kind = "key", name = "Blackrock Depths", title = "Shadowforge Key", levels = "52-60", attune = { Alliance = "120", Horde = "120" } },
+    { key = "scholokey", kind = "key", name = "Scholomance Key", levels = "58-60", attune = { Alliance = "150", Horde = "140" } },
+
+    { key = "quintessence", kind = "extra", name = "Aqual Quintessence", levels = "60", attune = { Alliance = "80", Horde = "80" }, optional = true },
+    { key = "set2", kind = "extra", name = "Dungeon Set 2", levels = "60", classSets = true, optional = true },
+}
+
+-- Attune places that are not a map of their own: { continent, x, y }.
+ns.Places = { ["Blackrock Mountain"] = { 0, -7494, -1123 } }
+
+-- Ways to jump. item or spell id, cast seconds, full cooldown, and where it lands (hearth: the player's inn).
+ns.Teleports = {
+    { item = 6948, cast = 10, cooldown = 3600, hearth = true },
+    { spell = 556, cast = 10, cooldown = 900, hearth = true },
+    { spell = 18960, cast = 10, cooldown = 0, at = { 1, 7982, -2501 }, name = "Moonglade" },
+    { spell = 3561, cast = 10, cooldown = 0, at = { 0, -9003, 870 }, name = "Stormwind" },
+    { spell = 3562, cast = 10, cooldown = 0, at = { 0, -4613, -915 }, name = "Ironforge" },
+    { spell = 3565, cast = 10, cooldown = 0, at = { 1, 9660, 2513 }, name = "Darnassus" },
+    { spell = 3563, cast = 10, cooldown = 0, at = { 0, 1773, 61 }, name = "Undercity" },
+    { spell = 3566, cast = 10, cooldown = 0, at = { 1, -964, 283 }, name = "Thunder Bluff" },
+    { spell = 3567, cast = 10, cooldown = 0, at = { 1, 1470, -4221 }, name = "Orgrimmar" },
+    { item = 18984, cast = 10, cooldown = 14400, at = { 1, 6755, -4658 }, name = "Everlook" },
+    { item = 18986, cast = 10, cooldown = 14400, at = { 1, -7109, -3825 }, name = "Gadgetzan" },
+}
