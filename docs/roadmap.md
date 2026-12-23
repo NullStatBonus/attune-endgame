@@ -6,10 +6,13 @@
 ## Later
 - **Shopping list.** All items and gold that the whole route needs, against your bags and bank.
 
+## Backlog
+- **Classic Era release.** Needs an Attune version for Era, Era travel data and a test in the live game (#6).
+
 ## Known gap
 - Skycutters to Zephras Isle are not routed until each faction's access is confirmed in game.
 
 ## Ideas, not planned
-- Alt overview, group request text, gear goals, raid night check, guild needs and a Classic Era release.
+- Alt overview, group request text, gear goals, raid night check and guild needs.
 
 Lockouts, loot lists, group boards and leveling routes are left to the addons that already do them.
