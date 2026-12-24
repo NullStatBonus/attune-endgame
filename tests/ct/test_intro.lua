@@ -130,6 +130,24 @@ ct.test("the intro fits a narrow window, and ends when the profile changes", { f
     ctx.ok(not I.Shown(), "seen is seen")
 end)
 
+ct.test("settings show the persona and open the intro", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.Intro.Stop(); ns.Personas.Choose("raider")
+    ns.OpenSettings("home"); ctx.advance(0.2)
+    local found
+    local function look(f)
+        for _, c in ipairs({ f:GetChildren() }) do
+            if c.GetText and c:GetText() == "Choose a persona..." or c.title and type(c.title) == "table" and c.title.GetText and c.title:GetText() == "Choose a persona..." then found = c end
+            look(c)
+        end
+    end
+    look(ns.window.frame)
+    ctx.ok(found and found:IsVisible(), "a button on Home")
+    ctx.ok(ns.Settings.Status():find("Raider", 1, true), ns.Settings.Status())
+    found:Click()
+    ctx.ok(ns.Intro.Shown() and not ns.window.frame:IsShown(), "the intro takes the place of the settings")
+end)
+
 ct.test("another persona drops a first goal it does not show", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local I = ns.Intro

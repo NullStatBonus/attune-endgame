@@ -113,7 +113,7 @@ function I.Notes()
         maps and { true, L["Your flight points are known"], L["New ones count as soon as you open a flight map."] }
             or { false, L["Open a flight map once on each continent"], (A.level() or 0) >= ns.Travel.MAX and L["Until then the addon assumes that you know every flight point."]
                 or L["Until then the route uses only the flight points it has seen."] },
-        { true, L["Nothing here is final"], L["Change your persona under Filters, or type /aeg intro."] },
+        { true, L["Nothing here is final"], L["Change your persona under Settings or Filters, or type /aeg intro."] },
     }
 end
 
@@ -202,6 +202,7 @@ function I.Open()
             closed = function() if I.window then ns.db.global.intro = "seen" end end }))
     end
     if U.window then U.window.Close() end
+    if ns.window then ns.window.Close() end
     U.Scale("intro", I.window); U.Settle("intro", I.window)
     I.window.Open(); go(1); U.Look()
     ns.Log("intro: opened")

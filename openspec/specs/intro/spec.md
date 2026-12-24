@@ -45,7 +45,7 @@ The persona SHALL be saved in the profile. Filters and goals that the player cha
 - **THEN** dungeon quests stay on, and the menu says that the persona was changed by the player
 
 ### Requirement: It opens by itself only once
-The intro SHALL open by itself for a player without saved settings, outside combat, until it was closed once. An update SHALL NOT open it or change a filter. The filter menu and a command SHALL open it at any time.
+The intro SHALL open by itself for a player without saved settings, outside combat, until it was closed once. An update SHALL NOT open it or change a filter. The Home page of the settings, the filter menu and a command SHALL open it at any time.
 
 #### Scenario: Update
 - **WHEN** a player with saved settings installs this version

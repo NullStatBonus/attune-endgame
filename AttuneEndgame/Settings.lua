@@ -120,7 +120,12 @@ local function flightsNow()
     end
     return n > 0 and L["%d flight points known on this character."]:format(n) or L["Flight points unknown. Open any flight master's map once."]
 end
-function S.Status() return goalsNow() .. flightsNow() end
+local function personaNow()
+    local who = ns.Personas.Current()
+    if not who then return L["None chosen. A persona sets up your route for how you play."] end
+    return ns.Personas.Kept() and who.name or L["%s, changed by you"]:format(who.name)
+end
+function S.Status() return personaNow() .. goalsNow() .. flightsNow() end
 local function live(text)
     return { create = function(parent)
         local f = CreateFrame("Frame", nil, parent)
@@ -145,6 +150,9 @@ local function pages(l)
     local provider = assert(ns.LTTProvider(16, "NewProfilesPage"))
     local out = {
         assert(l.NewFormPage({ id = "home", title = L["Home"], scope = scope, items = {
+            { heading = L["Persona"], rule = true },
+            live(personaNow),
+            { actions = { { title = L["Choose a persona..."], run = function() ns.Intro.Open() end } } },
             { heading = L["Your route"], rule = true },
             check("tracker", L["Show the tracker"], L["Keeps the current step on screen."]),
             check("login-window", L["Open the route window at login"], L["Shows your numbered steps when you enter the game."]),

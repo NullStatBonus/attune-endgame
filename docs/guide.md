@@ -35,7 +35,7 @@ On a new installation the intro asks what brings you to level 60:
 
 Then choose the best route or one goal to put first. The last step shows what is set up, and **Show me around** points out the tracker and the main screens. **Not now** changes nothing.
 
-A persona sets the same filters and goals that you can change yourself. Choosing one replaces the filters and goals you had. What you change afterwards wins: **Filters** then says *changed by you* and offers the way back. Choose another persona there or with `/aeg intro`.
+A persona sets the same filters and goals that you can change yourself. Choosing one replaces the filters and goals you had. What you change afterwards wins: **Filters** then says *changed by you* and offers the way back. Choose another persona there, under **Settings > Home**, or with `/aeg intro`.
 
 ---
 
