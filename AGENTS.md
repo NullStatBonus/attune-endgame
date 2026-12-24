@@ -27,7 +27,7 @@
 
 ## CheckThat
 
-CheckThat integration: doc 11, checkthat 1.8.0, api 5, plan 6, offline 9, ctx 10
+CheckThat integration: doc 11, checkthat 1.8.1, api 5, plan 6, offline 9, ctx 10
 
 - Pin CI and release to the newest published CheckThat release, by full commit SHA with the version in a comment.
 - All calls are in `AttuneEndgame/CheckThat.lua`. The core plan is `plans/attuneendgame.yaml`. Change a plan together with the log line, fact or entry it matches. Never reuse a step id.
