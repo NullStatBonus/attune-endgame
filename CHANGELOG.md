@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- New: **The Route tab names the quests you do not need.** When your quest log gets too full, a notice lists the quests in it that are not on your route, those ready to hand in first. Finishing or dropping them helps the route most. The addon never drops a quest.
+- New: **Shortest route makes room in a full quest log.** When the next quest does not fit, the route goes to the hand-ins that free places for the least travel, until 2 places are free.
+- Fixed: "1 quests" and "1 more quests" in the dungeon checklist.
+
 ## 0.8.1
 
 - New: The addon has its own logo, in the addon list, on the minimap button and on the tracker. The key on the tracker opens the route window, as the map did.

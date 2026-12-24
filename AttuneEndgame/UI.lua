@@ -49,7 +49,7 @@ end
 
 -- What the tracker adds below the step: a full quest log first, then missing flight points, then active filters.
 function U.TrackerNote()
-    if not U.demo and E.route and W.Full(E.route) then return amber(W.Full(E.route)) end
+    if not U.demo and E.route and W.Full(E.route) then return amber((W.Full(E.route))) end
     return U.FlightNote() or not U.demo and E.Filtered() and not ns.Personas.Kept() and dim(L["Your filters hide some steps."]) or nil
 end
 
@@ -306,12 +306,25 @@ local function opened()
     return route.stops[1], 1
 end
 
+-- Whether the quest log needs room now or at a later stop, or is full of quests the route does not need.
+function U.Crowded()
+    if U.demo or U.Message() or not E.route then return false end
+    local log = E.route.log
+    return W.Full(E.route) ~= nil or log ~= nil and log.max ~= nil and log.have >= log.max and #W.Spare() > 0
+end
+
 local function routeRows()
     local rows, route = {}, U.Route()
     local late
     local _, open = opened()
     for _, s in ipairs(U.demo and {} or E.Aside()) do
         if s.key == U.snoozed then rows[1] = { id = "back:" .. s.key, title = L["Snoozed: %s"]:format(s.name), trailing = gold(L["Undo"]) } end
+    end
+    if U.spare and U.Crowded() then
+        rows[#rows + 1] = { id = "spare", title = L["In your quest log, not on your route"], separator = true }
+        for _, q in ipairs(W.Spare()) do rows[#rows + 1] = { id = "q" .. q.id, title = q.name, trailing = q.ready and green(q.why) or dim(q.why) } end
+        rows[#rows + 1] = { id = "never", title = dim(L["Finish or drop these yourself. Attune Endgame never drops a quest."]) }
+        rows[#rows + 1] = { id = "stops", title = L["Your route"], separator = true }
     end
     for i, stop in ipairs(not U.Message() and route.stops or {}) do
         local paint = stop.beyond and dim or i == 1 and gold or tostring
@@ -387,7 +400,7 @@ local function sheetRows()
     local function head(id, text) rows[#rows + 1] = { id = id, title = text, separator = true } end
     local title = L["%s · stop %d"]:format(chosen.place.name, chosen.number)
     head("h1", W.Run(chosen) and L["%s · %s"]:format(title, W.Run(chosen)) or title)
-    if sheet.missed > 0 then rows[#rows + 1] = { id = "missed", title = amber(L["%d quests would be missed on this route."]:format(sheet.missed)) } end
+    if sheet.missed > 0 then rows[#rows + 1] = { id = "missed", title = amber(sheet.missed == 1 and L["1 quest would be missed on this route."] or L["%d quests would be missed on this route."]:format(sheet.missed)) } end
     local function need(id, list, title)
         if #list > 0 then head(id, title) end
         for i, n in ipairs(list) do
@@ -698,6 +711,7 @@ local function newCard(body)
     U.sum = label(card, "GameFontHighlightSmall", 0.75, 0.75, 0.75)
     U.bar = newBar(card)
     U.trace = assert(l.NewStatus(body))
+    U.room = assert(l.NewStatus(body))
     U.goalTable = assert(l.NewDataTable(body, { columns = COLUMNS, rowHeight = 38, rowSeparator = true, empty = L["No goals of this kind."], bind = bind,
         select = function(id) U.Choose(id) end, selected = function() return ns.db.char.pin end,
         sorted = function() return U.sort[1], U.sort[2] end, sort = function(id, dir) U.sort = { id, dir }; U.window.Refresh() end }))
@@ -748,7 +762,6 @@ local function cardText(screen)
         lines[1] = route.more and L["The first %s"]:format(text) .. " " .. L["· more after that"] or text
     end
     if route.stranded then lines[#lines + 1] = amber(L["More stops are across the sea. Boats and zeppelins are off."]) end
-    if not U.demo and W.Full(route) then lines[#lines + 1] = amber(W.Full(route)) end
     if not U.demo and E.lost_inn then lines[#lines + 1] = amber(L["Your hearthstone is not used yet: the place of %s is not known. Visit it once."]:format(E.lost_inn)) end
     if U.FlightNote() then lines[#lines + 1] = amber(U.FlightNote()) end
     return name, true, table.concat(lines, "\n"), p
@@ -758,7 +771,7 @@ end
 local function drawCard(body, width, y, screen)
     if not U.card then newCard(body) end
     local title, button, text, p = cardText(screen)
-    for _, c in ipairs({ U.pick, U.clear, U.time, U.filter, U.back, U.kindBar, U.trace, U.orders }) do c.frame:Hide() end
+    for _, c in ipairs({ U.pick, U.clear, U.time, U.filter, U.back, U.kindBar, U.trace, U.room, U.orders }) do c.frame:Hide() end
     -- Hiding a search box takes the cursor out of it, and every letter draws the card again.
     U.search.frame:SetShown(screen == "done")
     local left, right, top = 8, 8, -7
@@ -806,6 +819,15 @@ local function drawCard(body, width, y, screen)
     U.bar:SetShown(p ~= nil)
     if p then U.bar:ClearAllPoints(); U.bar:SetPoint("BOTTOMLEFT", U.card, "BOTTOMLEFT", 1, 1); U.bar.Paint(width - 2, p) end
     y = y + height + 8
+    if screen == "route" and U.Crowded() then
+        local note, more = W.Full(E.route)
+        local log, n = E.route.log, #W.Spare()
+        local caption = n > 0 and (U.spare and L["Hide quests"] or n == 1 and L["Show 1 quest not on your route"] or L["Show %d quests not on your route"]:format(n)) or nil
+        local tall = assert(U.room.Render(width, "warning", (log.have >= log.max and L["Quest log full: %d of %d"] or L["Quest log: %d of %d"]):format(log.have, log.max), more or note or L["Without the quests that are not on your route, it can be shorter."],
+            caption, caption and function() U.spare = not U.spare; U.window.Refresh() end))
+        U.room.frame:ClearAllPoints(); U.room.frame:SetPoint("TOPLEFT", 0, -y); U.room.frame:Show()
+        y = y + tall + 8
+    else U.spare = nil end
     local off = screen == "route" and not U.demo and not ns.Personas.Kept() and hiding() or {}
     if #off > 0 then
         if E.route and E.route.hidden > 0 then off[#off + 1] = L["%d steps not shown"]:format(E.route.hidden) end

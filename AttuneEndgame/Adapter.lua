@@ -51,6 +51,22 @@ function A.questLog()
     local max = call("GetMaxNumQuestsCanAccept", from(C_QuestLog, "GetMaxNumQuestsCanAccept")) or MAX_QUESTLOG_QUESTS or MAX_QUESTS
     return { have = have, max = type(max) == "number" and max > 0 and max or nil }
 end
+-- Every quest in the log: { { id, name, ready }, ... }.
+function A.questsHeld()
+    local out, info, old = {}, from(C_QuestLog, "GetInfo"), GetQuestLogTitle
+    for i = 1, call("GetNumQuestLogEntries", from(C_QuestLog, "GetNumQuestLogEntries") or GetNumQuestLogEntries) or 0 do
+        local name, id, skip
+        if info then
+            local q = call("GetInfo", info, i)
+            if type(q) == "table" then name, id, skip = q.title, q.questID, q.isHeader or q.isHidden end
+        elseif old then
+            local title, _, _, header, _, _, _, quest = call("GetQuestLogTitle", old, i)
+            name, id, skip = title, quest, header
+        end
+        if name and id and id > 0 and not skip then out[#out + 1] = { id = id, name = name, ready = A.questReady(id) } end
+    end
+    return out
+end
 function A.questName(id) return call("GetQuestInfo", from(C_QuestLog, "GetQuestInfo") or from(C_QuestLog, "GetTitleForQuestID"), id) end
 function A.itemCount(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id, true) end
 -- Bags only, without the bank.

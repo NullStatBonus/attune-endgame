@@ -1,0 +1,3 @@
+- [x] Quest list and notice
+- [x] Making room in the prepared route
+- [x] Tests, guardrails, guide and changelog
