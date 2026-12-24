@@ -103,8 +103,14 @@ end
 local finished, missing, more = 0, 0, 0
 for _, g in ipairs(goals) do
     if Chains.Complete(g, had) then if Chains.Complete(g, done) then finished = finished + 1 else fail("%s: the live planner finishes it, this order does not", g.key) end end
+    local instead = {} -- the other versions of a quest, once one of them is done
     for _, s in ipairs(g.order) do
-        if had[s.id] and not done[s.id] and s.type ~= "Spacer" and s.type ~= "End" then
+        local one
+        for _, id in ipairs(s.any and s.needs or {}) do one = one or done[id] end
+        for _, id in ipairs(one and s.needs or {}) do local way = g.steps[id]; if way and way.ref and not done[id] then instead[way.ref] = true end end
+    end
+    for _, s in ipairs(g.order) do
+        if had[s.id] and not done[s.id] and s.type ~= "Spacer" and s.type ~= "End" and not (s.ref and instead[s.ref]) then
             missing = missing + 1
             if not Chains.Complete(g, done) then fail("%s: %s is left out", g.key, s.same) end
         end

@@ -30,7 +30,7 @@ LINKS = {
     # Taken from an item or a person inside, handed in outside. Nothing is left to do after taking them.
     5047: {"take": "Upper Blackrock Spire", "work": None}, 5089: {"take": "Lower Blackrock Spire", "work": None, "drop": 9568, "item": 12780},
     5262: {"take": "Stratholme", "work": None, "drop": 10813, "item": 13250}, 5582: {"take": "Scholomance", "work": None, "drop": True, "item": 13920},
-    4903: {"take": (1427, 85.2, 38.8, "Warlord Goretooth")}, 5125: {"take": "Stratholme", "give": "Stratholme"}, 5463: {"give": "Stratholme"},
+    4903: {"take": (1418, 5.8, 47.5, "Warlord Goretooth")}, 5125: {"take": "Stratholme", "give": "Stratholme"}, 5463: {"give": "Stratholme"},
     5464: {"take": "Stratholme", "work": None}, # from the same object that takes 5463
     5528: {"take": "Dire Maul", "give": "Dire Maul"}, 7703: {"take": "Dire Maul", "give": "Dire Maul"}, 7761: {"drop": 9046, "item": 18987, "work": "Upper Blackrock Spire", "give": "Upper Blackrock Spire"},
     # The vial is filled at the Golakka Hot Springs.
@@ -54,6 +54,9 @@ LINKS.update({i: {**LINKS.get(i, {}), "work": w} for i, w in {
     **dict.fromkeys((1429, 1469, 3702, 4062, 4183, 4184, 4186, 4808, 4810, 5462, 5465, 5522, 6501, 6568, 6601, 9122, 9123)),
     4143: "The Temple of Atal'Hakkar", 4146: "The Temple of Atal'Hakkar", 5306: "Lower Blackrock Spire", 5526: "Dire Maul",
     6821: "Upper Blackrock Spire", 6822: "Molten Core", 6824: "Molten Core",
+    # Attune 16001-53 added these, and the source lacks them. The drake of 4023 appears where the player talks to Cyrus.
+    # 4022 only shows him a molt the player already has.
+    4022: None, 4023: None, 99435: None, 4061: ["War Reaver", "Greater Obsidian Elemental"],
     3527: (1446, 38.7, 20.0, "Zul'Farrak"), 4224: (1427, 82.8, 93.8, "Ragged John"), 5781: (1423, 23.5, 73.7, "The Undercroft"),
     # Only the zone is known.
     3520: 1444,
@@ -63,9 +66,14 @@ LINKS.update({i: {**LINKS.get(i, {}), "work": w} for i, w in {
     5342: ["Weldon Barov"], 5344: ["Alexi Barov"], 5803: ["Araj the Summoner"], 5804: ["Araj the Summoner"], 6022: ["Dark Summoner", "Gibbering Ghoul"],
     6582: ["Scryer"], 6583: ["Somnus"], 6584: ["Chronalis"], 6585: ["Axtroz"], 6804: ["Blighted Surge", "Plague Ravager"],
 }.items()})
+CYRUS, THEODORA = (1428, 95.1, 31.6, "Cyrus Therepentous"), (1418, 3.0, 47.8, "Hierophant Theodora Mulvadania")
+for i, take, give in ((4023, CYRUS, CYRUS), (4061, THEODORA, THEODORA), (99435, (*GATE, "Squire Rowe"), (1453, 80.2, 38.3, "Highlord Bolvar Fordragon"))):
+    LINKS[i].update(take=take, give=give)
 # Zones overlap, and the source picks the wrong one here: people by name, and the work of a quest by its id.
 HOME = {"Liv Rizzlefix": "The Barrens", "Tinkee Steamboil": "Burning Steppes", "Emberstrife": "Dustwallow Marsh", "Magistrate Marduke": "Western Plaguelands", "Haleh": "Winterspring",
         "Weldon Barov": "Western Plaguelands", "Commander Ashlam Valorfist": "Western Plaguelands", "Alchemist Arbington": "Western Plaguelands",
+        **dict.fromkeys(("Hierophant Theodora Mulvadania", "Thunderheart", "Warlord Goretooth", "Lexlort", "Galamav the Marksman", "Shadowmage Vivian Lagrave", "WANTED", "KILL ON SIGHT"), "Badlands"),
+        **dict.fromkeys(("Kibler", "Maxwort Uberglint", "Ragged John", "Yuka Screwspigot"), "Burning Steppes"),
         3444: "The Barrens", 4224: "Burning Steppes", 5342: "Western Plaguelands"}
 # The work is in a dungeon the addon has no goal for.
 LINKS[3527]["inside"] = True
@@ -76,7 +84,8 @@ ROWE = {17804: (*GATE, "Squire Rowe")}
 
 # What the source does not say about the order of quests: all three of Tirion's first quests come before Redemption.
 # The two quests called The Smoldering Ruins of Thaurissan name each other: the story comes first, then the ruins.
-AFTER = {5742: [5542, 5543, 5544], 3702: [], 3701: [3702]}
+# The Dragon's Eye follows either version of The Great Masquerade: Attune's chain says so.
+AFTER = {5742: [5542, 5543, 5544], 3702: [], 3701: [3702], 6501: [], 4062: [4061]}
 FACTIONS = {"Argent Dawn": 529}
 STANDING = {"Honored": 9000, "Revered": 21000, "Exalted": 42000}
 

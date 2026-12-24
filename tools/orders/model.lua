@@ -20,6 +20,17 @@ function M.Load(side, persona, class, route)
     for _, g in ipairs(C.Read { data = real.data, lang = words, faction = side, class = class, entries = ns.Instances, zones = real.zones, places = ns.Places, quests = ns.Quests,
         market = { key = "market", at = T.ToWorld(ns.Markets[side][1][2], ns.Markets[side][1][3] / 100, ns.Markets[side][1][4] / 100), name = "auction house", market = true }, log = function() end }) do
         local e = g.entry
+        -- One order holds one way of an either-or: the quest with the lowest number. The addon takes the other one just as well.
+        local gone = {}
+        for _, step in ipairs(g.order) do
+            local keep
+            for _, id in ipairs(step.any and step.needs or {}) do
+                local s = g.steps[id]
+                if s and s.ref and (not keep or s.ref < g.steps[keep].ref) then keep = id end
+            end
+            for _, id in ipairs(keep and step.needs or {}) do if id ~= keep then gone[id] = true end end
+        end
+        C.Cut(g, gone)
         every[#every + 1] = g
         local on = e.key == who.extra or not e.optional and not (who.noraids and e.kind == "raid")
         if e.open ~= false and on and who.show[g.class] then goals[#goals + 1] = g end

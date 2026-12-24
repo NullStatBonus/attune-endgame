@@ -6,6 +6,7 @@
 --   zone     uiMapID to aim at while the entrance is unknown (the addon learns it on the first visit)
 --   minutes  a typical run, an estimate the player can see but the game cannot confirm
 --   open     false: this client's game has not opened it, so it is listed but never routed
+--   only     quests that serve nothing but this raid: while it is not open, no other goal asks for them
 --   optional true: off until the player turns it on
 local _, ns = ...
 ns.Instances = {
@@ -23,7 +24,7 @@ ns.Instances = {
     { key = "barrow", kind = "raid", name = "Barrow Deeps", levels = "60" },
     { key = "hyjal", kind = "raid", name = "Hyjal Summit", levels = "60" },
     { key = "mc", kind = "raid", name = "Molten Core", levels = "60", map = 409, at = { 0, -7511, -1037 }, open = false },
-    { key = "bwl", kind = "raid", name = "Blackwing Lair", levels = "60", attune = { Alliance = "50", Horde = "50" }, map = 469, at = { 0, -7663, -1219 }, open = false },
+    { key = "bwl", kind = "raid", name = "Blackwing Lair", levels = "60", attune = { Alliance = "50", Horde = "50" }, map = 469, at = { 0, -7663, -1219 }, open = false, only = { 7761 } },
     { key = "zg", kind = "raid", name = "Zul'Gurub", levels = "60", map = 309, at = { 0, -11916, -1225 }, open = false },
     { key = "aq20", kind = "raid", name = "Ruins of Ahn'Qiraj", levels = "60", map = 509, at = { 1, -8114, 1526 }, open = false },
     { key = "aq40", kind = "raid", name = "Temple of Ahn'Qiraj", levels = "60", map = 531, at = { 1, -8112, 1527 }, open = false },

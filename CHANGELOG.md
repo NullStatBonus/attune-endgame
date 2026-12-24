@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.2
+
+- Changed: Ready for Attune 16001-53. The quests it added have their places, and the prepared orders know them.
+- Fixed: Blackhand's Command is no longer on the route. It only opens Blackwing Lair, which WoW Forever does not have yet.
+- Fixed: Some quests exist in two versions, such as The Great Masquerade from Reginald Windsor or from Squire Rowe. Once you take one, the route no longer asks for the other.
+- Fixed: With Attunements first, a new stop near your way no longer replaces one you have almost reached.
+- Fixed: People in Kargath and at Flame Crest are shown in the Badlands and the Burning Steppes, not in Searing Gorge.
+- Fixed: A Taste of Flame no longer sends you to Searing Gorge before you talk to Cyrus Therepentous.
+
 ## 0.10.1
 
 - Fixed: **One trip instead of two.** Shortest route could send you to the Burning Steppes, on to Stormwind for a pickup, and back again. A later stop now comes first when that shortens the trip, nothing it needs is missing and your quest log has room.

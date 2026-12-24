@@ -189,6 +189,43 @@ test("a prepared order is followed, and whoever stands at an open stop does it f
     assert(some:find("1001") and some:find("1003 1002"), some)
     eq(refs { start = SW, order = R.Order("Q77 Q78") }, refs { start = SW }, "a map that knows none of the steps is left out")
 end)
+test("a quest that only serves a raid that is not open is left out, with all that leads to it", function()
+    local function row(id, kind, ref, follows) return { ID_ATTUNE = "365", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "Upper Blackrock Spire", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    local data = { attunes = { { ID = "365" } }, questGivers = {}, steps = { row(5, "Level", 55), row(10, "Item", 18987, "5"), row(20, "Pick Up", 7761, "10"), row(30, "Kill", 10363, "20"), row(40, "Turn In", 7761, "30"), row(50, "Spacer", "", "40"),
+        row(60, "Pick Up", 5102, "5"), row(70, "Kill", 10363, "60"), row(80, "Turn In", 5102, "70"), row(90, "End", 0, "50&80") } }
+    local g = goals({ ubrs = true }, nil, { data = data, quests = { [5102] = {}, [7761] = ns.Quests[7761] } })[1]
+    for _, id in ipairs { 10, 20, 30, 40 } do eq(g.steps["365-" .. id], nil, id) end
+    for _, id in ipairs { 5, 50, 60, 70, 80, 90 } do assert(g.steps["365-" .. id], id) end
+    assert(C.Complete(g, C.Finished({ g }, function(s) return s.ref == 5102 or s.ref == 55 end)), "the chain ends without it")
+    -- Once the raid opens, the quest is back.
+    local bwl; for _, e in ipairs(ns.Instances) do if e.key == "bwl" then bwl = e end end
+    bwl.open = nil
+    local again = goals({ ubrs = true }, nil, { data = data, quests = { [5102] = {}, [7761] = ns.Quests[7761] } })[1]
+    bwl.open = false
+    assert(again.steps["365-40"])
+end)
+test("of two versions of a quest only the one that was taken is wanted", function()
+    local function row(id, kind, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "Stormwind City", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    local data = { attunes = { { ID = "390" } }, questGivers = {}, steps = { row(10, "Quest", 6403), row(20, "Quest", 99435), row(30, "Quest", 6501, "10|20"),
+        { ID_ATTUNE = "390", ID = "40", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "30", STAGE = "40" } } }
+    local quests = {}
+    for _, id in ipairs { 6403, 99435 } do quests[id] = { take = ns.Quests[id].take, give = ns.Quests[id].give } end
+    quests[6501] = ns.Quests[6501] -- with what it asks for: neither version may be a must
+    quests[6403].take = { 1453, 69.6, 86.0, "Reginald Windsor" } -- where Attune has him, away from Squire Rowe
+    local g = goals({ brd = true }, nil, { data = data, quests = quests })
+    local function refs(have)
+        local want, out = C.Wanted(g[1], have), {}
+        for _, s in ipairs(g[1].order) do if want[s.id] and s.type == "Turn In" then out[#out + 1] = s.ref end end
+        return table.concat(out, " ")
+    end
+    eq(refs {}, "6403 99435 6501", "both are open at first")
+    eq(refs { ["390-20~a"] = true }, "99435 6501"); eq(refs { ["390-10~a"] = true }, "6403 6501")
+    local other = C.Finished(g, function(s) return s.ref == 99435 or C.GATE[s.type] == true end)
+    assert(C.Ready(g[1], g[1].steps["390-30~a"], other), "Squire Rowe's version opens the next quest too")
+    local taken = 0
+    for _, stop in ipairs(build(g, nil, { start = SW }).stops) do for _, s in ipairs(stop.steps) do if s.type == "Pick Up" and s.ref ~= 6501 then taken = taken + 1 end end end
+    eq(taken, 1, "the route takes one of them")
+end)
 test("a pickup in a city comes before the zone where it is handed in", function()
     local function row(id, kind, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
     local data = { attunes = { { ID = "390" } }, questGivers = {}, steps = { row(10, "Pick Up", 4726), row(20, "Turn In", 4726, "10"), row(30, "Pick Up", 4766), row(40, "Turn In", 4766, "30"),
@@ -566,6 +603,13 @@ test("a current stop within a minute is not left for a more important one furthe
     local near = T.ToWorld(1428, 0.79, 0.60)
     local first = build(two, nil, { start = near, before = { "1428:0.8:0.6", "1428:0.3:0.3" }, current = "1428:0.8:0.6" })
     eq(first.stops[1].key, "1428:0.8:0.6")
+end)
+test("a new stop near the way does not push out one that is almost reached", function()
+    local g = errands { { goal = "brd", spots = { { 1428, 0.80, 0.60 } } }, { goal = "lbrs", spots = { { 1428, 0.74, 0.60 } } }, { goal = "brd", spots = { { 1428, 0.95, 0.60 } } } }
+    local current = T.ToWorld(1428, 0.80, 0.60)
+    local function first(x) return build(g, nil, { start = T.ToWorld(1428, x, 0.60), before = { "1428:0.8:0.6" } }).stops[1].place.at[3] end
+    eq(first(0.76), current[3], "13 seconds from the current one, 6 from the new one")
+    eq(first(0.74), T.ToWorld(1428, 0.74, 0.60)[3], "the player stands at the new one")
 end)
 test("the current stop is dropped when the best stop is right here", function()
     local g = errands { { goal = "brd", spots = { { 1455, 0.4, 0.5 }, { 1428, 0.8, 0.6 } } } }

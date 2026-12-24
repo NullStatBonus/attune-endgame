@@ -16,7 +16,8 @@ R.STOPS, R.WINDOW, R.STICKY = 60, 9, 300
 -- STICKY: seconds the route may be longer to keep the order the player saw, at most a tenth of the route for the current stop.
 -- KEEP: the same for keeping the whole order.
 -- HERE: seconds within which the player is at a stop. NEAR: a current stop this close is not left for another.
-R.HERE, R.NEAR, R.KEEP = 10, 60, 900
+-- AT: seconds within which someone is right in front of the player.
+R.HERE, R.NEAR, R.KEEP, R.AT = 10, 60, 900, 3
 -- A prepared order leads until HOLES steps are done out of turn and a share of LEAD is done. Then what is near counts more:
 -- a place in the order is worth PACE seconds, and one second from a share of LATE on.
 R.HOLES, R.LEAD, R.LATE, R.PACE = 30, 0.55, 0.65, 5
@@ -830,9 +831,11 @@ function R.Build(o)
     end
     -- A stop that is new may come first, and so may one the player stands at while the current one is a ride away.
     local leave = not current or not order[1] or order[1].key ~= current.key and far(order[1]) < R.HERE and far(current) >= R.NEAR
+    -- A new stop near the way does not push out one the player has almost reached. One they stand at does.
+    local function pushes(stop) return stop.key ~= current.key and far(current) < R.NEAR and far(stop) >= R.AT end
     local same = not leave and plan(nil, o.before)
-    if same and same[1] and same[1].turn <= order[1].turn and close(same, R.KEEP) then order = same
-    elseif not leave and order[1].key ~= current.key and (was[order[1].key] or far(current) < R.NEAR and far(order[1]) >= R.HERE) then
+    if same and same[1] and not pushes(same[1]) and same[1].turn <= order[1].turn and close(same, R.KEEP) then order = same
+    elseif not leave and order[1].key ~= current.key and (was[order[1].key] or pushes(order[1])) then
         local other = plan(current.key)
         -- The player is almost there: neither guesses about the far end of the route nor a more important stop further away turn them away.
         local near = other[1] and far(current) < R.NEAR and not full(o.log and o.log.have or 0, other[1]) and (order.stranded or not other.stranded)

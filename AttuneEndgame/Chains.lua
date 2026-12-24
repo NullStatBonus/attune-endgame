@@ -164,6 +164,10 @@ function C.Read(o)
         end
     end
 
+    local closed = {} -- quests that only serve a raid this client's game has not opened
+    for _, entry in ipairs(o.entries) do
+        for _, ref in ipairs(entry.open == false and entry.only or {}) do closed[ref] = true end
+    end
     local goals = {}
     for _, entry in ipairs(o.entries) do
         if o.pause then o.pause() end
@@ -272,6 +276,11 @@ function C.Read(o)
             end
             offers = {}
         end
+        if entry.open ~= false then
+            local gone = {}
+            for _, step in ipairs(goal.order) do if QUEST[step.type] and closed[step.ref] then gone[step.id] = true end end
+            C.Cut(goal, gone)
+        end
         -- An item with only a zone is where its quest's work is, or on the creature that has to die for it.
         -- With several items for one quest nobody knows which of them is there.
         local items = {}
@@ -301,6 +310,34 @@ function C.Read(o)
         goals[#goals + 1] = goal
     end
     return goals
+end
+
+-- Takes steps out of a goal, and everything that only led to them. What came after them no longer waits for them.
+-- gone: { [step id] = true }
+function C.Cut(goal, gone)
+    if not next(gone) then return end
+    local function leading()
+        local out = {}
+        for _, step in ipairs(goal.order) do
+            for _, list in ipairs { step.needs, step.also or {} } do for _, id in ipairs(list) do out[id] = true end end
+        end
+        return out
+    end
+    local function keep(list)
+        local out = {}
+        for _, id in ipairs(list) do if not gone[id] then out[#out + 1] = id end end
+        return out
+    end
+    local before = leading()
+    while next(gone) do
+        local left = {}
+        for _, step in ipairs(goal.order) do if gone[step.id] then goal.steps[step.id] = nil else left[#left + 1] = step end end
+        goal.order = left
+        for _, step in ipairs(left) do step.needs, step.also = keep(step.needs), step.also and keep(step.also) end
+        local now = leading()
+        gone = {}
+        for _, step in ipairs(left) do if before[step.id] and not now[step.id] then gone[step.id] = true end end
+    end
 end
 
 -- Puts the errands of a quest before the trip that needs them: its own work where Attune only has accept and hand in,
@@ -379,6 +416,7 @@ function C.Provide(goal, quests, market)
         local step = goal.order[i]
         for _, id in ipairs(step.any and step.needs or {}) do
             local item = goal.steps[id]
+            if item then item.either = true end
             if item and item.was then item.needs, item.was = item.was, nil end
         end
     end
@@ -499,7 +537,26 @@ function C.Ready(goal, step, done)
     return met(goal, step, done)
 end
 
--- The unfinished steps that still lead to the end. When one way of an either-or is done, the other ways drop out.
+-- The ways of an either-or whose quest was taken already, or nil. Whoever took one of two versions is not offered the other.
+function C.Begun(goal, step, done)
+    if not goal.takes then
+        goal.takes = {}
+        for _, s in ipairs(goal.order) do
+            if s.type == "Pick Up" and s.ref then goal.takes[s.ref] = goal.takes[s.ref] or {}; table.insert(goal.takes[s.ref], s.id) end
+        end
+    end
+    local function begun(id)
+        local way = goal.steps[id]
+        if way and way.type == "Spacer" and not way.any then for _, k in ipairs(way.needs) do if begun(k) then return true end end end
+        for _, k in ipairs(way and way.type == "Turn In" and goal.takes[way.ref] or {}) do if done[k] then return true end end
+        return false
+    end
+    local out
+    for _, need in ipairs(step.needs) do if begun(need) then out = out or {}; out[#out + 1] = need end end
+    return out
+end
+
+-- The unfinished steps that still lead to the end. When one way of an either-or is done or its quest is taken, the other ways drop out.
 function C.Wanted(goal, done)
     if not goal.ends then
         local needed = {}
@@ -517,7 +574,8 @@ function C.Wanted(goal, done)
         want[id] = true
         for _, need in ipairs(step.also or {}) do walk(need) end
         if step.any and met(goal, step, done) then return end
-        for _, need in ipairs(step.needs) do walk(need) end
+        local begun = step.any and C.Begun(goal, step, done)
+        for _, need in ipairs(begun or step.needs) do walk(need) end
     end
     for _, id in ipairs(goal.ends) do walk(id) end
     return want
