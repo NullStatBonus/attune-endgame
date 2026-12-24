@@ -649,6 +649,8 @@ local function openFilters()
         if id == "persona.back" then U.menu.Close(); return ns.Personas.Choose(who.id) end
         if id == "persona.choose" then U.menu.Close(); return ns.Intro.Open() end
         if id:find("^show%.") then ns.Settings.Set(id, not ns.Settings.Get(id)) else ns.Settings.Set("show.where", id) end
+        -- The heading says whether the filters are still the persona's own.
+        if ns.Personas.Kept() ~= kept then U.menu.Close(); openFilters() end
     end, 260, true)
 end
 local function openRuns()
@@ -762,7 +764,7 @@ local function drawCard(body, width, y, screen)
     local function buttons()
         if not U.demo then
             -- With a goal first there is less room, so the persona is left to the menu.
-            local n, who = #hiding(), not goal and ns.Personas.Kept()
+            local n, who = #hiding(), not goal and width >= 520 and ns.Personas.Kept()
             U.filter.SetText(who and L["Filters: %s"]:format(who.name) or n > 0 and L["Filters (%d)"]:format(n) or L["Filters"])
             put(U.filter, who and 190 or 104)
         end

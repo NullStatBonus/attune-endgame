@@ -14,7 +14,7 @@ function I.Goals(who)
     if not (E.goals and E.done and E.route) then return out end
     for class = 1, 3 do
         for _, g in ipairs(E.goals) do
-            if g.class == class and g.entry.open ~= false and P.Wants(who, g.entry) and not ns.Chains.Complete(g, E.done) then
+            if g.class == class and #g.order > 0 and g.entry.open ~= false and P.Wants(who, g.entry) and not ns.Chains.Complete(g, E.done) then
                 local p = W.Progress(g, E.route)
                 local text = KIND[g.entry.kind]
                 if p.all > 0 then text = text .. " · " .. L["%d of %d quests done"]:format(p.done, p.all) end
@@ -30,6 +30,7 @@ local function go(step)
     -- The last step says that all is set up, so it is by then.
     if step == 3 then P.Choose(I.who.id); U.Choose(I.first) end
     I.window.Refresh()
+    I.window.scroll:SetVerticalScroll(0)
 end
 local function finish(tour)
     I.window.Close()
@@ -134,7 +135,9 @@ local STEPS = {
     function(body, l, width, y)
         local entries, there = I.Goals(I.who), false
         for _, e in ipairs(entries) do there = there or e.id == I.first end
-        if E.route and not there then I.first = nil end
+        -- While the route is not planned yet, the goal put first earlier stays a choice.
+        local kept = not there and not E.route and I.first and I.Entry(I.first)
+        if kept then entries[1] = { id = kept.key, title = W.Goal(kept), description = KIND[kept.kind] } elseif not there then I.first = nil end
         table.insert(entries, 1, { id = "best", title = L["Best route"], description = L["Recommended. Let the addon choose the order."] })
         local cards = deck(body, l, entries)
         cards.frame:ClearAllPoints(); cards.frame:SetPoint("TOPLEFT", 0, -y); cards.frame:Show()
@@ -154,6 +157,10 @@ local STEPS = {
 }
 function I.Entry(key) for _, e in ipairs(ns.Instances) do if e.key == key then return e end end end
 
+local BUTTONS = {
+    function() return { I.next, I.later } end, function() return { I.next, I.back } end, function() return { I.show, I.start, I.back } end,
+}
+
 local function render(body, width, _, height)
     local l = ns.LTTProvider(17, "NewControl", "NewChoiceCards")
     if not I.cards then build(body, l) end
@@ -165,14 +172,20 @@ local function render(body, width, _, height)
         { L["You are set, %s"]:format(I.who.name), L["Your route is planned from where you stand."] } }
     local y = put(I.head, 0, 0, width, titles[I.step][1], 4)
     y = put(I.sub, 0, y, width, titles[I.step][2], 12)
-    y = math.max(STEPS[I.step](body, l, width, y) + 10, (height or 0) - FOOT)
-    put(I.count, 0, y + 10, 100, L["Step %d of %d"]:format(I.step, #STEPS))
-    local right = 0
-    for _, b in ipairs(({ { I.next, I.later }, { I.next, I.back }, { I.show, I.start, I.back } })[I.step]) do
-        b.Refresh(b.wide); b.frame:ClearAllPoints(); b.frame:SetPoint("TOPRIGHT", -right, -y); b.frame:Show()
+    -- In a narrow window the buttons take a second row.
+    local row, right, at = 0, 0, {}
+    for i, b in ipairs(BUTTONS[I.step]()) do
+        if right > 0 and right + b.wide > width - 70 then row, right = row + 1, 0 end
+        at[i] = { b, right, row }
         right = right + b.wide + 8
     end
-    return y + FOOT - 4
+    local foot = FOOT + row * 34
+    y = math.max(STEPS[I.step](body, l, width, y) + 10, (height or 0) - foot)
+    put(I.count, 0, y + 10, 70, L["Step %d of %d"]:format(I.step, #STEPS))
+    for _, p in ipairs(at) do
+        p[1].Refresh(p[1].wide); p[1].frame:ClearAllPoints(); p[1].frame:SetPoint("TOPRIGHT", -p[2], -y - p[3] * 34); p[1].frame:Show()
+    end
+    return y + foot - 4
 end
 
 function I.Shown() return I.window and I.window.frame:IsShown() end
@@ -189,7 +202,7 @@ function I.Open()
     end
     if U.window then U.window.Close() end
     U.Scale("intro", I.window); U.Settle("intro", I.window)
-    I.window.Open(); I.window.Refresh(); U.Look()
+    I.window.Open(); go(1); U.Look()
     ns.Log("intro: opened")
 end
 
@@ -208,10 +221,14 @@ function I.Tour()
             { id = "filters", target = U.filter.frame, title = L["Filters"], text = L["Change what you see at any time. Your persona is here too, if you want another one."] },
         }
         if hud then table.insert(steps, 1, { id = "tracker", target = hud, title = L["Your tracker"], text = L["It always shows the next step, and the waypoint leads you there. Done steps get a tick."] }) end
-        local tour = assert(l.NewTutorial(U.window.frame, 320, steps, { back = L["Back"], skip = L["Skip"], next = L["Next"], finish = L["Done"] }, function()
+        local tour, at
+        tour = assert(l.NewTutorial(U.window.frame, 320, steps, { back = L["Back"], skip = L["Skip"], next = L["Next"], finish = L["Done"] }, function(_, i)
+            at = i
             if U.tab ~= "route" or U.picking then U.tab, U.picking = "route", nil; U.window.Refresh() end
+            if not steps[i].target:IsVisible() then tour.Skip() end
         end))
         U.window.frame:HookScript("OnHide", function() tour.Skip() end)
+        if hud then hud:HookScript("OnHide", function() if at == 1 then tour.Skip() end end) end
         I.tours[id] = { tour = tour, steps = steps }
     end
     -- Beside the tracker, on the side with room.
@@ -227,7 +244,7 @@ end
 -- Once, for someone new. An update never opens it. Closed in any way, it does not come back by itself.
 function I.Start()
     local g = ns.db.global
-    if ns.new then g.intro = "due" end
+    if ns.new and g.intro == nil then g.intro = "due" end
     local function open()
         if not ns.enabled or g.intro ~= "due" then return end
         if A.inCombat() then A.after(5, open) else I.Open() end

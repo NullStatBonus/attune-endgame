@@ -71,7 +71,10 @@ ct.test("a persona is remembered, and a filter the player changes wins", { failO
     ctx.eq(U.menu.buttons[1].heading:GetText(), "Persona: Raider, changed by you")
     U.menu.buttons[1]:Click(); ctx.advance(0.5)
     ctx.eq(P.Kept().id, "raider"); ctx.ok(not U.menu.frame:IsShown(), "back to the persona")
-    click(U.filter); U.menu.buttons[1]:Click()
+    click(U.filter); U.menu.buttons[3]:Click(); ctx.advance(0.5)
+    ctx.ok(U.menu.frame:IsShown(), "the menu stays open")
+    ctx.eq(U.menu.buttons[1].heading:GetText(), "Persona: Raider, changed by you")
+    U.menu.buttons[2]:Click()
     ctx.ok(ns.Intro.Shown() and not U.window.frame:IsShown(), "choose another one")
     ctx.eq(ns.Intro.who.id, "raider")
 end)
@@ -86,7 +89,7 @@ ct.test("the intro sets up the route in three steps and shows the way around", {
     click(I.next)
     local entries = I.Goals(I.who)
     ctx.ok(#entries > 0, "goals to put first")
-    for _, e in ipairs(entries) do ctx.ok(I.Entry(e.id).kind ~= "dungeon", e.id) end
+    for _, e in ipairs(entries) do ctx.ok(I.Entry(e.id).kind ~= "dungeon", e.id); ctx.ok(e.id ~= "barrow" and e.id ~= "hyjal", "no goal without quests") end
     local deck = I.decks[#entries + 1]
     deck.cards.buttons[2]:Click()
     ctx.eq(I.first, entries[1].id)
@@ -106,6 +109,23 @@ ct.test("the intro sets up the route in three steps and shows the way around", {
     ctx.ok(not I.tour.frame:IsShown(), "the tour ends")
     I.Tour(); U.window.Close()
     ctx.eq(I.tour.Skip(), false, "closing the window ended the tour")
+    I.Tour(); ns.Settings.Set("tracker", false); ctx.advance(0.5)
+    ctx.ok(not I.tour.frame:IsShown(), "no tip for a hidden tracker")
+end)
+
+ct.test("the intro fits a narrow window, and ends when the profile changes", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local I = ns.Intro
+    I.window.frame:SetSize(340, 300); I.window.Refresh()
+    click(I.next); click(I.next)
+    local left = I.window.body:GetLeft()
+    for _, b in ipairs({ I.show, I.start, I.back }) do ctx.ok(b.frame:GetLeft() >= left - 1, "inside the window") end
+    ctx.eq(I.window.scroll:GetVerticalScroll(), 0)
+    ns.db:SetProfile("Other"); ctx.advance(0.5)
+    ctx.ok(not I.Shown(), "closed")
+    ctx.eq(ns.db.profile.persona, nil)
+    ns.Disable(); ns.Enable(); ctx.advance(4)
+    ctx.ok(not I.Shown(), "seen is seen")
 end)
 
 ct.test("another persona drops a first goal it does not show", { failOnError = true }, function(ctx)
