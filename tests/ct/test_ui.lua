@@ -431,6 +431,61 @@ ct.test("an attunement holds the player up, a key that one in the group can have
     entry.brd.pass = { goal = "brdkey" }
 end)
 
+ct.test("a stop that needs others says so, one stop ahead, and not in a group", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E, W, A = ns.UI, ns.Engine, ns.Words, ns.Adapter
+    local size, stops = 0, E.route.stops
+    A.groupSize = function() return size end
+    local function note() U.Refresh(); return U.hud.note:IsShown() and U.hud.note:GetText() or "" end
+    local run
+    for i, s in ipairs(stops) do if s.place.instance then run = i end end
+    -- The dungeon is next.
+    local first, dungeon = stops[1], stops[run]
+    E.route.stops = { first, dungeon }
+    ctx.ok(note():find("Next stop needs a group: Blackrock Depths", 1, true), note())
+    size = 5; ctx.fire("GROUP_ROSTER_UPDATE")
+    ctx.ok(not (U.hud.note:IsShown() and U.hud.note:GetText():find("group", 1, true)), "gone as soon as there is a group")
+    size = 0; ctx.fire("GROUP_ROSTER_UPDATE"); ctx.ok(note():find("needs a group", 1, true), "back")
+    -- At the dungeon nothing more is said.
+    E.route.stops = { dungeon, first }; ctx.eq(note(), "")
+    -- An elite outside: the note is at the same place, and the Route tab has it too.
+    local kill = { number = 1, key = "k", travel = 60, work = 60, ids = { "x" }, goals = { brd = true }, place = { key = "k", at = { 0, -4821, -1155 }, name = "Araj", map = 1455 },
+        steps = { { id = "x", type = "Kill", ref = 1852, same = "Kill:1852:", count = 1, needs = {} } }, legs = {} }
+    E.route.stops = { kill, first }; ctx.ok(note():find("Elite: bring help", 1, true), note())
+    -- With a dungeon after it, both are said: the elite is the last chance to hear of it.
+    E.route.stops = { kill, dungeon }
+    ctx.ok(note():find("Elite: bring help", 1, true) and note():find("Next stop needs a group: Blackrock Depths", 1, true), note())
+    -- A route that may be old is still said to be old.
+    E.failed = "x"; ctx.ok(note():find("The last update failed", 1, true) and note():find("Elite: bring help", 1, true), note()); E.failed = nil
+    -- The window is drawn after those who left are forgotten.
+    local real, heard = U.Refresh, nil
+    size = 3; ctx.fire("GROUP_ROSTER_UPDATE"); ns.Party.others = { a = { brd = true }, b = { brd = true } }
+    U.Refresh = function(...) heard = ns.Party.Count("brd"); return real(...) end
+    size = 2; ctx.fire("GROUP_ROSTER_UPDATE"); U.Refresh = real
+    ctx.eq(heard, 0, "nobody who left is counted")
+    size = 0; ctx.fire("GROUP_ROSTER_UPDATE")
+    E.route.stops = { first, kill }; ctx.ok(note():find("Next stop is elite: bring help", 1, true), note())
+    U.Open("route"); ctx.advance(0.2)
+    local seen
+    for _, row in ipairs(U.lists.route.items) do if row.id == "s2" then seen = row.detail end end
+    ctx.ok(seen and seen:find("Elite: bring help", 1, true), tostring(seen))
+    -- Dead already, or a rank nobody knows: no word.
+    E.done.x = true; ctx.eq(W.Help(kill), nil); E.done.x = nil
+    kill.steps[1].ref = 424242; ctx.eq(W.Help(kill), nil)
+    -- A quest only counts for its work, not for taking it or handing it in.
+    ctx.ok(ns.Quests[4182].elite, "dragons")
+    for kind, want in pairs({ Work = "elite", ["Pick Up"] = false, ["Turn In"] = false }) do
+        kill.steps[1].type, kill.steps[1].ref = kind, 4182
+        ctx.eq(W.Help(kill) or false, want, kind)
+    end
+    -- The Love Potion: elite giants have the silver, the vial and the herbs are safe.
+    for _, case in ipairs({ { "Item", 11405, "elite" }, { "Work", 4201, false }, { "Item", 8846, false, "gather" } }) do
+        kill.steps[1] = { id = "x", type = case[1], ref = case[2], quest = 4201, goods = case[4], same = "x", count = 1, needs = {} }
+        ctx.eq(W.Help(kill) or false, case[3], case[1] .. case[2])
+    end
+    ctx.ok(not ns.Quests[1448].elite, "a delivery that the source calls elite")
+end)
+
 ct.test("one way of an either-or and only the next visit are asked for", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local E, W, brd = ns.Engine, ns.Words, nil

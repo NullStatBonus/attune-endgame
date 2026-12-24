@@ -6,6 +6,7 @@
 --   after       quests that must be handed in before this one is offered. lead: a quest that only points to this one
 --   drop        the quest starts from an item: the creature that drops it, or true when several do. item: that item
 --   inside      the work is in a dungeon this addon has no goal for
+--   elite       the targets outside are elite. Missing says nothing: the rank may not be known
 --   work        the same, a uiMapID when only the zone is known, or true when no place is known
 -- A part that is missing is not known, except work: then there is nothing to do between taking and handing in.
 local _, ns = ...
@@ -31,13 +32,13 @@ ns.Quests = {
     [3446] = { level = 46, after = { 3444 }, take = { 1446, 52.7, 45.9, "Marvon Rivetseeker" }, work = "The Temple of Atal'Hakkar", give = "The Temple of Atal'Hakkar" },
     [3447] = { level = 46, after = { 3444 }, take = { 1446, 52.7, 45.9, "Marvon Rivetseeker" }, give = "The Temple of Atal'Hakkar" },
     [3520] = { level = 40, take = { 1446, 67.0, 22.4, "Yeh'kinya" }, work = 1444, give = { 1446, 67.0, 22.4, "Yeh'kinya" } },
-    [3527] = { level = 40, after = { 3520 }, inside = true, take = { 1446, 67.0, 22.4, "Yeh'kinya" }, work = { 1446, 38.7, 20.0, "Zul'Farrak" }, give = { 1446, 67.0, 22.4, "Yeh'kinya" } },
+    [3527] = { level = 40, after = { 3520 }, inside = true, elite = true, take = { 1446, 67.0, 22.4, "Yeh'kinya" }, work = { 1446, 38.7, 20.0, "Zul'Farrak" }, give = { 1446, 67.0, 22.4, "Yeh'kinya" } },
     [3528] = { level = 40, after = { 4787 }, take = { 1446, 67.0, 22.4, "Yeh'kinya" }, work = "The Temple of Atal'Hakkar", give = { 1446, 67.0, 22.4, "Yeh'kinya" } },
     [3701] = { side = "Alliance", level = 50, after = { 3702 }, take = { 1455, 38.4, 55.3, "Royal Historian Archesonus" }, work = { 1428, 61.3, 37.0 }, give = { 1455, 38.4, 55.3, "Royal Historian Archesonus" } },
     [3702] = { side = "Alliance", level = 50, take = { 1455, 38.4, 55.3, "Royal Historian Archesonus" }, give = { 1455, 38.4, 55.3, "Royal Historian Archesonus" } },
     [3801] = { level = 48, take = { 1428, 29.0, 28.9, "Franclorn Forgewright" }, give = { 1428, 29.0, 28.9, "Franclorn Forgewright" } },
     [3802] = { level = 48, after = { 3801 }, take = { 1428, 29.0, 28.9, "Franclorn Forgewright" }, work = "Blackrock Depths", give = "Blackrock Depths" },
-    [3906] = { side = "Horde", level = 48, take = { 1418, 3.3, 48.3, "Thunderheart" }, work = { 1427, 25.0, 76.0 }, give = { 1418, 3.3, 48.3, "Thunderheart" } },
+    [3906] = { side = "Horde", level = 48, elite = true, take = { 1418, 3.3, 48.3, "Thunderheart" }, work = { 1427, 25.0, 76.0 }, give = { 1418, 3.3, 48.3, "Thunderheart" } },
     [3907] = { side = "Horde", level = 48, after = { 3906 }, take = { 1418, 3.3, 48.3, "Thunderheart" }, work = "Blackrock Depths", give = { 1418, 3.3, 48.3, "Thunderheart" } },
     [3981] = { side = "Horde", level = 48, after = { 3906 }, take = { 1418, 6.0, 47.8, "Galamav the Marksman" }, give = "Blackrock Depths" },
     [3982] = { level = 48, after = { 3981 }, take = "Blackrock Depths", give = "Blackrock Depths" },
@@ -67,17 +68,17 @@ ns.Quests = {
     [4146] = { level = 47, after = { 4147 }, take = { 1413, 62.5, 38.7, "Liv Rizzlefix" }, work = "The Temple of Atal'Hakkar", give = { 1449, 45.5, 8.7, "Larion" } },
     [4147] = { side = "Horde", level = 47, after = { 4145 }, take = { 1449, 45.5, 8.7, "Larion" }, give = { 1413, 62.5, 38.7, "Liv Rizzlefix" } },
     [4148] = { side = "Horde", level = 47, after = { 4146 }, take = { 1449, 45.5, 8.7, "Larion" }, work = { 1449, 37.5, 65.2 }, give = { 1449, 45.5, 8.7, "Larion" } },
-    [4182] = { side = "Alliance", level = 48, take = { 1428, 85.8, 68.9, "Helendis Riverhorn" }, work = { 1428, 86.9, 30.5 }, give = { 1428, 85.8, 68.9, "Helendis Riverhorn" } },
+    [4182] = { side = "Alliance", level = 48, elite = true, take = { 1428, 85.8, 68.9, "Helendis Riverhorn" }, work = { 1428, 86.9, 30.5 }, give = { 1428, 85.8, 68.9, "Helendis Riverhorn" } },
     [4183] = { side = "Alliance", level = 48, after = { 4182 }, take = { 1428, 85.8, 68.9, "Helendis Riverhorn" }, give = { 1433, 24.9, 44.5, "Magistrate Solomon" } },
     [4184] = { side = "Alliance", level = 48, take = { 1433, 24.9, 44.5, "Magistrate Solomon" }, give = { 1453, 80.2, 38.3, "Highlord Bolvar Fordragon" } },
     [4185] = { side = "Alliance", level = 48, take = { 1453, 80.2, 38.3, "Highlord Bolvar Fordragon" }, give = { 1453, 80.2, 38.3, "Highlord Bolvar Fordragon" } },
     [4186] = { side = "Alliance", level = 48, take = { 1453, 80.2, 38.3, "Highlord Bolvar Fordragon" }, give = { 1433, 24.9, 44.5, "Magistrate Solomon" } },
-    [4201] = { level = 50, take = "Blackrock Depths", work = { 1449, 31.0, 50.5 }, give = "Blackrock Depths" },
+    [4201] = { level = 50, elite = true, take = "Blackrock Depths", work = { 1449, 31.0, 50.5 }, give = "Blackrock Depths" },
     [4223] = { side = "Alliance", level = 48, take = { 1433, 24.9, 44.5, "Magistrate Solomon" }, give = { 1428, 84.7, 69.0, "Marshal Maxwell" } },
     [4224] = { side = "Alliance", level = 48, lead = 4223, take = { 1428, 84.7, 69.0, "Marshal Maxwell" }, work = { 1428, 65.0, 23.8, "Ragged John" }, give = { 1428, 84.7, 69.0, "Marshal Maxwell" } },
     [4241] = { side = "Alliance", level = 48, after = { 4224 }, take = { 1428, 84.7, 69.0, "Marshal Maxwell" }, give = "Blackrock Depths" },
     [4242] = { side = "Alliance", level = 48, after = { 4241 }, take = "Blackrock Depths", give = { 1428, 84.7, 69.0, "Marshal Maxwell" } },
-    [4262] = { side = "Alliance", level = 48, take = { 1428, 85.4, 70.1, "Jalinda Sprig" }, work = { 1427, 25.0, 76.0 }, give = { 1428, 85.4, 70.1, "Jalinda Sprig" } },
+    [4262] = { side = "Alliance", level = 48, elite = true, take = { 1428, 85.4, 70.1, "Jalinda Sprig" }, work = { 1427, 25.0, 76.0 }, give = { 1428, 85.4, 70.1, "Jalinda Sprig" } },
     [4263] = { side = "Alliance", level = 48, after = { 4262 }, take = { 1428, 85.4, 70.1, "Jalinda Sprig" }, work = "Blackrock Depths", give = { 1428, 85.4, 70.1, "Jalinda Sprig" } },
     [4264] = { level = 50, drop = true, item = 11446, after = { 4242 }, take = "Blackrock Depths", work = "Blackrock Depths", give = "Blackrock Depths" },
     [4282] = { side = "Alliance", level = 50, after = { 4264 }, take = "Blackrock Depths", work = "Blackrock Depths", give = "Blackrock Depths" },
@@ -145,9 +146,9 @@ ns.Quests = {
     [5282] = { level = 55, lead = 5281, take = { 1422, 73.6, 15.3, "Egan" }, work = "Stratholme", give = { 1422, 73.6, 15.3, "Egan" } },
     [5306] = { level = 50, take = { 1452, 61.3, 37.1, "Kilram" }, work = "Lower Blackrock Spire", give = { 1452, 61.3, 37.1, "Kilram" } },
     [5341] = { side = "Horde", level = 52, take = { 1422, 26.5, 58.8, "Alexi Barov" }, work = "Scholomance", give = { 1422, 26.5, 58.8, "Alexi Barov" } },
-    [5342] = { side = "Horde", level = 52, after = { 5341 }, take = { 1422, 26.5, 58.8, "Alexi Barov" }, work = { 1422, 43.5, 83.7 }, give = { 1422, 26.5, 58.8, "Alexi Barov" } },
+    [5342] = { side = "Horde", level = 52, after = { 5341 }, elite = true, take = { 1422, 26.5, 58.8, "Alexi Barov" }, work = { 1422, 43.5, 83.7 }, give = { 1422, 26.5, 58.8, "Alexi Barov" } },
     [5343] = { side = "Alliance", level = 52, take = { 1422, 43.5, 83.7, "Weldon Barov" }, work = "Scholomance", give = { 1422, 43.5, 83.7, "Weldon Barov" } },
-    [5344] = { side = "Alliance", level = 52, after = { 5343 }, take = { 1422, 43.5, 83.7, "Weldon Barov" }, work = { 1422, 26.5, 58.8 }, give = { 1422, 43.5, 83.7, "Weldon Barov" } },
+    [5344] = { side = "Alliance", level = 52, after = { 5343 }, elite = true, take = { 1422, 43.5, 83.7, "Weldon Barov" }, work = { 1422, 26.5, 58.8 }, give = { 1422, 43.5, 83.7, "Weldon Barov" } },
     [5382] = { level = 55, take = { 1425, 26.7, 8.3, "Eva Sarkhoff" }, work = "Scholomance", give = { 1425, 26.7, 8.3, "Eva Sarkhoff" } },
     [5384] = { level = 55, after = { 5515 }, take = { 1425, 26.7, 8.3, "Eva Sarkhoff" }, work = "Scholomance", give = { 1425, 26.7, 8.3, "Eva Sarkhoff" } },
     [5461] = { level = 57, after = { 5384 }, take = { 1422, 70.6, 74.0, "Magistrate Marduke" }, work = { 1424, 82.2, 97.5 }, give = { 1422, 70.6, 74.0, "Magistrate Marduke" } },
@@ -177,8 +178,8 @@ ns.Quests = {
     [5781] = { level = 52, after = { 5742 }, take = { 1422, 67.3, 24.2, "Tirion Fordring" }, work = { 1423, 23.5, 73.7, "The Undercroft" }, give = { 1422, 67.3, 24.2, "Tirion Fordring" } },
     [5801] = { level = 55, after = { 5538 }, take = { 1446, 51.5, 28.8, "Krinkle Goodsteel" }, work = { 1449, 49.6, 48.4 }, give = { 1422, 42.7, 83.8, "Alchemist Arbington" } },
     [5802] = { level = 55, after = { 5514 }, take = { 1446, 51.5, 28.8, "Krinkle Goodsteel" }, work = { 1449, 49.6, 48.4 }, give = { 1422, 26.7, 56.3, "Apothecary Dithers" } },
-    [5803] = { side = "Alliance", level = 55, after = { 5801 }, take = { 1422, 42.7, 83.8, "Alchemist Arbington" }, work = { 1422, 45.6, 69.3 }, give = { 1422, 42.7, 83.8, "Alchemist Arbington" } },
-    [5804] = { side = "Horde", level = 55, after = { 5802 }, take = { 1422, 26.7, 56.3, "Apothecary Dithers" }, work = { 1422, 45.6, 69.3 }, give = { 1422, 26.7, 56.3, "Apothecary Dithers" } },
+    [5803] = { side = "Alliance", level = 55, after = { 5801 }, elite = true, take = { 1422, 42.7, 83.8, "Alchemist Arbington" }, work = { 1422, 45.6, 69.3 }, give = { 1422, 42.7, 83.8, "Alchemist Arbington" } },
+    [5804] = { side = "Horde", level = 55, after = { 5802 }, elite = true, take = { 1422, 26.7, 56.3, "Apothecary Dithers" }, work = { 1422, 45.6, 69.3 }, give = { 1422, 26.7, 56.3, "Apothecary Dithers" } },
     [5845] = { level = 52, after = { 5781 }, take = { 1422, 67.3, 24.2, "Tirion Fordring" }, work = { 1423, 62.5, 26.8 }, give = { 1422, 67.3, 24.2, "Tirion Fordring" } },
     [5846] = { level = 52, after = { 5845 }, take = { 1422, 67.4, 24.3, "Tirion Fordring" }, give = { 1425, 21.8, 10.2, "Artist Renfray" } },
     [5848] = { level = 52, after = { 5846 }, take = { 1425, 21.8, 10.2, "Artist Renfray" }, work = "Stratholme", give = { 1422, 67.4, 24.3, "Tirion Fordring" } },
@@ -186,8 +187,8 @@ ns.Quests = {
     [6022] = { side = "Horde", level = 54, take = { 1422, 84.4, 52.2, "Nathanos Blightcaller" }, work = { 1423, 52.7, 60.1 }, give = { 1422, 84.4, 52.2, "Nathanos Blightcaller" } },
     [6042] = { side = "Horde", level = 54, take = { 1422, 84.4, 52.2, "Nathanos Blightcaller" }, work = 1423, give = { 1422, 84.4, 52.2, "Nathanos Blightcaller" } },
     [6133] = { side = "Horde", level = 54, take = { 1422, 84.4, 52.2, "Nathanos Blightcaller" }, work = { 1423, 45.3, 12.7 }, give = { 1422, 84.4, 52.2, "Nathanos Blightcaller" } },
-    [6135] = { side = "Horde", level = 56, take = { 1422, 84.4, 52.2, "Nathanos Blightcaller" }, work = { 1423, 26.1, 59.0 }, give = { 1422, 84.4, 52.2, "Nathanos Blightcaller" } },
-    [6136] = { side = "Horde", level = 56, take = { 1422, 84.4, 52.2, "Nathanos Blightcaller" }, work = { 1423, 47.7, 24.9 }, give = { 1422, 84.4, 52.2, "Nathanos Blightcaller" } },
+    [6135] = { side = "Horde", level = 56, elite = true, take = { 1422, 84.4, 52.2, "Nathanos Blightcaller" }, work = { 1423, 26.1, 59.0 }, give = { 1422, 84.4, 52.2, "Nathanos Blightcaller" } },
+    [6136] = { side = "Horde", level = 56, elite = true, take = { 1422, 84.4, 52.2, "Nathanos Blightcaller" }, work = { 1423, 47.7, 24.9 }, give = { 1422, 84.4, 52.2, "Nathanos Blightcaller" } },
     [6144] = { side = "Horde", level = 56, take = { 1422, 84.4, 52.2, "Nathanos Blightcaller" }, give = { 1458, 56.3, 92.2, "Varimathras" } },
     [6163] = { side = "Horde", level = 56, take = { 1422, 84.4, 52.2, "Nathanos Blightcaller" }, work = "Stratholme", give = { 1422, 84.4, 52.2, "Nathanos Blightcaller" } },
     [6402] = { side = "Alliance", level = 50, after = { 4322 }, take = { 1428, 84.7, 69.0, "Marshal Maxwell" }, give = { 1453, 74.1, 90.3, "Squire Rowe" } },
@@ -199,10 +200,10 @@ ns.Quests = {
     [6568] = { side = "Horde", level = 55, after = { 6567 }, take = { 1443, 53.4, 6.8, "Rexxar" }, give = { 1416, 91.1, 19.6, "Myranda the Hag" } },
     [6569] = { level = 55, after = { 6568 }, take = { 1416, 91.1, 19.6, "Myranda the Hag" }, work = "Upper Blackrock Spire", give = { 1416, 91.1, 19.6, "Myranda the Hag" } },
     [6570] = { level = 55, after = { 6569 }, take = { 1416, 91.1, 19.6, "Myranda the Hag" }, give = { 1445, 56.6, 87.8, "Emberstrife" } },
-    [6582] = { level = 55, after = { 6570 }, take = { 1445, 56.6, 87.8, "Emberstrife" }, work = { 1452, 52.7, 55.9 }, give = { 1445, 56.6, 87.8, "Emberstrife" } },
-    [6583] = { level = 55, after = { 6570 }, take = { 1445, 56.6, 87.8, "Emberstrife" }, work = { 1435, 74.2, 68.0 }, give = { 1445, 56.6, 87.8, "Emberstrife" } },
-    [6584] = { level = 55, after = { 6570 }, take = { 1445, 56.6, 87.8, "Emberstrife" }, work = { 1446, 64.9, 50.2 }, give = { 1445, 56.6, 87.8, "Emberstrife" } },
-    [6585] = { level = 55, take = { 1445, 56.6, 87.8, "Emberstrife" }, work = { 1437, 81.8, 48.2 }, give = { 1445, 56.6, 87.8, "Emberstrife" } },
+    [6582] = { level = 55, after = { 6570 }, elite = true, take = { 1445, 56.6, 87.8, "Emberstrife" }, work = { 1452, 52.7, 55.9 }, give = { 1445, 56.6, 87.8, "Emberstrife" } },
+    [6583] = { level = 55, after = { 6570 }, elite = true, take = { 1445, 56.6, 87.8, "Emberstrife" }, work = { 1435, 74.2, 68.0 }, give = { 1445, 56.6, 87.8, "Emberstrife" } },
+    [6584] = { level = 55, after = { 6570 }, elite = true, take = { 1445, 56.6, 87.8, "Emberstrife" }, work = { 1446, 64.9, 50.2 }, give = { 1445, 56.6, 87.8, "Emberstrife" } },
+    [6585] = { level = 55, elite = true, take = { 1445, 56.6, 87.8, "Emberstrife" }, work = { 1437, 81.8, 48.2 }, give = { 1445, 56.6, 87.8, "Emberstrife" } },
     [6601] = { level = 55, after = { 6585 }, take = { 1445, 56.6, 87.8, "Emberstrife" }, give = { 1443, 53.4, 6.8, "Rexxar" } },
     [6602] = { side = "Horde", level = 55, after = { 6601 }, take = { 1443, 53.4, 6.8, "Rexxar" }, work = "Upper Blackrock Spire", give = { 1443, 53.4, 6.8, "Rexxar" } },
     [6804] = { level = 55, take = { 1447, 79.2, 73.6, "Duke Hydraxis" }, work = { 1423, 54.9, 71.1 }, give = { 1447, 79.2, 73.6, "Duke Hydraxis" } },
@@ -258,4 +259,6 @@ ns.Quests = {
 }
 -- Where people and creatures are, by their id.
 ns.Spots = { [1852] = { 1422, 45.6, 69.3, "Araj the Summoner" }, [8197] = { 1446, 64.9, 50.2, "Chronalis" }, [10182] = { 1443, 53.4, 6.8, "Rexxar" }, [10664] = { 1452, 52.7, 55.9, "Scryer" }, [10837] = { 1422, 26.5, 56.0, "High Executor Derrington" }, [10838] = { 1422, 42.7, 84.0, "Commander Ashlam Valorfist" }, [10929] = { 1452, 54.5, 51.2, "Haleh" }, [12899] = { 1437, 81.8, 48.2, "Axtroz" }, [12900] = { 1435, 74.2, 68.0, "Somnus" }, [13278] = { 1447, 79.2, 73.6, "Duke Hydraxis" }, [17804] = { 1453, 74.1, 90.3, "Squire Rowe" } }
--- sha256 d57d83b63b29fc131849c3e64600e8dc74f81c0d57084ddb07225b555e020c90
+-- Those of them that are elite.
+ns.Elites = { [1852] = true, [8197] = true, [10182] = true, [10664] = true, [10929] = true, [12899] = true, [12900] = true, [13278] = true }
+-- sha256 bb3a8ddc5551b4da6addd97716a3b3bd2718a3dc1d3c05a5694620123d2e67b4

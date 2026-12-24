@@ -47,9 +47,15 @@ function U.FlightNote()
     if not U.demo and not ns.db.char.flights and (A.level() or 0) < ns.Travel.MAX then return L["Flight points unknown. Open any flight master's map once. Riding times are shown until then."] end
 end
 
--- What the tracker adds below the step: a full quest log first, then missing flight points, then active filters.
-function U.TrackerNote()
-    if not U.demo and E.route and W.Full(E.route) then return amber((W.Full(E.route))) end
+-- What the tracker adds below the step: a full quest log and a stop that needs others first, then missing flight points, then active filters.
+function U.TrackerNote(stop, next)
+    local notes = {}
+    if not U.demo then
+        notes[1] = E.route and W.Full(E.route) or nil
+        if E.failed then notes[#notes + 1] = U.FlightNote() end -- an old route must never go unsaid
+        notes[#notes + 1] = W.HelpNote(stop, next)
+    end
+    if #notes > 0 then return amber(table.concat(notes, "\n")) end
     return U.FlightNote() or not U.demo and E.Filtered() and not ns.Personas.Kept() and dim(L["Your filters hide some steps."]) or nil
 end
 
@@ -225,7 +231,7 @@ function U.DrawTracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
     local title, where, now, after = U.Message()
-    local late, whom, ready, was, coming, step
+    local late, whom, ready, was, coming, step, here, ahead
     if title then
         now, where = where, nil
     else
@@ -234,6 +240,7 @@ function U.DrawTracker()
             if not s.beyond then if not stop then stop = s elseif not next then next = s end end
         end
         if stop then
+            here, ahead = stop, next
             local lines, _, at = W.Lines(stop, true)
             title = L["%d. %s"]:format(stop.number, W.Title(stop))
             where = L["%s · about %s away"]:format(W.Where(stop), W.Time(stop.travel))
@@ -268,7 +275,7 @@ function U.DrawTracker()
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p)
         y = y - 14
     end
-    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.ready, ready }, { h.whom, whom }, { h.was, was }, { h.now, now }, { h.next, coming }, { h.after, after }, { h.note, U.TrackerNote() } }) do
+    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.ready, ready }, { h.whom, whom }, { h.was, was }, { h.now, now }, { h.next, coming }, { h.after, after }, { h.note, U.TrackerNote(here, ahead) } }) do
         local s, text = pair[1], pair[2]
         s:SetShown(text ~= nil)
         if text then
@@ -333,6 +340,7 @@ local function routeRows()
         local where, ready, yes = W.Where(stop), nil, nil
         if not U.demo then ready, yes = W.Ready(route, stop) end
         if ready then where = yes and green(ready) or amber(ready) end
+        if not U.demo and W.Help(stop) == "elite" then where = L["%s · %s"]:format(amber(L["Elite: bring help"]), where) end
         rows[#rows + 1] = { id = "s" .. i, title = paint(L["%d. %s"]:format(i, W.Title(stop))), detail = W.For(stop) and L["%s · %s"]:format(where, W.For(stop)) or where,
             trailing = (i == 1 and L["%s away"] or L["then %s travel"]):format(W.Time(stop.travel)),
             expand = { title = L["Show the steps"], expanded = open == i } }

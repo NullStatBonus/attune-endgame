@@ -392,6 +392,27 @@ function W.Status(goal, route, p)
 end
 
 local function goalOf(key) for _, g in ipairs(ns.Engine.goals or {}) do if g.key == key and #g.order > 0 then return g end end end
+-- Whether the player should bring others: "group" for a dungeon or a raid, "elite" for an elite outside. Nil says nothing: the rank may not be known.
+function W.Help(stop)
+    if stop.place.instance then return "group" end
+    for _, s in ipairs(stop.steps) do
+        local quest = (s.type == "Work" or s.type == "Quest") and s.ref or s.type == "Item" and not s.goods and s.quest
+        -- With a second place for one of its items, that is where the elites are.
+        local fetch = quest and ns.Needs[quest] and ns.Needs[quest].fetch
+        local strong = quest and ns.Quests[quest] and ns.Quests[quest].elite and (not fetch or s.ref == fetch[1])
+        if not ns.Engine.done[s.id] and (s.type == "Kill" and ns.Elites[s.ref] or strong) then return "elite" end
+    end
+end
+-- The same for the tracker, one stop ahead. Someone in a group needs no telling.
+function W.HelpNote(stop, next)
+    if A.groupSize() > 1 or not stop then return end
+    local here, kind = W.Help(stop), next and W.Help(next)
+    if here == "group" then return end -- a dungeon says it by itself
+    local ahead = kind == "group" and L["Next stop needs a group: %s"]:format(next.place.name) or nil
+    if here == "elite" then return L["Elite: bring help"] .. (ahead and "\n" .. ahead or "") end
+    return ahead or kind == "elite" and L["Next stop is elite: bring help"] or nil
+end
+
 -- What lets the player into a dungeon or a raid: { title, detail, have, own }. own: each player needs it. Otherwise one in the group is enough.
 function W.Access(entry)
     local E, out = ns.Engine, {}

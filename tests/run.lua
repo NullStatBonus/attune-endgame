@@ -604,6 +604,11 @@ test("a current stop within a minute is not left for a more important one furthe
     local first = build(two, nil, { start = near, before = { "1428:0.8:0.6", "1428:0.3:0.3" }, current = "1428:0.8:0.6" })
     eq(first.stops[1].key, "1428:0.8:0.6")
 end)
+test("only quests with an elite target outside are marked, not deliveries, materials or a place near an elite", function()
+    for _, id in ipairs { 3527, 3906, 4182, 4262, 5342, 5344, 5803, 5804, 6135, 6136, 6582, 6583, 6584, 6585 } do eq(ns.Quests[id].elite, true, id) end
+    for _, id in ipairs { 1448, 5097, 5098, 5542, 6805, 9121 } do eq(ns.Quests[id].elite, nil, id) end
+    eq(ns.Elites[1852], true)
+end)
 test("a new stop near the way does not push out one that is almost reached", function()
     local g = errands { { goal = "brd", spots = { { 1428, 0.80, 0.60 } } }, { goal = "lbrs", spots = { { 1428, 0.74, 0.60 } } }, { goal = "brd", spots = { { 1428, 0.95, 0.60 } } } }
     local current = T.ToWorld(1428, 0.80, 0.60)

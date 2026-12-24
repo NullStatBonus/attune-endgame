@@ -26,6 +26,13 @@ ct.test("screens", {}, function(ctx)
     ns.UI.filter.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("menu-filters-persona")
     ns.UI.window.Close(); ns.Personas.Choose("completionist"); ns.UI.Choose(nil); ns.db.profile.persona = nil; ctx.advance(3)
     ctx.capture("tracker")
+    local plan, stops = ns.Engine.route, ns.Engine.route.stops
+    local run; for _, s in ipairs(stops) do if s.place.instance then run = s end end
+    plan.stops = { stops[1], run }; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-group-next")
+    local kill = { number = 1, key = "k", travel = 60, work = 60, ids = { "x" }, goals = { brd = true }, place = { key = "k", at = { 0, -4821, -1155 }, name = "Sample", map = 1455 },
+        steps = { { id = "x", type = "Kill", ref = 1852, same = "Kill:1852:", count = 1, needs = {} } }, legs = {} }
+    plan.stops = { kill, stops[1] }; ns.UI.Open("route"); ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("elite")
+    plan.stops = stops; ns.UI.window.Close(); ns.UI.Refresh()
     for _, tab in ipairs({ "route", "sheet", "shop", "goals", "done" }) do ns.UI.Open(tab); ctx.advance(0.2); ctx.capture("window-" .. tab) end
     ns.UI.Open("sheet"); ns.UI.pick.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("menu-dungeons"); ns.UI.menu.Close()
     for _, key in ipairs({ "ony", "ubrs", "hyjal" }) do ns.UI.sheet = "in:" .. key; ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("window-sheet-" .. key) end

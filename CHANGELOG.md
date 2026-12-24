@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+- New: **Know when to bring others.** Outdoor stops with an elite target say **Elite: bring help**. When the next stop is a dungeon, a raid or such a target, the tracker says so one stop ahead, so you have time to find a group. The tracker leaves it out while you are in a group.
+
 ## 0.11.0
 
 - New: **Prepare for any dungeon.** Click the dungeon's name on the Dungeon checklist to choose any open dungeon or raid, also one that is not on your route. The menu says how ready you are for each.

@@ -83,6 +83,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 - **Quick icons.** Click the key icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
 - **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your travel limit (with an **Add 1 hour** button).
 - **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.
+- **When to bring others.** A stop outside with an elite target says **Elite: bring help**. When the next stop needs a group, the tracker says so one stop ahead. It leaves this out while you are in a group. No note does not mean that you can do a step alone: the rank of some targets is not known.
 - **When a step is ticked.** As soon as you do it: opening the flight map ends the walk to the flight master, taking off ends the flight step, talking to the right person ends the walk to them, and a quest you take, finish or hand in is ticked at once.
 - **Toast notifications.** When enabled under **Settings > Home**, a short toast names the new next stop whenever it changes. Toasts never appear in combat.
 
