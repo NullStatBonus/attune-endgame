@@ -4,7 +4,7 @@ local L, A, E, W = ns.L, ns.Adapter, ns.Engine, ns.Words
 local U = { tab = "route" }
 ns.UI = U
 local BLACK = { 0, 0, 0 }
-local ICON = "Interface\\Icons\\INV_Misc_Map_01"
+local ICON = "Interface\\AddOns\\AttuneEndgame\\Media\\icon.tga"
 
 local function lib(minor, ...)
     local found, why = ns.LTTProvider(minor, ...)

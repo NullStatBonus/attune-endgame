@@ -8,7 +8,7 @@ Copy-ready text and field values for addon distribution sites. Confirm category 
 |---|---|
 | Project name | Attune Endgame |
 | Slug / URL name | attune-endgame (use whatever is free) |
-| Summary (one line, keep under 250 characters) | Plans a travel-aware route through your level 60 attunements, dungeons, raids, and keys from where you stand. Requires Attune. |
+| Summary (one line, keep under 250 characters) | One route through your level 60 attunements, keys, dungeon and raid quests, from where you stand. Shows which quests to take before a dungeon run and how to get there. Requires Attune. |
 | Main category | Quests |
 | Additional categories | Map & Minimap, Boss Encounters |
 | Game versions | WoW Forever (1.60.x; `AttuneEndgame_Camelot.toc`, `## Interface: 16001`). Classic Era is on the backlog. |
@@ -17,42 +17,97 @@ Copy-ready text and field values for addon distribution sites. Confirm category 
 | Issues URL | `https://github.com/NullStatBonus/attune-endgame/issues` |
 | Relations | Required dependency: Attune (by CixiDelmont). Optional dependencies: TomTom, WaypointUI. |
 | Tags | attunement, dungeon, raid, quest, route, tracker, waypoint, forever |
-| Release type | Beta (use Release when ready) |
+| Release type | Set by the tag: `v0.9.0` is a Release, `v0.9.0-beta1` is a Beta |
 | Changelog | Taken from `CHANGELOG.md` by the packager. |
 | Donations | none |
 
 ## Description
 
-Attune Endgame plans a route through your level 60 attunements, dungeons, raids, and keys from where you stand.
+Paste everything between the two lines into the description box. CurseForge and Wago both take Markdown. The pictures load from `main`, so merge first and paste after.
 
-**Requires Attune (by CixiDelmont)**, installed separately. Currently released for **WoW Forever**; Classic Era support is on the backlog.
+---
 
-### Features
+![Attune Endgame: your route to dungeons and raids](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/banner.jpg)
 
-- **One route for all enabled goals.** Groups steps that share a location into one numbered stop, respects prerequisites, and updates as you move or complete steps.
-- **Travel-aware planning.** Estimates travel using your mount speed, discovered flight points, boats, zeppelins, the Deeprun Tram, and teleports (hearthstone, class teleports, and owned teleport items) with their real cooldowns.
-- **On-screen tracker and full route window.** The tracker shows the current stop, coordinates when exact, which goals the stop serves, the first step, and what comes next. Click the map icon or type `/aeg` to open the full route, dungeon checklists, goals, and completed steps.
-- **Dungeon checklists.** Lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns when needed quests would be missed.
-- **Flexible controls.** Toggle individual dungeons, raids, keys, and optional chains. Snooze stops, put one goal first, or set a travel limit.
-- **Waypoints.** Works with TomTom, WaypointUI, or the game's own map waypoint, and restores your own map pin when done.
-- **Party needs.** Optionally shares only which dungeons and raids you still need with your group and displays the group count on the dungeon checklist.
-- **Configurable UI.** Movable, scalable, dimmable tracker, optional toast notifications, minimap button (can be hidden), optional open-at-login setting, and profiles.
+**Your route to dungeons and raids.**
+
+Attune Endgame plans one route through your level 60 attunements, keys, dungeon quests and raid quests, from where you stand. It shows which quests to take before a dungeon run and how to get there, and moves to the next step as you play.
+
+**Requires [Attune](https://www.curseforge.com/wow/addons/attune) by CixiDelmont**, installed separately. For **WoW Forever**.
+
+![A traveler looks along a lit road that leads past quests, travel and a dungeon to a raid gate](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/core-experience.jpg)
+
+### What you get
+
+- **Made for how you play.** A short intro sets it up for a Completionist, Raider, Dungeon Runner, Trailblazer or Set Collector.
+- **The right order, your choice.** **Shortest route** moves every goal forward with much less travel. **Attunements first** gets you into raids sooner. Or put one goal before all others.
+- **One route for all your goals.** Steps at the same place become one numbered stop. Prerequisites are respected, and the route updates as you go.
+- **Real travel.** Your mount, flight points, boats, zeppelins, the Deeprun Tram, your hearthstone and other teleports, with their cooldowns.
+- **A tracker that keeps up.** It shows the step to do now and what comes next. Take a quest, open the flight map or enter an area, and it moves on.
+- **Waypoints.** Works with TomTom, WaypointUI or the game's own map pin.
+- **Dungeon checklists.** Quests to collect first, items to bring and tasks inside. It says when you are ready to enter.
+- **Shopping list.** Every item and all the gold your route needs, and what is already in your bags and bank.
+- **Party needs.** Shows how many group members need the same dungeon or raid.
 
 ### Getting started
 
-1. Install **Attune** (by CixiDelmont) and **Attune Endgame** for WoW Forever.
-2. Open a flight master's map once on each continent, so the route uses the flight points you really have.
-3. Follow the tracker, or type `/aeg` for the full route window. Type `/aeg demo` for a safe 15-second sample route.
-
-Quest places come from [MetaForge](https://metaforge.app).
-
-See the [Player Guide](https://github.com/NullStatBonus/attune-endgame/blob/main/docs/guide.md), [Commands & Settings](https://github.com/NullStatBonus/attune-endgame/blob/main/docs/commands.md), and [FAQ & Troubleshooting](https://github.com/NullStatBonus/attune-endgame/blob/main/docs/faq.md) on GitHub for full details.
+1. Install **Attune** and **Attune Endgame**.
+2. Log in on a character near level 60 and choose who you are in the intro.
+3. Open a flight master's map once on each continent, so the route uses the flight points you really have.
+4. Follow the tracker, or type `/aeg` for the whole route. `/aeg demo` shows a safe 15-second sample.
 
 ### Good to know
 
 - The route is a good estimate, not a proven shortest path. Totals are travel time only.
-- At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
-- The travel limit resets at login or `/reload` and does not count down.
-- Party sharing sends only which dungeons and raids you still need, with no character name, progress detail, or location.
-- The minimap button and opening the route window at login are both configurable under **Settings > Home**.
-- Need help? Type `/aeg debug on`, repeat the problem, then type `/aeg log` and open an issue on [GitHub Issues](https://github.com/NullStatBonus/attune-endgame/issues).
+- The addon rests below level 50.
+- Snooze a stop for 1, 4, 8 or 24 hours when you cannot do it now.
+- Party sharing sends only which dungeons and raids you still need: no character name, progress or location. You can turn it off.
+- You can hide the minimap button under **Settings > Home**.
+- Quest places come from [MetaForge](https://metaforge.app).
+
+**Documentation:** [Player Guide](https://github.com/NullStatBonus/attune-endgame/blob/main/docs/guide.md) · [Commands & Settings](https://github.com/NullStatBonus/attune-endgame/blob/main/docs/commands.md) · [FAQ & Troubleshooting](https://github.com/NullStatBonus/attune-endgame/blob/main/docs/faq.md)
+
+**Problems?** Type `/aeg debug on`, repeat what went wrong, type `/aeg log`, and open an issue on [GitHub](https://github.com/NullStatBonus/attune-endgame/issues).
+
+Free and open source (MIT).
+
+---
+
+## Store images
+
+All in `docs/images/`. Upload the pictures to the gallery in this order. The window pictures are only in the gallery, not in the description.
+
+| Use | File | Size |
+|---|---|---|
+| Project logo | `logo.png` | 400 x 400, transparent |
+| Gallery 1 and header | `banner.jpg` | 1344 x 756 |
+| Gallery 2, what it does for a player | `core-experience.jpg` | 2016 x 1134 |
+| Gallery 3, "Pick who you are" | `personas.jpg` | 1840 x 1108 |
+| Gallery 4, "Choose what comes first" | `what-first.jpg` | 1840 x 1108 |
+| Gallery 5, "Follow the route and tracker" | `route.jpg` | 1840 x 1108 |
+| Gallery 6, "Be ready before you enter" | `dungeon-checklist.jpg` | 1840 x 1108 |
+
+The last four show the addon's own windows, drawn by the test client over the painted scene with an example character. Text looks slightly different in the game, which uses its own font.
+
+## Create the projects
+
+1. **CurseForge:** create a World of Warcraft addon project with the fields above, the logo and the description. Add Attune as a **required dependency**. The project page shows the project ID, a number.
+2. **Wago:** create the addon with the same fields. The developer page shows the project ID, a short code.
+3. Put both IDs in both TOC files: `## X-Curse-Project-ID: <number>` and `## X-Wago-ID: <code>`.
+4. Add the repository secrets `CF_API_TOKEN` and `WAGO_API_TOKEN`, one API token from each site.
+5. A tag `vX.Y.Z` then builds the package and uploads it to both sites. Without the IDs and secrets it makes only the GitHub release.
+
+The sites do not read this file. Paste the summary and description again when they change here.
+
+## Before the first release
+
+`AttuneEndgame_Vanilla.toc` declares `11509`, so the packager would also offer the addon for Classic Era. Take that file out of the package, or finish Classic Era support, before the first tag.
+
+The release workflow wants a tag equal to the version in both TOC files, so a Beta needs `-beta1` in both.
+
+## Before each release
+
+1. Compare the Game versions row with `## Interface` in the TOC files.
+2. Read the description against `README.md` and `CHANGELOG.md`.
+3. Take new pictures when a window in them has changed.
+4. Check that the version is the same in both TOC files and at the top of `CHANGELOG.md`.
