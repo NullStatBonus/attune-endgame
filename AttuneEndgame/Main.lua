@@ -131,6 +131,30 @@ local function command(msg)
     if run[word] then run[word](rest) else ns.Say(L["Unknown command. Type /aeg help."]) end
 end
 
+-- Everything here is for level 50 and up. Below that nothing starts, and one event waits for the level.
+ns.LEVEL = 50
+function ns.Resting()
+    local level = ns.Adapter.level() or ns.LEVEL
+    if level >= ns.LEVEL then return false end
+    local function say() ns.Say(L["Attune Endgame rests until level %d. It starts by itself then."]:format(ns.LEVEL)) end
+    if not ns.waker then
+        -- The first character to log in may be a low one. The intro waits for the first that can use it.
+        if ns.new then ns.db.global.intro = "due" end
+        ns.waker = CreateFrame("Frame")
+        ns.waker:RegisterEvent("PLAYER_LEVEL_UP")
+        ns.waker:SetScript("OnEvent", function(self, _, now)
+            if now < ns.LEVEL then return end
+            self:UnregisterAllEvents()
+            -- The game's own level follows the event. Switched off meanwhile: stay off.
+            ns.Adapter.after(1, function() if ns.waker == self then ns.waker = nil; ns.Enable() end end)
+        end)
+        SLASH_ATTUNEENDGAME1, SLASH_ATTUNEENDGAME2 = "/aeg", "/attuneendgame"
+        SlashCmdList.ATTUNEENDGAME = say
+        say()
+    end
+    return true
+end
+
 function ns.Start()
     ns.Log("---- login ----")
     ns.WatchProfiles(true)

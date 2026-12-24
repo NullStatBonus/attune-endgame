@@ -3,11 +3,13 @@ local frame=CreateFrame("Frame")
 local initialized
 function ns.Enable()
     if ns.enabled or not initialized then return end
+    if ns.Resting and ns.Resting() then return end
     for event in pairs(ns.events or {}) do frame:RegisterEvent(event) end
     ns.enabled=true
     ns.Start()
 end
 function ns.Disable()
+    if ns.waker then ns.waker:UnregisterAllEvents(); ns.waker=nil end
     if not ns.enabled then return end
     ns.enabled=false
     for event in pairs(ns.events or {}) do frame:UnregisterEvent(event) end

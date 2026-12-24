@@ -177,7 +177,7 @@ end
 function W.Full(route)
     local stop, log = route.over, route.log
     if stop then
-        return L["Stop %d brings your quest log to %d quests. It holds %d. Drop or hand in %d first."]:format(stop.number, route.peak, log.max, route.peak - log.max)
+        return L["Stop %d brings your quest log to %d quests. It holds %d. Drop or hand in %d first."]:format(stop.number, stop.load, log.max, stop.load - log.max)
     end
 end
 
@@ -239,7 +239,8 @@ function W.Lines(stop, brief)
         if (stop.goalCount or 1) > 1 then whom[#out] = W.For(stop, s) end
         if not now and not (trip and E.done[s.id]) then now = #out end
     end
-    return out, whom, now or 1
+    -- All done: none is the current one until the new plan is there.
+    return out, whom, now or trip and #out + 1 or 1
 end
 
 -- The steps a goal still needs. Kept while the finished steps are the same table.

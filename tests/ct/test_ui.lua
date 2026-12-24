@@ -628,6 +628,95 @@ ct.test("nothing is planned from the air, and the tracker shows which step is do
     ctx.ok(E.planned ~= planned, "planned again after landing")
 end)
 
+ct.test("a step is ticked by the deed itself, not by the next plan", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local E, U, A = ns.Engine, ns.UI, ns.Adapter
+    A.flightPoints = function() end
+    local stop = E.route.stops[1]
+    -- A little away from the person, who stands elsewhere than the data says.
+    world.at = { 0, -4821 + 120, -1155 }
+    E.Retime(world.at); U.Refresh()
+    ctx.ok(U.hud.now:GetText():find("Go to", 1, true), U.hud.now:GetText())
+    A.talkingTo = function() return "Someone else" end
+    ctx.fire("GOSSIP_SHOW")
+    ctx.ok(U.hud.now:GetText():find("Go to", 1, true), "another person proves nothing")
+    A.talkingTo = function() return ns.Words.Name(stop) end
+    ctx.fire("QUEST_DETAIL")
+    ctx.ok(U.hud.now:GetText():find("Accept Quest 1001", 1, true), "talking is arriving: " .. U.hud.now:GetText())
+    ctx.advance(6)
+    ctx.ok(U.hud.now:GetText():find("Accept Quest 1001", 1, true), "it stays: " .. U.hud.now:GetText())
+    -- The quest is taken: ticked before the new plan is made.
+    local first
+    for _, id in ipairs(stop.ids) do first = first or id end
+    local refresh = E.Refresh
+    E.Refresh = function() end
+    A.onQuest = function(id) return id == 1001 end
+    E.events.QUEST_ACCEPTED(); ctx.advance(0.3)
+    ctx.ok(E.done[first], "ticked at once")
+    -- Everything here done, and no new plan yet: all ticked, none is the current one.
+    local all = {}
+    for k, v in pairs(E.done) do all[k] = v end
+    for _, id in ipairs(stop.ids) do all[id] = true end
+    E.done = all
+    local lines, _, at = ns.Words.Lines(stop, true)
+    ctx.eq(at, #lines + 1)
+    U.Refresh(); ctx.ok(not U.hud.now:IsShown(), "no line is marked as current")
+    E.Refresh = refresh
+    -- An open flight map ends the walk to the flight master.
+    local function leg(kind, name, secs, to, at) return { kind = kind, name = name, secs = secs, to = to, at = at or world.at } end
+    stop = E.route.stops[1]
+    E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { leg("walk", "Here, Somewhere", 20, "fly", { 0, -4500, -1155 }), leg("fly", "There, Elsewhere", 90), leg("walk", "Smith", 40) } }
+    U.Refresh()
+    ctx.ok(U.hud.now:GetText():find("1. Go to the flight master at Here", 1, true), U.hud.now:GetText())
+    ctx.fire("TAXIMAP_OPENED", 0)
+    ctx.ok(U.hud.now:GetText():find("2. Fly to There", 1, true), "it says where to fly: " .. U.hud.now:GetText())
+    -- Walked off without flying: looked at within seconds, but never in a fight.
+    local timed, retime, fight = 0, E.Retime, true
+    E.Retime = function() timed = timed + 1 end
+    A.inCombat = function() return fight end
+    E.trip.met = nil
+    ctx.fire("TAXIMAP_OPENED", 0); ctx.ok(E.trip.met, "also when the trip began beside the flight master")
+    E.last = { 0, world.at[2] + 9000, -1155 }
+    world.at = { 0, world.at[2] + 80, -1155 }
+    ctx.fire("ZONE_CHANGED"); ctx.eq(timed, 0, "a fight comes first")
+    fight = false
+    ctx.fire("ZONE_CHANGED"); ctx.eq(timed, 0, "a teleport is left to the next look, which plans again")
+    E.last = world.at
+    ctx.fire("ZONE_CHANGED"); ctx.eq(timed, 1, "the walk is looked at again")
+    E.Retime = retime
+end)
+
+ct.test("a tick made while a plan is looking is kept", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local E, A = ns.Engine, ns.Adapter
+    local id = E.route.stops[1].ids[1]
+    local finished, taken = ns.Chains.Finished, false
+    A.onQuest = function(quest) return taken and quest == 1001 end
+    ns.Chains.Finished = function(...)
+        local done = finished(...) -- it looked before the player took the quest
+        if not taken then taken = true; E.Check() end
+        return done
+    end
+    local publish = ns.Route.Build
+    local kept
+    ns.Route.Build = function(o) if kept == nil then kept = o.done[id] == true end; return publish(o) end
+    E.Refresh("test"); ctx.advance(3)
+    ns.Chains.Finished, ns.Route.Build = finished, publish
+    ctx.ok(kept, "the plan knows it too")
+end)
+
+ct.test("riding up to a place counts as arriving within seconds", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local U = ns.UI
+    local spot = ns.Engine.route.stops[1].place.at
+    world.at = { spot[1], spot[2] + 100, spot[3] }
+    ns.Engine.Retime(world.at); U.Refresh()
+    ctx.ok(U.hud.now:GetText():find("Go to", 1, true), U.hud.now:GetText())
+    world.at = { spot[1], spot[2] + 10, spot[3] }
+    ctx.fire("ZONE_CHANGED")
+    ctx.ok(U.hud.now:GetText():find("Accept Quest 1001", 1, true), U.hud.now:GetText())
+end)
+
 ct.test("a menu closes on its button and on a click outside", { failOnError = true }, function(ctx)
     local U = stage(ctx).UI
     U.Open("route")
@@ -707,6 +796,51 @@ ct.test("a full quest log is announced in both windows", { failOnError = true },
     ns.Engine.Refresh("test"); ctx.advance(3); ns.UI.Open("route")
     ctx.ok(ns.UI.hud.note:GetText():find("It holds 20", 1, true), ns.UI.hud.note:GetText())
     ctx.ok(ns.UI.sum:GetText():find("It holds 20", 1, true), ns.UI.sum:GetText())
+end)
+
+ct.test("the quest log warning counts as the game does, and goes away", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local A, E, U = ns.Adapter, ns.Engine, ns.UI
+    local have = 0
+    -- The game counts the headings first, the quests second.
+    local function entries() return have + 4, have end
+    GetNumQuestLogEntries = entries
+    if C_QuestLog then C_QuestLog.GetNumQuestLogEntries = entries end
+    local max = A.questLog().max
+    ctx.ok(max and max >= 20, "the game tells the limit: " .. tostring(max))
+    -- Counted here by hand: hand-ins first, then a quest done on the spot, then what is accepted.
+    local function count(route)
+        local load, first = have, nil
+        for _, stop in ipairs(route.stops) do
+            local ends, picks, quick = 0, 0, 0
+            for _, s in ipairs(stop.steps) do
+                if s.type == "Turn In" then ends = ends + 1 elseif s.type == "Pick Up" then picks = picks + 1 elseif s.type == "Quest" then quick = 1 end
+            end
+            local most = load + math.max(0, picks - ends + quick)
+            load = load + picks - ends
+            if most > max and not first then first = { stop.number, most } end
+        end
+        return first
+    end
+    local warned, quiet = 0, 0
+    for n = max - 5, max do
+        have = n
+        ctx.fire("BAG_UPDATE_DELAYED"); ctx.advance(12)
+        ctx.eq(E.route.log.have, n)
+        local first, note = count(E.route), U.hud.note:IsShown() and U.hud.note:GetText() or ""
+        if first then
+            warned = warned + 1
+            local text = ("Stop %d brings your quest log to %d quests. It holds %d. Drop or hand in %d first."):format(first[1], first[2], max, first[2] - max)
+            ctx.ok(note:find(text, 1, true), n .. " quests: " .. note .. " / expected: " .. text)
+        else
+            quiet = quiet + 1
+            ctx.ok(not note:find("quest log", 1, true), n .. " quests, no need to warn: " .. note)
+        end
+    end
+    ctx.ok(warned > 0 and quiet > 0, ("%d with a warning, %d without"):format(warned, quiet))
+    have = 2
+    E.events.QUEST_REMOVED(); ctx.advance(3)
+    ctx.ok(not (U.hud.note:IsShown() and U.hud.note:GetText():find("quest log", 1, true)), "gone once quests are dropped")
 end)
 
 ct.test("a hand-in teaches the addon the place", { failOnError = true }, function(ctx)

@@ -171,6 +171,8 @@ end
 function A.money() return call("GetMoney", GetMoney) end
 
 -- Whether the player stands in the place with this name.
+-- The person whose window is open. Never a player.
+function A.talkingTo() return call("UnitName", UnitName, "npc") end
 function A.standsIn(name)
     return call("GetSubZoneText", GetSubZoneText) == name or call("GetMinimapZoneText", GetMinimapZoneText) == name
 end

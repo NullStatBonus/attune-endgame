@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.2
+
+- Fixed: The quest log warning named one stop and could give the quest count of another. Both numbers now belong to the stop it names.
+
+## 0.7.1
+
+- Changed: **A step is ticked when you do it.** Open the flight map and the tracker says where to fly. Talk to someone, open the auction house, enter a new area, or take, finish or hand in a quest, and the tracker moves on at once.
+- Changed: **The addon rests below level 50.** One chat line says so, and nothing else runs. It starts by itself at level 50.
+
 ## 0.7.0
 
 - New: **An intro for new players.** Choose who you are at level 60: Completionist, Raider, Dungeon Runner, Trailblazer or Set Collector. Then choose what comes first, and take a short tour if you like. It opens once on a new installation, and any time from **Settings > Home**, from **Filters**, or with `/aeg intro`.

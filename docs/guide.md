@@ -23,6 +23,8 @@ This guide explains how Attune Endgame plans routes, estimates travel, tracks pr
 
 ## Your first start
 
+Attune Endgame is for characters of level 50 and up. Below that it rests: it says so in chat, and nothing else runs until you reach level 50.
+
 On a new installation the intro asks what brings you to level 60:
 
 | Persona | What your route holds |
@@ -80,6 +82,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 - **Quick icons.** Click the map icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
 - **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your travel limit (with an **Add 1 hour** button).
 - **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.
+- **When a step is ticked.** As soon as you do it: opening the flight map ends the walk to the flight master, talking to the right person ends the walk to them, and a quest you take, finish or hand in is ticked at once.
 - **Toast notifications.** When enabled under **Settings > Home**, a short toast names the new next stop whenever it changes. Toasts never appear in combat.
 
 ---

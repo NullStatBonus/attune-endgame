@@ -337,7 +337,9 @@ local function plan(why)
         E.data = data
     end
     E.gold = {} -- which sums this plan finds in the purse
+    E.ticks = {}
     local done = ns.Chains.Finished(known, asker(db), pause)
+    for id in pairs(E.ticks) do done[id] = true end -- done by the player while this was looking
     E.goals, E.done = known, done
     local goals = {}
     for _, g in ipairs(E.goals) do
@@ -483,13 +485,8 @@ function E.Tick()
     for _, s in pairs(char().skip or {}) do
         if s.till and s.till <= time() then E.Refresh("skip"); break end
     end
-    -- Attune marks kills and talks itself, and no game event tells us.
-    local stop = E.route and E.route.stops[1]
-    local ask = asker(select(3, A.attune()))
-    for _, id in ipairs(stop and stop.ids or {}) do
-        local step = E.Step(id)
-        if step and not E.done[id] and ask(step) then E.Refresh("progress"); break end
-    end
+    -- For what no event tells: a dock has no one to talk to, and Attune marks kills and talks itself.
+    E.Arrive(); E.Check()
     local at = A.position()
     if not at then return end
     -- A teleport or a landing shows as one big step between two looks.
@@ -502,6 +499,59 @@ function E.Tick()
         log("route times: refreshed after moving")
         E.Aim(); changed()
     end
+end
+
+-- Ticks what is done at the current stop at once. The new plan follows.
+function E.Check()
+    local stop = E.route and E.route.stops[1]
+    if not stop or not E.done then return end
+    local ask, done = asker(select(3, A.attune())), nil
+    for _, id in ipairs(stop.ids or {}) do
+        local step = E.Step(id)
+        if step and not E.done[id] and ask(step) then
+            -- A new table: a plan under way and the kept results belong to the old one.
+            if not done then done = {}; for k, v in pairs(E.done) do done[k] = v end end
+            done[id] = true
+            if E.ticks then E.ticks[id] = true end
+        end
+    end
+    if done then E.done = done; changed(); E.Refresh("progress") end
+end
+-- Several events come with one deed, some before the game has counted it.
+function E.Soon()
+    if E.checking then return end
+    E.checking = true
+    A.after(0.2, function() E.checking = nil; if ns.enabled then E.Check() end end)
+end
+
+E.CLOSE = 60 -- yards from which it is worth a look whether the player has arrived
+-- Is the walk of the trip over? who: the person the player talks to, "fly" at an open flight map, "market" at the auction house.
+-- Meeting them proves it. Otherwise the distance decides.
+function E.Arrive(who)
+    local trip, stop, here = E.trip, E.route and E.route.stops[1], A.position()
+    local leg = trip and trip.legs[trip.now]
+    if not leg or not stop or not here or A.onTaxi() then return end
+    -- New times cost more than a tick. A teleport is for E.Tick, which plans again.
+    local calm = not E.running and not A.inCombat() and not (E.last and ns.Travel.Distance(E.last, here) > E.JUMP)
+    -- Walked off from the person without taking the ride or the quest: the walk comes back.
+    if trip.met and ns.Travel.Distance(trip.met, here) >= ns.Travel.STAY then
+        if calm then E.last = here; E.Retime(here); E.Aim(); changed() end
+        return
+    end
+    if who == "fly" and leg.kind == "fly" then trip.met = here end -- the trip began beside the flight master
+    if leg.kind ~= "walk" or trip.there then return end
+    local far, final = ns.Travel.Distance(here, leg.at), trip.now == #trip.legs
+    local met = who and far < ns.Travel.ARRIVED and (who == "fly" and leg.to == "fly"
+        or final and (who == "market" and stop.place.market or who == ns.Words.Name(stop)))
+    if met then
+        trip.met = here
+        if final then trip.there = true else trip.now, trip.since = trip.now + 1, A.now() end
+        measure()
+    elseif far < E.CLOSE and calm then
+        E.last = here
+        E.Retime(here)
+    else return end
+    E.Aim(); changed()
 end
 
 -- New times for the same order, from where the player is and with the cooldowns as they are now.
@@ -570,10 +620,12 @@ function E.Stop()
 end
 
 E.events = {
-    PLAYER_ENTERING_WORLD = E.Entered, ZONE_CHANGED_NEW_AREA = E.Entered, TAXIMAP_OPENED = E.Flights, HEARTHSTONE_BOUND = E.Bound,
+    PLAYER_ENTERING_WORLD = E.Entered, ZONE_CHANGED_NEW_AREA = E.Entered, TAXIMAP_OPENED = function() E.Flights(); E.Arrive("fly") end, HEARTHSTONE_BOUND = E.Bound,
     UI_SCALE_CHANGED = function() ns.UI.Rescaled() end, DISPLAY_SIZE_CHANGED = function() ns.UI.Rescaled() end,
-    QUEST_ACCEPTED = function() E.Refresh("quest accepted") end, QUEST_TURNED_IN = function(_, quest) E.HandedIn(quest) end,
-    QUEST_REMOVED = function() E.Refresh("quest removed") end, PLAYER_LEVEL_UP = function() E.Refresh("level") end,
+    QUEST_ACCEPTED = function() E.Soon(); E.Refresh("quest accepted") end, QUEST_TURNED_IN = function(_, quest) E.Soon(); E.HandedIn(quest) end,
+    QUEST_REMOVED = function() E.Refresh("quest removed") end, UNIT_QUEST_LOG_CHANGED = function(_, unit) if unit == "player" then E.Soon() end end,
+    ZONE_CHANGED = function() E.Arrive() end, ZONE_CHANGED_INDOORS = function() E.Arrive() end,
+    AUCTION_HOUSE_SHOW = function() E.Arrive("market") end, GOSSIP_CLOSED = E.Soon, PLAYER_LEVEL_UP = function() E.Refresh("level") end,
     ENCOUNTER_END = function(_, _, _, _, _, success) if success == 1 and char().run then char().run.bosses = char().run.bosses + 1 end end,
     PLAYER_REGEN_ENABLED = function()
         if E.held then local go = E.held; E.held = nil; go() end
@@ -587,5 +639,9 @@ E.events = {
     end,
     -- The game loads item names when they are first asked for.
     GET_ITEM_INFO_RECEIVED = function(_, item) if ns.Goods[item] then ns.UI.Refresh() end end,
-    BAG_UPDATE_DELAYED = function() E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
+    BAG_UPDATE_DELAYED = function() E.Soon(); E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
 }
+-- Every way to talk to someone.
+for _, event in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW", "BANKFRAME_OPENED" }) do
+    E.events[event] = function() E.Arrive(A.talkingTo()) end
+end
