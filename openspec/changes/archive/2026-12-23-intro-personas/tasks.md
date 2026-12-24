@@ -1,0 +1,5 @@
+- [x] Personas and their filters
+- [x] Three steps and the tour
+- [x] Filter menu and header
+- [x] Pictures
+- [x] Tests, guardrails, guide and changelog

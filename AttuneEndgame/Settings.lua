@@ -120,7 +120,12 @@ local function flightsNow()
     end
     return n > 0 and L["%d flight points known on this character."]:format(n) or L["Flight points unknown. Open any flight master's map once."]
 end
-function S.Status() return goalsNow() .. flightsNow() end
+local function personaNow()
+    local who = ns.Personas.Current()
+    if not who then return L["None chosen. A persona sets up your route for how you play."] end
+    return ns.Personas.Kept() and who.name or L["%s, changed by you"]:format(who.name)
+end
+function S.Status() return personaNow() .. goalsNow() .. flightsNow() end
 local function live(text)
     return { create = function(parent)
         local f = CreateFrame("Frame", nil, parent)
@@ -133,7 +138,7 @@ end
 local MAP = { background = "tracker.background-opacity", text = "tracker.text-opacity", scale = "tracker.scale", locked = "tracker.locked" }
 S.COMMANDS = {
     { "/aeg", L["Open or close the route window."] }, { "/aeg next", L["Say the next stop in chat."] }, { "/aeg goals", L["Choose dungeons and raids."] },
-    { "/aeg done", L["See every finished step."] }, { "/aeg shop", L["See the items and gold your route needs."] }, { "/aeg on <goal>", L["Turn a goal on, such as brd. Use off to turn it off."] },
+    { "/aeg done", L["See every finished step."] }, { "/aeg shop", L["See the items and gold your route needs."] }, { "/aeg intro", L["Choose a persona and see how the addon works."] }, { "/aeg on <goal>", L["Turn a goal on, such as brd. Use off to turn it off."] },
     { "/aeg time <minutes>", L["Limit the travel time in minutes. 0 removes the limit."] },
     { "/aeg times", L["See the dungeon and riding times measured on your own runs. Add clear to forget them."] }, { "/aeg settings <page>", L["Open settings."] },
     { "/aeg status", L["Show your settings and route in chat."] }, { "/aeg get <key>", L["Read one setting."] }, { "/aeg set <key> <value>", L["Change one setting."] },
@@ -145,6 +150,9 @@ local function pages(l)
     local provider = assert(ns.LTTProvider(16, "NewProfilesPage"))
     local out = {
         assert(l.NewFormPage({ id = "home", title = L["Home"], scope = scope, items = {
+            { heading = L["Persona"], rule = true },
+            live(personaNow),
+            { actions = { { title = L["Choose a persona..."], run = function() ns.Intro.Open() end } } },
             { heading = L["Your route"], rule = true },
             check("tracker", L["Show the tracker"], L["Keeps the current step on screen."]),
             check("login-window", L["Open the route window at login"], L["Shows your numbered steps when you enter the game."]),

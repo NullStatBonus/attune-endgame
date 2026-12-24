@@ -18,6 +18,13 @@ ct.test("screens", {}, function(ctx)
     A.zones = function() return { Ironforge = 1455, ["Burning Steppes"] = 1428, Winterspring = 1452 } end
     ns.Engine.zones, ns.Engine.goals = nil, nil
     ns.Engine.Refresh("test"); ctx.advance(3)
+    local I = ns.Intro
+    for i = 1, #ns.Personas.LIST do I.cards.buttons[i]:Click(); ctx.advance(0.1); ctx.capture("intro-1-" .. I.who.id) end
+    I.cards.buttons[2]:Click(); I.next.buttons[1]:Click(); ctx.advance(0.1); ctx.capture("intro-2")
+    I.next.buttons[1]:Click(); ctx.advance(3); ctx.capture("intro-3")
+    I.show.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("intro-tour")
+    ns.UI.filter.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("menu-filters-persona")
+    ns.UI.window.Close(); ns.Personas.Choose("completionist"); ns.UI.Choose(nil); ns.db.profile.persona = nil; ctx.advance(3)
     ctx.capture("tracker")
     for _, tab in ipairs({ "route", "sheet", "shop", "goals", "done" }) do ns.UI.Open(tab); ctx.advance(0.2); ctx.capture("window-" .. tab) end
     ns.UI.Open("route"); ns.UI.picking = true; ns.UI.window.Refresh(); ctx.advance(0.2); ctx.capture("window-goal-table")

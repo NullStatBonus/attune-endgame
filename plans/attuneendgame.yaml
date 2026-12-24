@@ -56,7 +56,7 @@ sections:
     action:
       kind: manual
       text: Check the installed version.
-    expect: Attune Endgame is 0.6.0 or newer.
+    expect: Attune Endgame is 0.7.0 or newer.
     verify: [assertions]
     call: { addon: AttuneEndgame, entry: version }
     timeout: 30
@@ -66,8 +66,8 @@ sections:
       addon: AttuneEndgame
       key: entry.version
       op: ge
-      value: 600
-      label: Attune Endgame is 0.6.0 or newer
+      value: 700
+      label: Attune Endgame is 0.7.0 or newer
   - id: aeg.s1.2
     title: Turn on Lua errors and the debug log, then reload
     auto: true
@@ -214,6 +214,22 @@ sections:
       contains: "window: opened at login"
       scope: attempt
       label: The window opened at login
+  - id: aeg.s2.8
+    title: Open the intro
+    auto: true
+    timeout: 120
+    action:
+      kind: manual
+      text: Press Run, then choose a persona and go through the steps.
+      commands: ["/aeg intro"]
+    expect: The intro opens with a picture for each persona.
+    verify: [assertions]
+    assertions:
+    - kind: log
+      source: debug
+      contains: "intro: opened"
+      scope: attempt
+      label: The intro opened
 - id: s3
   title: Finish
   steps:

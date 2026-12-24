@@ -11,6 +11,7 @@ Every setting can be changed in the settings window (`/aeg settings`) or with sl
 | Command | What it does |
 |---|---|
 | `/aeg` | Opens or closes the route window. |
+| `/aeg intro` | Opens the intro: choose a persona, what comes first, and a short tour. |
 | `/aeg next` | Prints the next stop and its numbered instructions in chat. |
 | `/aeg goals` | Opens the route window on the Goals tab. |
 | `/aeg shop` | Opens the route window on the Shopping list tab. |
@@ -83,7 +84,7 @@ Example:
 
 Open settings with `/aeg settings`, by right-clicking the minimap button, by clicking the gear icon on the tracker, by clicking the gear next to the close button of the route window, or under **Options > AddOns > Attune Endgame**. The header displays the active profile name.
 
-- **Home.** Toggles for **Show the tracker**, **Open the route window at login**, **Show the minimap button**, **Tell me when the next stop changes**, and **Share needs with my party**. Also summarizes disabled goals and provides a **Choose goals** button.
+- **Home.** Shows your persona, with **Choose a persona...** to open the intro. Toggles for **Show the tracker**, **Open the route window at login**, **Show the minimap button**, **Tell me when the next stop changes**, and **Share needs with my party**. Also summarizes disabled goals and provides a **Choose goals** button.
 - **Navigation.** Toggles **Point to the next place**, chooses the **Waypoint** provider (`Automatic`, `TomTom`, `WaypointUI`, `Game waypoint`), toggles **Hearthstone and other teleports** and **Boats and zeppelins**, and reports how many flight points are known on the current character.
 - **Appearance.** Chooses the **Theme**, and controls tracker lock, scale (`50`–`200`), background opacity (`0`–`100`), text opacity (`20`–`100`), interactive **Move**, and **Reset position**.
 - **Advanced.** Toggles diagnostic **Recording**, opens the **Debug report** copy window, and offers **Clear** (with confirmation) to erase recorded entries.

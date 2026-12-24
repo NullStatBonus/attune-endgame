@@ -17,13 +17,18 @@ local INF = math.huge
 -- continent whose flight map was never opened count as known; one opened map there replaces the guess.
 T.MAX = 60
 T.RARE = { [559] = true } -- Summit of Eternity: not assumed
-function T.Known(mine, level)
-    if (level or 0) < T.MAX then return mine or {} end
-    local out, seen = {}, {}
+-- The continents whose flight map was opened.
+function T.Seen(mine)
+    local seen = {}
     for id in pairs(mine or {}) do
-        out[id] = true
         if ns.TravelData.nodes[id] then seen[ns.TravelData.nodes[id][1]] = true end
     end
+    return seen
+end
+function T.Known(mine, level)
+    if (level or 0) < T.MAX then return mine or {} end
+    local out, seen = {}, T.Seen(mine)
+    for id in pairs(mine or {}) do out[id] = true end
     for id, n in pairs(ns.TravelData.nodes) do if not seen[n[1]] and not T.RARE[id] then out[id] = true end end
     return out
 end

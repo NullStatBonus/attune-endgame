@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- New: **An intro for new players.** Choose who you are at level 60: Completionist, Raider, Dungeon Runner, Trailblazer or Set Collector. Then choose what comes first, and take a short tour if you like. It opens once on a new installation, and any time from **Settings > Home**, from **Filters**, or with `/aeg intro`.
+- New: Your persona is remembered. **Filters** shows it, says when you changed something yourself, and has a way back. Updating changes none of your filters.
+- New: The intro reminds you to open a flight map once on each continent.
+
 ## 0.6.0
 
 - New: **Shopping list.** A tab with every item and all the gold your route needs: what is in your bank, what to buy or craft, and what you already carry. Each item says what it is for and which stop needs it. `/aeg shop` opens it.

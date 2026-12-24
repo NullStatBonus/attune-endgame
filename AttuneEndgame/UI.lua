@@ -50,7 +50,7 @@ end
 -- What the tracker adds below the step: a full quest log first, then missing flight points, then active filters.
 function U.TrackerNote()
     if not U.demo and E.route and W.Full(E.route) then return amber(W.Full(E.route)) end
-    return U.FlightNote() or not U.demo and E.Filtered() and dim(L["Your filters hide some steps."]) or nil
+    return U.FlightNote() or not U.demo and E.Filtered() and not ns.Personas.Kept() and dim(L["Your filters hide some steps."]) or nil
 end
 
 -- One bar for a goal's quests: gold is handed in, blue is in the quest log, dark is still to collect.
@@ -138,7 +138,7 @@ function U.Tracker()
 end
 
 -- Windows come back where the player left them, with their size. Saved when moved, closed, and at logout or /reload.
-local function views() return { route = U.window, settings = ns.window } end
+local function views() return { route = U.window, settings = ns.window, intro = ns.Intro.window } end
 local function store(id, view)
     local l = ns.LTTProvider(15, "CapturePosition")
     local at = l and l.CapturePosition(view.frame, UIParent, "TOPLEFT")
@@ -189,6 +189,12 @@ function U.Look()
         if U.card then l.ApplySurface(U.cardSurface, t.background / 300, 1, 1, t.background / 100) end
     end
     if ns.window then l.ApplySurface(ns.window.surface, t.background / 100, t.text / 100, 1) end
+    local intro = ns.Intro.window
+    if intro then
+        U.Scale("intro", intro)
+        l.ApplySurface(intro.surface, t.background / 100, t.text / 100, 1)
+        intro.body:SetAlpha(t.text / 100)
+    end
     if U.menu then U.menu.SetOpacity(1, 1, 1, 1) end -- a menu lies on other text, so it is never see-through
 end
 
@@ -629,15 +635,22 @@ local function openMenu(anchor, ...)
     U.menu.Open(anchor, ...)
 end
 local function openFilters()
-    local entries = {}
+    local entries, who, kept = {}, ns.Personas.Current(), ns.Personas.Kept()
     -- The first entry of a group carries its heading.
+    local head = not who and L["Persona"] or (kept and L["Persona: %s"] or L["Persona: %s, changed by you"]):format(who.name)
+    if who and not kept then entries[1] = { id = "persona.back", title = L["Go back to %s"]:format(who.name), section = head } end
+    entries[#entries + 1] = { id = "persona.choose", title = who and L["Choose another persona..."] or L["Choose a persona..."], section = #entries == 0 and head or nil }
     for i, f in ipairs(FILTERS) do entries[#entries + 1] = { id = f[1], title = f[2], section = i == 1 and L["Show"] or nil, mark = "check", checked = function() return ns.Settings.Get(f[1]) end } end
     for i, w in ipairs(WHERE) do entries[#entries + 1] = { id = w[1], title = w[2], section = i == 1 and L["Where"] or nil, mark = "radio", checked = function() return profile().where == w[1] end } end
     if not menu() then return end
     -- It stays open, so several filters are set in one go.
     openMenu(U.filter.frame, entries, function(id)
         U.open = nil
+        if id == "persona.back" then U.menu.Close(); return ns.Personas.Choose(who.id) end
+        if id == "persona.choose" then U.menu.Close(); return ns.Intro.Open() end
         if id:find("^show%.") then ns.Settings.Set(id, not ns.Settings.Get(id)) else ns.Settings.Set("show.where", id) end
+        -- The heading says whether the filters are still the persona's own.
+        if ns.Personas.Kept() ~= kept then U.menu.Close(); openFilters() end
     end, 260, true)
 end
 local function openRuns()
@@ -750,9 +763,10 @@ local function drawCard(body, width, y, screen)
     -- In a narrow window the buttons on the right get a row of their own.
     local function buttons()
         if not U.demo then
-            local n = #hiding()
-            U.filter.SetText(n > 0 and L["Filters (%d)"]:format(n) or L["Filters"])
-            put(U.filter, 104)
+            -- With a goal first there is less room, so the persona is left to the menu.
+            local n, who = #hiding(), not goal and width >= 540 and ns.Personas.Kept()
+            U.filter.SetText(who and L["Filters: %s"]:format(who.name) or n > 0 and L["Filters (%d)"]:format(n) or L["Filters"])
+            put(U.filter, who and 220 or 104)
         end
         put(U.time, 150)
     end
@@ -783,7 +797,7 @@ local function drawCard(body, width, y, screen)
     U.bar:SetShown(p ~= nil)
     if p then U.bar:ClearAllPoints(); U.bar:SetPoint("BOTTOMLEFT", U.card, "BOTTOMLEFT", 1, 1); U.bar.Paint(width - 2, p) end
     y = y + height + 8
-    local off = screen == "route" and not U.demo and hiding() or {}
+    local off = screen == "route" and not U.demo and not ns.Personas.Kept() and hiding() or {}
     if #off > 0 then
         if E.route and E.route.hidden > 0 then off[#off + 1] = L["%d steps not shown"]:format(E.route.hidden) end
         local tall = assert(U.trace.Render(width, "info", L["Filters"], table.concat(off, " · "), L["Show all"], function() E.ShowAll() end))
@@ -815,7 +829,7 @@ local function render(body, width, _, height)
                 -- The checklist opens at the dungeon stop that is open on the Route tab, or at the next one.
                 local stop, i = opened()
                 if id == "sheet" and U.tab == "route" then U.sheet = stop and stop.place.instance and not U.demo and nameOf(E.route, i) or nil end
-                U.tab, U.picking = id, nil; U.window.Refresh()
+                U.tab, U.picking = id, nil; U.window.Refresh(); ns.Intro.Follow()
             end }))
         U.tabs.frame:SetPoint("TOPLEFT")
         U.gates = label(body, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
@@ -901,6 +915,7 @@ function U.Refresh()
     U.Look() -- also when the tracker is hidden
     if U.window and U.window.frame:IsShown() then U.window.Refresh() end
     U.CoverWindow()
+    ns.Intro.Refresh()
     if ns.window and ns.window.frame:IsShown() and ns.Settings.Status() ~= U.status then U.status = ns.Settings.Status(); ns.window.Refresh() end
 end
 
