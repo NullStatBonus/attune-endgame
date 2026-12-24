@@ -109,6 +109,8 @@ ct.test("the intro sets up the route in three steps and shows the way around", {
     ctx.ok(not I.tour.frame:IsShown(), "the tour ends")
     I.Tour(); U.window.Close()
     ctx.eq(I.tour.Skip(), false, "closing the window ended the tour")
+    I.Tour(); I.tour.Next(); U.tabs.buttons[4]:Click()
+    ctx.ok(not I.tour.frame:IsShown(), "another tab hides the list, and its tip")
     I.Tour(); ns.Settings.Set("tracker", false); ctx.advance(0.5)
     ctx.ok(not I.tour.frame:IsShown(), "no tip for a hidden tracker")
 end)
@@ -135,4 +137,7 @@ ct.test("another persona drops a first goal it does not show", { failOnError = t
     I.cards.buttons[3]:Click(); click(I.next)
     ctx.eq(I.first, nil)
     click(I.back); ctx.eq(I.step, 1)
+    -- Also while there is no route to look the goal up in.
+    ns.Engine.route, I.first = nil, "ony"
+    click(I.next); ctx.eq(I.first, nil)
 end)

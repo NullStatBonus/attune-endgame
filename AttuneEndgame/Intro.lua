@@ -137,6 +137,7 @@ local STEPS = {
         for _, e in ipairs(entries) do there = there or e.id == I.first end
         -- While the route is not planned yet, the goal put first earlier stays a choice.
         local kept = not there and not E.route and I.first and I.Entry(I.first)
+        kept = kept and kept.open ~= false and P.Wants(I.who, kept) and kept
         if kept then entries[1] = { id = kept.key, title = W.Goal(kept), description = KIND[kept.kind] } elseif not there then I.first = nil end
         table.insert(entries, 1, { id = "best", title = L["Best route"], description = L["Recommended. Let the addon choose the order."] })
         local cards = deck(body, l, entries)
@@ -223,7 +224,7 @@ function I.Tour()
         if hud then table.insert(steps, 1, { id = "tracker", target = hud, title = L["Your tracker"], text = L["It always shows the next step, and the waypoint leads you there. Done steps get a tick."] }) end
         local tour, at
         tour = assert(l.NewTutorial(U.window.frame, 320, steps, { back = L["Back"], skip = L["Skip"], next = L["Next"], finish = L["Done"] }, function(_, i)
-            at = i
+            at, I.aim = i, steps[i].target
             if U.tab ~= "route" or U.picking then U.tab, U.picking = "route", nil; U.window.Refresh() end
             if not steps[i].target:IsVisible() then tour.Skip() end
         end))
@@ -240,6 +241,9 @@ function I.Tour()
     I.tour.Start()
     ns.Log("intro: tour")
 end
+
+-- A tip goes with what it points at.
+function I.Follow() if I.tour and not I.aim:IsVisible() then I.tour.Skip() end end
 
 -- Once, for someone new. An update never opens it. Closed in any way, it does not come back by itself.
 function I.Start()

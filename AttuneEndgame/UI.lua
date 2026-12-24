@@ -829,7 +829,7 @@ local function render(body, width, _, height)
                 -- The checklist opens at the dungeon stop that is open on the Route tab, or at the next one.
                 local stop, i = opened()
                 if id == "sheet" and U.tab == "route" then U.sheet = stop and stop.place.instance and not U.demo and nameOf(E.route, i) or nil end
-                U.tab, U.picking = id, nil; U.window.Refresh()
+                U.tab, U.picking = id, nil; U.window.Refresh(); ns.Intro.Follow()
             end }))
         U.tabs.frame:SetPoint("TOPLEFT")
         U.gates = label(body, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
