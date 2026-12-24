@@ -662,10 +662,10 @@ local function newCard(body)
         run = function() if U.tab == "sheet" then openRuns() else U.picking = true; U.window.Refresh() end end }
     U.head = label(card, "GameFontNormal", 1, 0.82, 0)
     U.clear = control { kind = "button", title = L["Clear"], tip = L["Back to the best route"], width = 64, minWidth = 50, run = function() U.Choose(nil) end }
-    U.time = control { kind = "dropdown", width = 140, choices = { { id = "0", title = L["No travel limit"] }, { id = "60", title = L["1 hour"] },
+    U.time = control { kind = "dropdown", width = 150, choices = { { id = "0", title = L["No travel limit"] }, { id = "60", title = L["1 hour"] },
         { id = "120", title = L["2 hours"] }, { id = "180", title = L["3 hours"] } },
         get = function() return tostring((E.budget or 0) / 60) end,
-        format = function() return E.budget and L["%s of travel"]:format(W.Time(E.budget)) or L["No travel limit"] end, set = function(id) E.Budget(id ~= "0" and tonumber(id) or nil) end }
+        format = function() return E.budget and L["%s travel"]:format(W.Time(E.budget)) or L["No travel limit"] end, set = function(id) E.Budget(id ~= "0" and tonumber(id) or nil) end }
     if U.time.menu then closeOutside(U.time.menu, function() return U.time.frame end) end
     U.filter = control { kind = "button", title = L["Filters"], width = 104, minWidth = 60, indicator = true, selected = function() return E.Filtered() end, run = openFilters }
     U.back = control { kind = "button", title = L["Back"], width = 64, minWidth = 50, run = function() U.picking = nil; U.window.Refresh() end }
@@ -754,7 +754,7 @@ local function drawCard(body, width, y, screen)
             U.filter.SetText(n > 0 and L["Filters (%d)"]:format(n) or L["Filters"])
             put(U.filter, 104)
         end
-        put(U.time, 140)
+        put(U.time, 150)
     end
     local narrow = screen == "route" and width < 460
     if screen == "route" and not narrow then buttons() elseif screen == "table" then put(U.back, 64, "left"); put(U.best, 110) elseif screen == "done" then put(U.search, math.min(200, width / 2)) end

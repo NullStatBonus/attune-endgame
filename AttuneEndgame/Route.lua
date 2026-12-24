@@ -54,7 +54,7 @@ function R.Time(route, travel, start, budget)
         stop.number = i
         stop.legs = travel.Legs(at, stop.place.at, stop.place.name, state)
         stop.travel = travel.Go(at, stop.place.at, state)
-        state.clock = state.clock + stop.work
+        state.clock = state.clock + stop.work -- cooldowns run on during quests and dungeons
         road = road + stop.travel
         stop.road = road
         at = stop.place.at
