@@ -17,7 +17,10 @@ R.STOPS, R.WINDOW, R.STICKY = 60, 9, 300
 -- KEEP: the same for keeping the whole order.
 -- HERE: seconds within which the player is at a stop. NEAR: a current stop this close is not left for another.
 R.HERE, R.NEAR, R.KEEP = 10, 60, 900
-R.HOLES = 30 -- steps done out of turn from which on a prepared order only guides, and what is near counts more
+-- A prepared order leads until HOLES steps are done out of turn and a share of LEAD is done. Then what is near counts more:
+-- a place in the order is worth PACE seconds, and one second from a share of LATE on.
+R.HOLES, R.LEAD, R.LATE, R.PACE = 30, 0.55, 0.65, 5
+R.FREE = 8 -- free places in the quest log from which on a quest at hand is always taken
 local Chains = ns.Chains
 
 -- What each goal has open, kept with the done table it was worked out for.
@@ -293,7 +296,7 @@ function R.Build(o)
                 local i = a[1]
                 if not once then
                     a.count = (a.count or 0) + 1
-                    i = a[a.count]
+                    i = a[math.min(a.count, #a)] -- one visit can serve several goals, so the order may name it less often
                     if #a > 1 then
                         repeated[step.id] = a
                         a.next = (a.next or 1) + (o.done[step.id] and 1 or 0)
@@ -312,7 +315,7 @@ function R.Build(o)
         end
         for _, g in ipairs(o.goals) do for _, s in ipairs(g.order) do lookup(s) end end
         if count == 0 then return end
-        -- A step the order does not know goes right before what needs it, else after what it needs, near a place on the way.
+        -- A step the order does not know goes where the route passes nearest to it, after what it needs and before what needs it.
         for _, g in ipairs(o.goals) do
             local before, after = {}, {}
             for i = #g.order, 1, -1 do
@@ -326,15 +329,12 @@ function R.Build(o)
                 local t, low = rank[s.id], 0
                 for _, list in ipairs({ s.needs, s.also or {} }) do for _, id in ipairs(list) do low = math.max(low, after[id] or 0) end end
                 if not t and s.place and s.place.at then
-                    t = before[s.id] and before[s.id] - 0.5
-                    if not t then
-                        local near
-                        for _, other in pairs(spots) do
-                            local yards = other[2] > low and ns.Travel.Distance(other[1], s.place.at)
-                            if yards and (not near or yards < near or yards == near and other[2] < t) then near, t = yards, other[2] end
-                        end
-                        t = (t or #keys) + 0.25
+                    local near
+                    for _, other in pairs(spots) do
+                        local yards = other[2] >= low and other[2] <= (before[s.id] or math.huge) and ns.Travel.Distance(other[1], s.place.at)
+                        if yards and (not near or yards < near or yards == near and other[2] < t) then near, t = yards, other[2] end
                     end
+                    if t and t == before[s.id] then t = t - 0.25 else t = t and t + 0.25 or before[s.id] and before[s.id] - 0.5 or #keys + 0.25 end
                     rank[s.id] = t
                 end
                 after[s.id] = t or low
@@ -354,8 +354,14 @@ function R.Build(o)
         local list, _, blocked = open(done)
         local firstOpen, early_done = #keys, 0
         for _, stop in ipairs(list) do for _, id in ipairs(stop.ids) do firstOpen = math.min(firstOpen, rank[id] or #keys) end end
-        for id, i in pairs(rank) do if o.done[id] and i > firstOpen + R.WINDOW then early_done = early_done + 1 end end
-        local partial = early_done >= R.HOLES
+        local finished, known_steps = 0, 0
+        for id, i in pairs(rank) do
+            known_steps = known_steps + 1
+            if o.done[id] then finished = finished + 1; if i > firstOpen + R.WINDOW then early_done = early_done + 1 end end
+        end
+        local share = finished / known_steps
+        local partial = early_done >= R.HOLES and share >= R.LEAD
+        local pace = share < R.LATE and R.PACE or 1
         local route = { stops = {}, blocked = blocked, pinned = pinned(list), log = o.log, held = held, prepared = true }
         local state, from = o.travel.State(), o.start
         local load, current = o.log and o.log.have or 0, o.before and o.before[1]
@@ -439,7 +445,7 @@ function R.Build(o)
             for id, i in pairs(rank) do rank[id] = moved[i] or i end
         end
         -- Whoever stands at an open stop does it first, unless the current one is close by too.
-        local settled = false
+        local settled, free = false, not room or room - load >= R.FREE
         for _, stop in ipairs(list) do if stop.key == current and o.travel.Cost(from, stop.place.at, state) < R.NEAR then settled = true end end
         local out, force = route.stops, false
         while true do
@@ -451,7 +457,7 @@ function R.Build(o)
                 for _, s in ipairs(known[g.key]) do
                     local p, r = s.place, rank[s.id]
                     local a = repeated[s.id]
-                    if a then r = a[a.next] end
+                    if a then r = a[math.min(a.next, #a)] end
                     if p and p.at and not s.shut and s.type ~= "Attune" and not Chains.GATE[s.type]
                         and not skipped(s) and not (o.hide and o.hide(s)) then
                         local need = (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref)
@@ -461,7 +467,7 @@ function R.Build(o)
                         local index = r or #keys + 1
                         if partial and spare >= 15 and tier == 2 then
                             -- With gaps, favor nearby work and let an early run
-                            -- wait. Each saved position is worth three seconds.
+                            -- wait. Each saved position is worth some seconds.
                             if out[#out] and out[#out].key == p.key then index = index - #keys
                             else
                                 local cost = o.travel.Cost(from, p.at, state)
@@ -471,7 +477,7 @@ function R.Build(o)
                                     if visit.wait == nil then visit.wait = early(done, visit) end
                                     if visit.wait then cost = cost + R.WAIT end
                                 end
-                                index = index + cost / 3
+                                index = index + cost / pace
                             end
                         end
                         local group = together[s.id]
@@ -525,13 +531,15 @@ function R.Build(o)
             end
         end
         if not early_ids and not settled and out[2] then
-            -- A quest at hand is taken now when the log has room for it until its turn. Otherwise it would push out one that is due sooner.
+            -- A quest at hand is taken now while the log is far from full, or when it has room for it until its turn.
+            -- Otherwise it would push out one that is due sooner. One with its turn after the last planned stop waits:
+            -- taking those too made whole routes 2 to 4 hours longer.
             local have, most, now = o.log and o.log.have or 0, 0, {}
             for _, stop in ipairs(list) do if not stop.place.instance and o.travel.Cost(o.start, stop.place.at, o.travel.State()) < R.HERE then for _, id in ipairs(stop.ids) do now[id] = true end end end
             for i, stop in ipairs(out) do
                 for _, id in ipairs(i > 1 and stop.ids or {}) do
                     local kind = now[id] and owner[id].steps[id].type
-                    if (kind == "Pick Up" or kind == "Quest") and (not room or most + 1 < room) then early_ids = early_ids or {}; early_ids[id] = true end
+                    if (kind == "Pick Up" or kind == "Quest") and (free or most + 1 < room) then early_ids = early_ids or {}; early_ids[id] = true end
                 end
                 most = math.max(most, have + stop.peak)
                 have = have + stop.net

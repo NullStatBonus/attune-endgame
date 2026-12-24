@@ -96,6 +96,7 @@ lessons := {
 	"#38 low characters are left alone": "below level 50 nothing starts, and level 50 wakes the addon",
 	"#36 the deed ticks the step": "a step is ticked by the deed itself, not by the next plan",
 	"#37 a prepared order is followed": "a prepared order is followed, and whoever stands at an open stop does it first",
+	"#39 one visit for a shared kill": "a kill that more goals need than the order names is still done on the same visit",
 	"#39 prepared orders are whole": "every prepared order is whole: known kinds, no quest handed in before it is taken",
 	"#39 a level step hides no quests": "a level in the middle of a chain hides nothing before it",
 	"#36 a plan under way keeps new ticks": "a tick made while a plan is looking is kept",

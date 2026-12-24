@@ -189,6 +189,14 @@ test("a prepared order is followed, and whoever stands at an open stop does it f
     assert(some:find("1001") and some:find("1003 1002"), some)
     eq(refs { start = SW, order = R.Order("Q77 Q78") }, refs { start = SW }, "a map that knows none of the steps is left out")
 end)
+test("a kill that more goals need than the order names is still done on the same visit", function()
+    local function row(id, kind, where, ref) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = "0", STAGE = tostring(id) } end
+    local data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = { row(10, "Kill", "Blackrock Depths", 9001), row(20, "Kill", "Blackrock Depths", 9001), row(30, "Kill", "Blackrock Depths", 9001),
+        row(40, "Quest", "Burning Steppes", 1002), row(50, "Quest", "Winterspring", 1003),
+        { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10&20&30&40&50", STAGE = "60" } } }
+    local r = build(goals({ brd = true }, nil, { data = data }), nil, { start = SW, order = R.Order("K9001 K9001 Q1002 Q1003") })
+    eq(#r.stops, 3, "one visit"); eq(#r.stops[1].ids, 3, "all three")
+end)
 test("every prepared order is whole: known kinds, no quest handed in before it is taken", function()
     for _, side in ipairs { "Alliance", "Horde" } do for _, persona in ipairs { "completionist", "raider", "dungeon", "trailblazer" } do
         local text = ns.Orders[side][persona]
