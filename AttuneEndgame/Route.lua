@@ -54,6 +54,9 @@ function R.Time(route, travel, start, budget)
         stop.number = i
         stop.legs = travel.Legs(at, stop.place.at, stop.place.name, state)
         stop.travel = travel.Go(at, stop.place.at, state)
+        -- How long is left to wait after an earlier stop depends on how long that stop takes. Only the first wait is known.
+        local wait = i > 1 and stop.legs[1]
+        if wait and wait.kind == "wait" then wait.guess = true; stop.travel = stop.travel - wait.secs end
         state.clock = state.clock + stop.work -- cooldowns run on during quests and dungeons
         road = road + stop.travel
         stop.road = road

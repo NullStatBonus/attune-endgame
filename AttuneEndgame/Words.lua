@@ -110,6 +110,7 @@ end
 
 function W.Leg(leg)
     local to = leg.name or "?"
+    if leg.guess then return L["Wait for %s if it is not ready yet"]:format(leg.tool or to) end
     if leg.kind == "wait" then return L["Wait %s for %s. Still faster than travelling."]:format(W.Time(leg.secs), leg.tool or to) end
     if leg.kind == "teleport" then return L["Use %s to %s"]:format(leg.tool or L["your teleport"], to) end
     if leg.kind == "fly" then return L["Fly to %s"]:format(to) end

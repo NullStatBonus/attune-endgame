@@ -35,7 +35,7 @@ The addon SHALL compare the rides of the current trip with their estimates. Only
 - **THEN** later rides are estimated a fifth longer, and flights are not
 
 ### Requirement: Measured times replace estimates carefully
-The addon SHALL use the middle of the last nine times. The built-in estimate SHALL count as one of them until there are three. The length of quests and dungeon runs SHALL be used to choose the order of the stops and to tell which cooldowns are over by then, and SHALL NOT be part of a total. The times SHALL be kept for the account.
+The addon SHALL use the middle of the last nine times. The built-in estimate SHALL count as one of them until there are three. The length of quests and dungeon runs SHALL be used to choose the order of the stops and to tell which cooldowns are over by then, and SHALL NOT be shown or be part of a total. A wait for a cooldown at a later stop depends on them, so it SHALL be named without a time. The times SHALL be kept for the account.
 
 #### Scenario: One long run
 - **WHEN** three runs took about an hour and the fourth took five

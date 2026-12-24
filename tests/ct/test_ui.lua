@@ -407,6 +407,12 @@ ct.test("items to craft or buy are named with what is in the bags, and the bank 
     E.Refresh = refresh
 end)
 
+ct.test("a wait names its time only when it is known", { failOnError = true }, function(ctx)
+    local W = stage(ctx).Words
+    ctx.eq(W.Leg({ kind = "wait", secs = 300, tool = "Hearthstone" }), "Wait 5 min for Hearthstone. Still faster than travelling.")
+    ctx.eq(W.Leg({ kind = "wait", secs = 300, tool = "Hearthstone", guess = true }), "Wait for Hearthstone if it is not ready yet")
+end)
+
 ct.test("the shopping list says what to buy, where it is, and what it is for", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local A, E, U, W = ns.Adapter, ns.Engine, ns.UI, ns.Words
