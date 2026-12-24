@@ -1,0 +1,3 @@
+- [x] Events and the distance check
+- [x] Rest below level 50
+- [x] Tests, guardrails, guide and changelog

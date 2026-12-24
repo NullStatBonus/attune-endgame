@@ -96,6 +96,7 @@ end
 -- trip: { key, legs, now, since, there } or nil. fresh: the way from here, where the player is now. clock: seconds, any clock.
 T.ABOARD = 600 -- seconds a player may be at sea or wait at a dock without falling back to the walk before it
 T.ARRIVED = 600 -- yards from where a ride ends that prove it was taken
+T.STAY = 60 -- yards the player may move from where they were seen to arrive, before the walk comes back
 local CROSSING = { boat = true, zeppelin = true, tram = true }
 function T.Follow(trip, key, fresh, clock, here)
     local legs = {}
@@ -108,6 +109,10 @@ function T.Follow(trip, key, fresh, clock, here)
         local old = trip.legs[at + i - 1]
         if not old and legs[i].kind ~= "walk" or old and (old.kind ~= legs[i].kind or old.name ~= legs[i].name) then at = -1; break end
     end
+    -- Talking to the right person proves the arrival, also where the known place is a little off.
+    local met = trip and trip.met and here and T.Distance(trip.met, here) < T.STAY
+    if trip and not met then trip.met = nil end
+    if met and at >= 0 and at == trip.now - 1 then at = trip.now end
     local aboard = at >= 0 and CROSSING[trip.legs[trip.now].kind] and at == trip.now - 1 and clock - trip.since < T.ABOARD
     -- A ride that was left out was only taken when the player is where it ends.
     local ride
@@ -122,7 +127,7 @@ function T.Follow(trip, key, fresh, clock, here)
     for i, leg in ipairs(legs) do if trip.legs[#trip.legs - #legs + i] then trip.legs[#trip.legs - #legs + i] = leg end end -- the newest times
     -- Arrived. The walk only comes back when the player really leaves: no flipping at the edge.
     if trip.now == #trip.legs and last.kind == "walk" then
-        if last.secs < 5 then trip.there = true elseif last.secs > 20 then trip.there, trip.near = nil, nil end
+        if last.secs < 5 or met then trip.there = true elseif last.secs > 20 then trip.there, trip.near = nil, nil end
     else trip.there = nil end
     return trip
 end

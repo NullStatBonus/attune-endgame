@@ -239,7 +239,8 @@ function W.Lines(stop, brief)
         if (stop.goalCount or 1) > 1 then whom[#out] = W.For(stop, s) end
         if not now and not (trip and E.done[s.id]) then now = #out end
     end
-    return out, whom, now or 1
+    -- All done: stay at the last one until the new plan is there.
+    return out, whom, now or trip and #out or 1
 end
 
 -- The steps a goal still needs. Kept while the finished steps are the same table.

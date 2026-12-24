@@ -3,6 +3,7 @@ local frame=CreateFrame("Frame")
 local initialized
 function ns.Enable()
     if ns.enabled or not initialized then return end
+    if ns.Resting and ns.Resting() then return end
     for event in pairs(ns.events or {}) do frame:RegisterEvent(event) end
     ns.enabled=true
     ns.Start()

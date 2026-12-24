@@ -628,6 +628,54 @@ ct.test("nothing is planned from the air, and the tracker shows which step is do
     ctx.ok(E.planned ~= planned, "planned again after landing")
 end)
 
+ct.test("a step is ticked by the deed itself, not by the next plan", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local E, U, A = ns.Engine, ns.UI, ns.Adapter
+    A.flightPoints = function() end
+    local stop = E.route.stops[1]
+    -- A little away from the person, who stands elsewhere than the data says.
+    world.at = { 0, -4821 + 120, -1155 }
+    E.Retime(world.at); U.Refresh()
+    ctx.ok(U.hud.now:GetText():find("Go to", 1, true), U.hud.now:GetText())
+    A.talkingTo = function() return "Someone else" end
+    ctx.fire("GOSSIP_SHOW")
+    ctx.ok(U.hud.now:GetText():find("Go to", 1, true), "another person proves nothing")
+    A.talkingTo = function() return ns.Words.Name(stop) end
+    ctx.fire("QUEST_DETAIL")
+    ctx.ok(U.hud.now:GetText():find("Accept Quest 1001", 1, true), "talking is arriving: " .. U.hud.now:GetText())
+    ctx.advance(6)
+    ctx.ok(U.hud.now:GetText():find("Accept Quest 1001", 1, true), "it stays: " .. U.hud.now:GetText())
+    -- The quest is taken: ticked before the new plan is made.
+    local first
+    for _, id in ipairs(stop.ids) do first = first or id end
+    local refresh = E.Refresh
+    E.Refresh = function() end
+    A.onQuest = function(id) return id == 1001 end
+    E.events.QUEST_ACCEPTED(); ctx.advance(0.3)
+    ctx.ok(E.done[first], "ticked at once")
+    E.Refresh = refresh
+    -- An open flight map ends the walk to the flight master.
+    local function leg(kind, name, secs, to, at) return { kind = kind, name = name, secs = secs, to = to, at = at or world.at } end
+    stop = E.route.stops[1]
+    E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { leg("walk", "Here, Somewhere", 20, "fly", { 0, -4500, -1155 }), leg("fly", "There, Elsewhere", 90), leg("walk", "Smith", 40) } }
+    U.Refresh()
+    ctx.ok(U.hud.now:GetText():find("1. Go to the flight master at Here", 1, true), U.hud.now:GetText())
+    ctx.fire("TAXIMAP_OPENED", 0)
+    ctx.ok(U.hud.now:GetText():find("2. Fly to There", 1, true), "it says where to fly: " .. U.hud.now:GetText())
+end)
+
+ct.test("riding up to a place counts as arriving within seconds", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local U = ns.UI
+    local spot = ns.Engine.route.stops[1].place.at
+    world.at = { spot[1], spot[2] + 100, spot[3] }
+    ns.Engine.Retime(world.at); U.Refresh()
+    ctx.ok(U.hud.now:GetText():find("Go to", 1, true), U.hud.now:GetText())
+    world.at = { spot[1], spot[2] + 10, spot[3] }
+    ctx.fire("ZONE_CHANGED")
+    ctx.ok(U.hud.now:GetText():find("Accept Quest 1001", 1, true), U.hud.now:GetText())
+end)
+
 ct.test("a menu closes on its button and on a click outside", { failOnError = true }, function(ctx)
     local U = stage(ctx).UI
     U.Open("route")
