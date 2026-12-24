@@ -49,14 +49,6 @@ Attune Endgame plans one route through your level 60 attunements, keys, dungeon 
 - **Shopping list.** Every item and all the gold your route needs, and what is already in your bags and bank.
 - **Party needs.** Shows how many group members need the same dungeon or raid.
 
-![Five kinds of player](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/personas.jpg)
-
-![Choose what comes first](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/what-first.jpg)
-
-![Route window and tracker](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/route.jpg)
-
-![Dungeon checklist](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/dungeon-checklist.jpg)
-
 ### Getting started
 
 1. Install **Attune** and **Attune Endgame**.
@@ -83,7 +75,7 @@ Free and open source (MIT).
 
 ## Store images
 
-All in `docs/images/`. Upload the pictures in this order.
+All in `docs/images/`. Upload the pictures to the gallery in this order. The window pictures are only in the gallery, not in the description.
 
 | Use | File | Size |
 |---|---|---|
