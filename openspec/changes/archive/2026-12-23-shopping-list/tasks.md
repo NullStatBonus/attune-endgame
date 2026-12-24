@@ -1,0 +1,3 @@
+- [x] Collect the needs of all goals
+- [x] Tab, header, tracker text and command
+- [x] Tests, guide, commands and changelog

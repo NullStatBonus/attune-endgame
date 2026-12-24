@@ -74,7 +74,7 @@ end
 
 local function status()
     local r = E.route
-    ns.Say(E.problem and L["Attune's data could not be read."] or r and L["%d stops · about %s in total"]:format(#r.stops, ns.Words.Time(r.seconds)) or L["Finding the best route..."])
+    ns.Say(E.problem and L["Attune's data could not be read."] or r and L["%d stops · about %s of travel"]:format(#r.stops, ns.Words.Time(r.seconds)) or L["Finding the best route..."])
     for _, e in ipairs(ns.Instances) do ns.Say(("goal.%s = %s  (%s)"):format(e.key, E.Enabled(e) and "on" or "off", ns.Words.Goal(e))) end
     for key in pairs(ns.Settings.KEYS) do ns.Say(("%s = %s"):format(key, tostring(ns.Settings.Get(key)))) end
 end
@@ -88,6 +88,7 @@ local run = {
     [""] = function() ns.UI.Toggle() end,
     goals = function() ns.UI.Open("goals") end,
     done = function() ns.UI.Open("done") end,
+    shop = function() ns.UI.Open("shop") end,
     next = function()
         local s = E.route and E.route.stops[1]
         if not s then local a, b = ns.UI.Message(); ns.Say(a .. (b and " " .. b or "")); return end
@@ -104,7 +105,7 @@ local run = {
         local m = tonumber(rest)
         if not m or m < 0 then ns.Say("/aeg time <minutes>"); return end
         E.Budget(m > 0 and m or nil)
-        ns.Say(m > 0 and L["Planning for %s."]:format(ns.Words.Time(m * 60)) or L["No time limit."])
+        ns.Say(m > 0 and L["Planning for %s of travel."]:format(ns.Words.Time(m * 60)) or L["No travel limit."])
     end,
     times = function(rest)
         if rest == "clear" then askTimes(); return end

@@ -235,7 +235,7 @@ function U.DrawTracker()
                 local text, yes = W.Ready(route, stop)
                 ready = text and (yes and green(text) or amber(text))
             end
-            if stop.place.instance then where = L["%s · %s"]:format(where, W.Run(stop)) end
+            if stop.place.instance and W.Run(stop) then where = L["%s · %s"]:format(where, W.Run(stop)) end
             step = at
             now = lines[at] and L["%d. %s"]:format(at, lines[at])
             for i = math.max(1, at - 3), at - 1 do was = (was and was .. "\n" or "") .. TICK .. lines[i] end
@@ -244,7 +244,7 @@ function U.DrawTracker()
             if next then after = L["%s · Then: %s"]:format(after, W.Title(next)) end
         else
             late, stop = true, route.stops[1]
-            title, where = L["No more stops fit tonight."], L["Next would be: %s, %s."]:format(W.Title(stop), W.Time(stop.travel + stop.work))
+            title, where = L["No more stops fit your travel limit."], L["Next would be: %s, %s away."]:format(W.Title(stop), W.Time(stop.travel))
         end
     end
     local waiting = U.Waiting() and ns.LTTProvider(20, "NewLoading") ~= nil
@@ -255,7 +255,7 @@ function U.DrawTracker()
     h.first:SetShown(goal ~= nil); h.bar:SetShown(goal ~= nil); h.clear.frame:SetShown(goal ~= nil)
     if goal then
         h.first:ClearAllPoints(); h.first:SetPoint("TOPLEFT", 10, y); h.first:SetWidth(252)
-        h.first:SetText(L["First: %s"]:format(W.Goal(goal.entry)) .. (p.stops > 0 and " · " .. W.Left(p) or "") .. "\n" .. L["%d done · %d in your log · %d in all"]:format(p.done, p.log, p.all) .. " · " .. state(goal, p))
+        h.first:SetText(L["First: %s"]:format(W.Goal(goal.entry)) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") .. "\n" .. L["%d done · %d in your log · %d in all"]:format(p.done, p.log, p.all) .. " · " .. state(goal, p))
         h.clear.Refresh(24); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -4, y + 4)
         y = y - h.first:GetStringHeight() - 4
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p)
@@ -309,7 +309,7 @@ local function routeRows()
     end
     for i, stop in ipairs(not U.Message() and route.stops or {}) do
         local paint = stop.beyond and dim or i == 1 and gold or tostring
-        if stop.beyond and not late then late = true; rows[#rows + 1] = { id = "late", title = L["Does not fit tonight"], separator = true } end
+        if stop.beyond and not late then late = true; rows[#rows + 1] = { id = "late", title = L["Beyond your travel limit"], separator = true } end
         local where, ready, yes = W.Where(stop), nil, nil
         if not U.demo then ready, yes = W.Ready(route, stop) end
         if ready then where = yes and green(ready) or amber(ready) end
@@ -379,7 +379,8 @@ local function sheetRows()
     U.sheet = called
     local sheet = W.Sheet(route, chosen)
     local function head(id, text) rows[#rows + 1] = { id = id, title = text, separator = true } end
-    head("h1", L["%s · stop %d · %s"]:format(chosen.place.name, chosen.number, W.Run(chosen)))
+    local title = L["%s · stop %d"]:format(chosen.place.name, chosen.number)
+    head("h1", W.Run(chosen) and L["%s · %s"]:format(title, W.Run(chosen)) or title)
     if sheet.missed > 0 then rows[#rows + 1] = { id = "missed", title = amber(L["%d quests would be missed on this route."]:format(sheet.missed)) } end
     local function need(id, list, title)
         if #list > 0 then head(id, title) end
@@ -399,6 +400,59 @@ local function sheetRows()
             detail = heard < others and L["%d members do not share their needs"]:format(others - heard) or nil }
     end
     return rows
+end
+
+local function coins(copper) return math.floor((copper or 0) / 10000) end
+local function icon(id) return id and "|T" .. id .. ":18:18|t " or "" end
+local function shopRows()
+    local rows = {}
+    -- Also without a stop: missing gold can be what holds the rest up.
+    if U.demo or E.problem or not E.route then return rows end
+    local list = W.Shopping(E.route)
+    local function add(id, title, items, trailing)
+        if #items > 0 then rows[#rows + 1] = { id = id, title = title, separator = true } end
+        for _, n in ipairs(items) do
+            rows[#rows + 1] = { id = id .. n.ref, title = icon(A.itemIcon(n.ref)) .. W.Item(n.ref), detail = W.Use(n), trailing = trailing(n) }
+        end
+    end
+    local function count(n) return L["%d of %d"]:format(math.min(n.bags, n.count), n.count) end
+    add("bank", L["Take from your bank"], list.bank, function(n) return amber(L["%d in your bank"]:format(n.bank)) end)
+    local title = L["Buy at the auction house, craft or gather"]
+    if list.market then title = L["%s · %s · stop %d"]:format(title, W.Place(list.market), list.market.number) end
+    add("buy", title, list.buy, function(n) return amber(n.bank > 0 and L["%s, %d in your bank"]:format(count(n), n.bank) or count(n)) end)
+    if list.gold then
+        local n = list.gold
+        rows[#rows + 1] = { id = "gold", title = L["Gold"], separator = true }
+        rows[#rows + 1] = { id = "coins", title = icon("Interface\\Icons\\INV_Misc_Coin_01") .. L["%d gold"]:format(math.ceil(n.count / 10000)), detail = W.Use(n),
+            trailing = n.bags >= n.count and green(L["Ready"]) or amber(L["You have %d"]:format(coins(n.bags))) }
+    end
+    add("ready", L["Ready in your bags"], list.ready, function(n) return green(count(n)) end)
+    return rows
+end
+-- The header: what is missing, and before which stop.
+local function shopText()
+    local list = W.Shopping(E.route)
+    -- Items that can stand in for each other are one thing to get.
+    local function things(rows)
+        local n, choice = 0, 0
+        for _, row in ipairs(rows) do if row.choice then choice = 1 else n = n + 1 end end
+        return n + choice
+    end
+    local buy, bank, purse = things(list.buy), things(list.bank), list.gold
+    local poor = purse and purse.bags < purse.count
+    if buy + bank + #list.ready == 0 and not purse then return L["Shopping list"], L["Your route needs no items or gold."] end
+    local parts, line = {}, nil
+    if buy > 0 then parts[1] = buy == 1 and L["1 thing to buy"] or L["%d things to buy"]:format(buy) end
+    if bank > 0 then parts[#parts + 1] = L["%d in your bank"]:format(bank) end
+    if #parts == 0 and poor then parts[1] = L["Not enough gold"] end
+    if #parts == 0 then line = green(L["Ready to leave town"])
+    elseif list.before then line = amber(L["Get it before stop %d"]:format(list.before)) end
+    if purse then
+        local text = L["%d gold needed, you have %d"]:format(math.ceil(purse.count / 10000), coins(purse.bags))
+        text = poor and amber(text) or text
+        line = line and line .. " · " .. text or text
+    end
+    return #parts > 0 and table.concat(parts, ", ") or L["You have everything"], line or amber(L["Not needed on the route yet"])
 end
 
 -- With U.query only the steps that have that text, and the goals they belong to.
@@ -461,8 +515,8 @@ local function gateText()
     return #out > 0 and L["Waiting on"] .. "\n" .. table.concat(out, "\n") or ""
 end
 
-local EMPTY = { sheet = L["No dungeon on your route."], done = L["Nothing finished yet."], route = L["No stops left."] }
-local SOURCE = { route = routeRows, sheet = sheetRows, done = doneRows }
+local EMPTY = { shop = L["Nothing to buy or bring."], sheet = L["No dungeon on your route."], done = L["Nothing finished yet."], route = L["No stops left."] }
+local SOURCE = { route = routeRows, sheet = sheetRows, shop = shopRows, done = doneRows }
 
 local function pick(id)
     id = tostring(id)
@@ -486,7 +540,7 @@ end
 
 local KIND = { key = L["Key"], dungeon = L["Dungeon"], raid = L["Attunement"], extra = L["Optional"] }
 local COLUMNS = { { id = "goal", title = L["Goal"], weight = 3, sortable = true }, { id = "quests", title = L["Quests"], weight = 3.6, sortable = true },
-    { id = "left", title = L["Time left"], weight = 1.8, sortable = true }, { id = "status", title = L["Status"], weight = 2.9, sortable = true } }
+    { id = "left", title = L["Travel left"], weight = 1.8, sortable = true }, { id = "status", title = L["Status"], weight = 2.9, sortable = true } }
 function U.GoalRows()
     local rows, route = {}, E.route
     local function add(goal, dead)
@@ -608,10 +662,10 @@ local function newCard(body)
         run = function() if U.tab == "sheet" then openRuns() else U.picking = true; U.window.Refresh() end end }
     U.head = label(card, "GameFontNormal", 1, 0.82, 0)
     U.clear = control { kind = "button", title = L["Clear"], tip = L["Back to the best route"], width = 64, minWidth = 50, run = function() U.Choose(nil) end }
-    U.time = control { kind = "dropdown", width = 140, choices = { { id = "0", title = L["No time limit"] }, { id = "60", title = L["1 hour"] },
+    U.time = control { kind = "dropdown", width = 150, choices = { { id = "0", title = L["No travel limit"] }, { id = "60", title = L["1 hour"] },
         { id = "120", title = L["2 hours"] }, { id = "180", title = L["3 hours"] } },
         get = function() return tostring((E.budget or 0) / 60) end,
-        format = function() return E.budget and W.Time(E.budget) or L["No time limit"] end, set = function(id) E.Budget(id ~= "0" and tonumber(id) or nil) end }
+        format = function() return E.budget and L["%s travel"]:format(W.Time(E.budget)) or L["No travel limit"] end, set = function(id) E.Budget(id ~= "0" and tonumber(id) or nil) end }
     if U.time.menu then closeOutside(U.time.menu, function() return U.time.frame end) end
     U.filter = control { kind = "button", title = L["Filters"], width = 104, minWidth = 60, indicator = true, selected = function() return E.Filtered() end, run = openFilters }
     U.back = control { kind = "button", title = L["Back"], width = 64, minWidth = 50, run = function() U.picking = nil; U.window.Refresh() end }
@@ -643,6 +697,11 @@ local function cardText(screen)
         return L["Completed"], false, E.problem and L["Progress is unavailable while Attune cannot be read. Nothing was lost."]
             or L["%d steps finished, including those from before you installed the addon."]:format((select(2, doneRows())))
     end
+    if screen == "shop" then
+        if U.demo or E.problem or not E.route then return L["Shopping list"], false, problem or "" end
+        local head, line = shopText()
+        return head, false, line
+    end
     if screen == "sheet" then
         local run = not problem and not U.demo and checked()
         if not run then return L["Dungeon checklist"], false, problem or L["No dungeon on your route."] end
@@ -656,14 +715,14 @@ local function cardText(screen)
     local name = goal and L["%s first"]:format(W.Goal(goal.entry)) or L["Best route"]
     if problem then return name, true, problem end
     local route, lines = U.Route(), {}
-    if goal then lines[1] = STATS:format(p.done, p.log, p.all) .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. W.Left(p) or "") end
+    if goal then lines[1] = STATS:format(p.done, p.log, p.all) .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") end
     if E.budget and not U.demo then
-        local fit, last = 0, 0
-        for _, s in ipairs(route.stops) do if s.beyond then break end; fit, last = fit + 1, s.finish end
-        lines[#lines + 1] = fit > 0 and gold(L["%d of %d stops fit in %s"]:format(fit, #route.stops, W.Time(E.budget))) .. " " .. L["· done in about %s"]:format(W.Time(last))
-            or gold(L["No stop fits in %s"]:format(W.Time(E.budget)))
+        local fit = 0
+        for _, s in ipairs(route.stops) do if s.beyond then break end; fit = fit + 1 end
+        lines[#lines + 1] = fit > 0 and gold(L["%d of %d stops fit in %s of travel"]:format(fit, #route.stops, W.Time(E.budget)))
+            or gold(L["No stop fits in %s of travel"]:format(W.Time(E.budget)))
     elseif not goal then
-        local text = L["%d stops · about %s in total"]:format(#route.stops, W.Time(route.seconds))
+        local text = L["%d stops · about %s of travel"]:format(#route.stops, W.Time(route.seconds))
         lines[1] = route.more and L["The first %s"]:format(text) .. " " .. L["· more after that"] or text
     end
     if route.stranded then lines[#lines + 1] = amber(L["More stops are across the sea. Boats and zeppelins are off."]) end
@@ -695,7 +754,7 @@ local function drawCard(body, width, y, screen)
             U.filter.SetText(n > 0 and L["Filters (%d)"]:format(n) or L["Filters"])
             put(U.filter, 104)
         end
-        put(U.time, 140)
+        put(U.time, 150)
     end
     local narrow = screen == "route" and width < 460
     if screen == "route" and not narrow then buttons() elseif screen == "table" then put(U.back, 64, "left"); put(U.best, 110) elseif screen == "done" then put(U.search, math.min(200, width / 2)) end
@@ -751,7 +810,7 @@ end
 local function render(body, width, _, height)
     local l = lib(17, "NewControl", "NewTracker", "NewForm")
     if not U.tabs then
-        U.tabs = assert(l.NewControl(body, { kind = "tabs", tabStyle = "underline", choices = { { id = "route", title = L["Route"] }, { id = "sheet", title = L["Dungeon checklist"] },
+        U.tabs = assert(l.NewControl(body, { kind = "tabs", tabStyle = "underline", choices = { { id = "route", title = L["Route"] }, { id = "sheet", title = L["Dungeon checklist"] }, { id = "shop", title = L["Shopping list"] },
             { id = "goals", title = L["Goals"] }, { id = "done", title = L["Completed"] } }, get = function() return U.tab end, set = function(id)
                 -- The checklist opens at the dungeon stop that is open on the Route tab, or at the next one.
                 local stop, i = opened()
@@ -820,8 +879,12 @@ function U.Open(tab)
     w.Open(); w.Refresh(); U.Look(); U.CoverWindow()
     ns.Log("window: %s tab", U.tab)
 end
+-- The shopping list shows the purse, which changes more often than the route.
+function U.Coins()
+    if U.tab == "shop" and U.window and U.window.frame:IsShown() then U.window.Refresh() end
+end
 function U.CoverWindow()
-    if U.window and U.window.frame:IsShown() then U.Cover("route", U.window.body, U.Waiting() and (U.tab == "route" or U.tab == "sheet")) end
+    if U.window and U.window.frame:IsShown() then U.Cover("route", U.window.body, U.Waiting() and (U.tab == "route" or U.tab == "sheet" or U.tab == "shop")) end
 end
 -- The game sets its final scale after login. Places worked out before that would be wrong.
 function U.Rescaled()
@@ -901,7 +964,7 @@ end
 
 -- A safe sample. It changes no setting, step or waypoint.
 function U.Demo()
-    U.demo = { seconds = 9000, blocked = {}, stops = {
+    U.demo = { seconds = 720, blocked = {}, stops = {
         { number = 1, key = "demo1", place = { name = L["Ironforge"], zone = L["Ironforge"] }, steps = { { type = "Click", text = L["the sample map"], needs = {} } }, goals = { brd = true }, travel = 120, work = 60, lines = { L["Speak with the sample guide"], L["Accept two sample quests"] } },
         { number = 2, key = "demo2", place = { name = W.Goal(ns.Instances[2]), instance = ns.Instances[2] }, steps = {}, goals = { brd = true }, travel = 600, work = 5400, lines = { L["Go to %s"]:format(L["Blackrock Mountain"]), L["Finish the sample run"] } } } }
     U.open = nil

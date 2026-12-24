@@ -33,7 +33,7 @@ Attune Endgame plans a route through your level 60 attunements, dungeons, raids,
 - **Travel-aware planning.** Estimates travel using your mount speed, discovered flight points, boats, zeppelins, the Deeprun Tram, and teleports (hearthstone, class teleports, and owned teleport items) with their real cooldowns.
 - **On-screen tracker and full route window.** The tracker shows the current stop, coordinates when exact, which goals the stop serves, the first step, and what comes next. Click the map icon or type `/aeg` to open the full route, dungeon checklists, goals, and completed steps.
 - **Dungeon checklists.** Lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns when needed quests would be missed.
-- **Flexible controls.** Toggle individual dungeons, raids, keys, and optional chains. Snooze stops, put one goal first, or set a session time limit.
+- **Flexible controls.** Toggle individual dungeons, raids, keys, and optional chains. Snooze stops, put one goal first, or set a travel limit.
 - **Waypoints.** Works with TomTom, WaypointUI, or the game's own map waypoint, and restores your own map pin when done.
 - **Party needs.** Optionally shares only which dungeons and raids you still need with your group and displays the group count on the dungeon checklist.
 - **Configurable UI.** Movable, scalable, dimmable tracker, optional toast notifications, minimap button (can be hidden), optional open-at-login setting, and profiles.
@@ -50,9 +50,9 @@ See the [Player Guide](https://github.com/NullStatBonus/attune-endgame/blob/main
 
 ### Good to know
 
-- The route is a good estimate, not a proven shortest path. Dungeon, quest, and travel times are averages.
+- The route is a good estimate, not a proven shortest path. Totals are travel time only.
 - At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
-- The time limit resets at login or `/reload` and does not count down.
+- The travel limit resets at login or `/reload` and does not count down.
 - Party sharing sends only which dungeons and raids you still need, with no character name, progress detail, or location.
 - The minimap button and opening the route window at login are both configurable under **Settings > Home**.
 - Need help? Type `/aeg debug on`, repeat the problem, then type `/aeg log` and open an issue on [GitHub Issues](https://github.com/NullStatBonus/attune-endgame/issues).

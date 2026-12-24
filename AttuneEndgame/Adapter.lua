@@ -57,6 +57,8 @@ function A.itemCount(id) return call("GetItemCount", from(C_Item, "GetItemCount"
 function A.inBags(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id) end
 function A.itemName(id) return (call("GetItemInfo", from(C_Item, "GetItemInfo") or GetItemInfo, id)) end
 
+function A.itemIcon(id) return call("GetItemIconByID", from(C_Item, "GetItemIconByID") or GetItemIcon, id) end
+
 local names = {}
 function A.npcName(id)
     if names[id] then return names[id] end

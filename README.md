@@ -18,7 +18,8 @@ Attune Endgame is currently released for **WoW Forever**. Classic Era support is
 - **Tracker and route window.** A movable on-screen tracker shows your current stop, coordinates when exact, which goals the stop serves, the steps you finished, the current one, and what comes next. Click the map icon on the tracker or type `/aeg` to open the full route window.
 - **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. It lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns if quests would be missed.
 - **Waypoints.** The addon points to the next place you must walk to using TomTom, WaypointUI, or the game's own map waypoint. Your own map pin is restored when the route no longer needs it.
-- **Route control.** Turn individual dungeons, raids, keys, and optional chains on or off. Snooze stops, put one goal first, or set a time limit for your session.
+- **Shopping list.** Every item and all the gold your route needs, with what is in your bags and your bank, and the stop that needs it.
+- **Route control.** Turn individual dungeons, raids, keys, and optional chains on or off. Snooze stops, put one goal first, or set a travel limit for your session.
 - **Party needs.** In a group, the addon shares only which dungeons and raids you still need and shows on the dungeon checklist how many group members need the same place.
 
 ## Quick start
@@ -34,9 +35,9 @@ Click the minimap button to open or close the route window, right-click it for s
 
 - **Attune is required.** Attune Endgame reads quest chains, quest givers, and completion marks from Attune while the game runs. No Attune code or data is bundled.
 - **WoW Forever only for now.** Classic Era is on the backlog and is not released yet.
-- **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Dungeon and riding times are averages until the addon has measured your own; quest times are averages.
+- **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. All totals are travel time only: how long quests take is not known, so the addon does not guess. A dungeon shows a run time once three of your own runs are measured.
 - **Flight points.** At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
-- **Time limits.** A time limit marks stops that do not fit tonight. It resets at login or `/reload` and does not count down as time passes.
+- **Travel limit.** The limit counts travel only and marks the stops beyond it. Leave room for quests and dungeon runs. It resets at login or `/reload` and does not count down as time passes.
 - **Party sharing.** Party sharing sends only the list of dungeons and raids you still need, with no character name, progress detail, or location. You can turn it off in settings.
 - **Approximate locations.** When only the zone of a step is known, the waypoint marks the area and the step says so.
 - **Unopened raids.** Raids that are not open yet are listed under Goals and join your route when an update opens them.

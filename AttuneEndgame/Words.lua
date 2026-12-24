@@ -11,10 +11,9 @@ function W.Time(secs)
     return L["%d h %d min"]:format(math.floor(m / 60), m % 60)
 end
 
--- How long a dungeon takes, and whether that is the player's own time.
+-- How long a dungeon takes, once the player's own runs tell. nil before: a guess is worse than nothing.
 function W.Run(stop)
     if (stop.runs or 0) >= ns.Learn.SURE then return L["%s run, from your last %d"]:format(W.Time(stop.work), stop.runs) end
-    return L["about %s for a run"]:format(W.Time(stop.work))
 end
 -- Everything the addon learned about times, a line each.
 function W.Times()
@@ -22,7 +21,8 @@ function W.Times()
     for _, e in ipairs(ns.Instances) do
         local own = runs[e.key]
         if own then
-            out[#out + 1] = (own[2] >= ns.Learn.SURE and L["%s: %s, runs measured: %d"] or L["%s: %s, still mixed with the estimate, runs measured: %d"]):format(W.Goal(e), W.Time(own[1]), own[2])
+            out[#out + 1] = own[2] >= ns.Learn.SURE and L["%s: %s, runs measured: %d"]:format(W.Goal(e), W.Time(own[1]), own[2])
+                or L["%s: %d of %d runs measured"]:format(W.Goal(e), own[2], ns.Learn.SURE)
         end
     end
     local roads, count = ns.Engine.Roads()
@@ -110,6 +110,7 @@ end
 
 function W.Leg(leg)
     local to = leg.name or "?"
+    if leg.guess then return L["Wait for %s if it is not ready yet"]:format(leg.tool or to) end
     if leg.kind == "wait" then return L["Wait %s for %s. Still faster than travelling."]:format(W.Time(leg.secs), leg.tool or to) end
     if leg.kind == "teleport" then return L["Use %s to %s"]:format(leg.tool or L["your teleport"], to) end
     if leg.kind == "fly" then return L["Fly to %s"]:format(to) end
@@ -208,7 +209,7 @@ function W.Lines(stop, brief)
         if legs[1].secs < 5 then W.at = stop.key elseif legs[1].secs > 20 and W.at == stop.key then W.at = nil end
     end
     for i, leg in ipairs(legs) do
-        local show = leg.secs >= 5 and not (#legs == 1 and stop.number == 1 and W.at == stop.key)
+        local show = (leg.guess or leg.secs >= 5) and not (#legs == 1 and stop.number == 1 and W.at == stop.key)
         if trip then show = not trip.near or i < #legs end
         if show then
             out[#out + 1] = i == #legs and leg.kind == "walk" and W.Go(stop, leg, brief) or W.Leg(leg)
@@ -218,7 +219,7 @@ function W.Lines(stop, brief)
     local area = stop.approximate and not stop.place.instance and not brief and L["The waypoint marks the area, not the exact spot"]
     if area and #out > 0 then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
     for _, s in ipairs(steps) do
-        out[#out + 1] = W.Step(s)
+        out[#out + 1] = brief and s.goods and W.Buy(s) or W.Step(s)
         -- Every step names its own person and place, whatever the line above leads to.
         local own = { place = s.place }
         if not brief and s.place and not s.place.instance and not s.goods and s.type ~= "Work" and not doubt(s) and s.place.name ~= W.Place(own) then
@@ -265,7 +266,7 @@ function W.Progress(goal, route)
     local p, quests, order, at = { all = 0, done = 0, log = 0, collect = 0, slept = 0, stops = 0, secs = 0 }, {}, {}, where(route)
     for i, stop in ipairs(route.stops) do
         if stop.goals[goal.key] then
-            p.stops, p.secs = p.stops + 1, p.secs + stop.travel + stop.work
+            p.stops, p.secs = p.stops + 1, p.secs + stop.travel
             if stop.place.instance and not p.run then p.run, p.at = stop, i end
         end
     end
@@ -304,7 +305,7 @@ function W.Progress(goal, route)
     return p
 end
 
--- The time and the stops left, in words. "Over" when the route ends before the goal does.
+-- The travel time and the stops left, in words. "Over" when the route ends before the goal does.
 function W.Left(p)
     if p.stops == 0 then return "", "" end
     if p.cut then return L["over %s"]:format(W.Time(p.secs)), L["%d+ stops"]:format(p.stops) end
@@ -367,6 +368,96 @@ function W.Ready(route, stop)
     if missed > 0 then return L["%d quests for this run would be missed"]:format(missed), false, got end
     if log > 0 then return L["Ready to enter: %d quests in your log"]:format(log), true, got end
     return L["Ready to enter: nothing to collect first"], true, got
+end
+
+-- What the open steps of the goals need from the auction house, a profession or the purse, and the first stop that needs it.
+-- Kept until the next plan: the tracker asks for it often.
+local asked = {}
+local function demand(route)
+    local E = ns.Engine
+    if asked.route == route and asked.active == E.active and asked.done == E.done then return asked.order end
+    local at, rows, order = where(route), {}, {}
+    for _, goal in ipairs(E.active or {}) do
+        local want = wanted(goal)
+        local function add(s, user, choice)
+            if not s.goods and s.type ~= "Gold" or not s.ref then return end
+            local key, quest = s.goods and s.ref or "gold", s.quest or user.ref
+            local row = rows[key]
+            if not row then
+                row = { ref = s.goods and s.ref or nil, count = 0, goal = goal.entry, quest = quest, uses = {}, choice = true }
+                rows[key] = row; order[#order + 1] = row
+            end
+            row.choice = row.choice and choice
+            -- Goals share quests, and several steps of one quest need the same items.
+            if not row.uses[quest or 0] then row.uses[quest or 0] = true; row.count = row.count + (s.goods and s.count or s.ref) end
+            local stop = at[user.id] or at[user.same]
+            if stop and (not row.stop or stop < row.stop) then row.stop, row.goal, row.quest = stop, goal.entry, quest end
+        end
+        local function needs(step, user, choice, seen)
+            -- Once one way of an either-or is there, the other ways are not needed.
+            local met = step.any and ns.Chains.Met(goal, step, E.done)
+            choice = choice or step.any and #step.needs > 1 and not met or false
+            for _, id in ipairs(step.needs) do
+                local s = goal.steps[id]
+                if s and not seen[id] and (not met or E.done[id] or s.type == "Spacer" and ns.Chains.Met(goal, s, E.done)) then
+                    seen[id] = true
+                    if s.type == "Spacer" then needs(s, user, choice, seen) else add(s, user, choice) end
+                end
+            end
+        end
+        for _, step in ipairs(goal.order) do
+            if want[step.id] and step.type ~= "Spacer" and not step.goods and not step.shut and not E.Hides(step) then
+                needs(step, step, false, {})
+                for _, id in ipairs(step.also or {}) do if goal.steps[id] then add(goal.steps[id], step, false) end end
+            end
+        end
+    end
+    table.sort(order, function(a, b)
+        local x, y = a.stop or math.huge, b.stop or math.huge
+        if x ~= y then return x < y end
+        return (a.ref or 0) < (b.ref or 0)
+    end)
+    asked = { route = route, active = E.active, done = E.done, order = order, rows = rows }
+    return order
+end
+
+-- bank, buy, ready: { ref, count, bags, bank, goal, quest, stop, choice }, choice when another item does as well.
+-- gold: the same with count and bags in copper, or nil. market: the auction house stop. before: the first stop that lacks something.
+function W.Shopping(route)
+    local out = { bank = {}, buy = {}, ready = {} }
+    for _, row in ipairs(demand(route)) do
+        row.bags = row.ref and (A.inBags(row.ref) or 0) or A.money() or 0
+        row.bank = row.ref and math.max(0, (A.itemCount(row.ref) or 0) - row.bags) or 0
+        local short = row.bags < row.count
+        if not row.ref then out.gold = row
+        else table.insert(not short and out.ready or row.bags + row.bank >= row.count and out.bank or out.buy, row) end
+        if short and row.stop and (not out.before or row.stop < out.before) then out.before = row.stop end
+    end
+    for _, stop in ipairs(route.stops) do if stop.place.market then out.market = out.market or stop end end
+    return out
+end
+-- How many of the item of this step all open quests need together.
+local function total(step)
+    local route = ns.Engine.route
+    if route then demand(route) end
+    local row = route and asked.rows[step.ref]
+    return math.max(step.count, row and row.count or 0), row and row.choice
+end
+-- The name, or the number until the game has loaded the name.
+function W.Item(id) return A.itemName(id) or L["item %d"]:format(id) end
+
+-- The same as W.Step for the tracker: how many to buy or to take from the bank.
+function W.Buy(step)
+    local item, bags, all, count, choice = W.Item(step.ref), A.inBags(step.ref) or 0, A.itemCount(step.ref) or 0, total(step)
+    if bags >= count then return W.Step(step) end
+    local text = all >= count and L["Take %d %s from your bank"]:format(count - bags, item) or L["Buy %d %s"]:format(count - all, item)
+    return choice and L["%s, one of several ways"]:format(text) or text
+end
+function W.Use(row)
+    local quest = row.quest and A.questName(row.quest)
+    local what = quest and L["%s: %s"]:format(W.Goal(row.goal), quest) or W.Goal(row.goal)
+    if row.choice then what = L["%s · one of several ways"]:format(what) end
+    return row.stop and L["%s · needed at stop %d"]:format(what, row.stop) or L["%s · not on the route yet"]:format(what)
 end
 
 -- What a dungeon run needs: quests to collect, things to bring, and the tasks inside.

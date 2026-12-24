@@ -212,8 +212,21 @@ test("a pinned goal comes first", function()
     assert(r.stops[1].goals.lbrs and r.stops[2].goals.lbrs)
 end)
 test("a budget marks the stops that do not fit", function()
-    local r = build(goals { brd = true }, nil, { budget = 900 })
+    local all_of_it = build(goals { brd = true }).seconds
+    local r = build(goals { brd = true }, nil, { budget = all_of_it - 1 })
     eq(r.stops[1].beyond, false); eq(r.stops[#r.stops].beyond, true)
+end)
+test("shown times are travel alone, never a guess for quests or runs", function()
+    local r, road = build(goals { brd = true }), 0
+    for _, s in ipairs(r.stops) do road = road + s.travel; eq(s.road, road) end
+    eq(r.seconds, road)
+    -- A wait after an earlier stop hangs on the guess for that stop. The first one is the real cooldown.
+    local travel = { State = function() return { clock = 0 } end, Legs = function() return { { kind = "wait", secs = 300 }, { kind = "teleport", secs = 10 } } end,
+        Go = function(_, _, state) state.clock = state.clock + 310; return 310 end }
+    local two = { stops = { { place = {}, work = 5000 }, { place = {}, work = 5000 } } }
+    R.Time(two, travel, IF)
+    eq(two.stops[1].travel, 310); eq(two.stops[1].legs[1].guess, nil)
+    eq(two.stops[2].travel, 10); eq(two.stops[2].legs[1].guess, true); eq(two.seconds, 320)
 end)
 -- An invented set: quests for two dungeons, each taken from its own person and handed in inside.
 local function errands(list)

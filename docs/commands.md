@@ -13,12 +13,13 @@ Every setting can be changed in the settings window (`/aeg settings`) or with sl
 | `/aeg` | Opens or closes the route window. |
 | `/aeg next` | Prints the next stop and its numbered instructions in chat. |
 | `/aeg goals` | Opens the route window on the Goals tab. |
+| `/aeg shop` | Opens the route window on the Shopping list tab. |
 | `/aeg done` | Opens the route window on the Completed tab. |
 | `/aeg on <goal>` | Turns one goal on (for example, `/aeg on brd`). |
 | `/aeg off <goal>` | Turns one goal off (for example, `/aeg off brd`). |
 | `/aeg times` | Lists the dungeon and riding times measured on your own runs. |
 | `/aeg times clear` | Forgets the measured times, after a confirmation. |
-| `/aeg time <minutes>` | Sets a session time limit in minutes. Use `0` to remove the limit. |
+| `/aeg time <minutes>` | Sets how many minutes of travel to plan for. Use `0` to remove the limit. |
 | `/aeg settings [page]` | Opens settings, optionally on a specific page (`home`, `navigation`, `appearance`, `advanced`, `profiles`, or `about`). |
 | `/aeg status` | Prints the route summary, all goal keys and states, and all settings in chat. |
 | `/aeg get <key>` | Prints the current value of one setting or goal key. |

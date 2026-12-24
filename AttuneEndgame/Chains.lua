@@ -437,6 +437,7 @@ local function met(goal, step, done)
     end
     return count == #step.needs
 end
+C.Met = met
 -- The same, with the level, reputation and faction that the quest itself asks for.
 function C.Ready(goal, step, done)
     if step.shut then return false end

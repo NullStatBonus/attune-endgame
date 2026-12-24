@@ -32,7 +32,7 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 - **Quest log.** The planner counts the quests in your log along the route. It avoids going over the limit, and warns with the stop and the number of quests to drop or hand in first.
 - **Prerequisites and branches.** The planner respects chain order. When a chain finishes, or when one branch of an either-or choice is completed, the remaining branches drop off the route.
 - **Dungeon quests first.** The planner prefers to collect quests and items needed for a dungeon before routing the dungeon run itself.
-- **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Quest step times are averages, and so are dungeon and riding times until the addon has measured yours.
+- **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Totals are travel time only. How long quests take is not known, so the addon shows no time for them.
 - **Quests in the right order.** The route knows which quest must be handed in before another is offered, also where Attune leaves it out, and adds missing ones. A quest that only points you to another is mentioned in the step.
 - **Automatic updates.** The route plans again when you change zone, complete or pick up quests, change items, level up, gain reputation, learn flight points, bind your hearthstone, or move far enough from where it was planned. Short moves refresh only the travel times without reordering stops.
 - **In flight.** Nothing is planned from the air. The route goes on when you land. At a dock or at sea, the boat stays the current step.
@@ -45,7 +45,7 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 The planner compares walking or riding at your character's speed, discovered flight paths, boats, zeppelins, the Deeprun Tram, and teleports. Only transport your faction can use is considered.
 
 - **Flight points.** At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
-- **Your own times.** The addon measures your dungeon runs and rides. From three of each on, it plans with your times instead of its estimates. `/aeg times` lists the measured runs and rides. Flight and boat times are known and need no measuring.
+- **Your own times.** The addon measures your dungeon runs and rides. From three of each on, it plans with your times, and a dungeon stop shows how long your runs take. `/aeg times` lists the measured runs and rides. Flight and boat times are known and need no measuring.
 - **Boats and zeppelins.** Times include an average wait. If you turn **Boats and zeppelins** off under **Settings > Navigation**, the addon never routes across them and tells you if remaining stops are across the sea.
 - **Teleports.** Your hearthstone, class teleports, and owned teleport items are considered with their real cooldowns. Cooldowns carry forward along the planned route, so a teleport is not planned twice before it is ready. The route asks you to wait for a teleport only when waiting is still faster than travelling.
 - **Kept for a big saving.** The hearthstone is used only when it saves at least 5 minutes, so it is still ready for the long trip.
@@ -57,9 +57,9 @@ The planner compares walking or riding at your character's speed, discovered fli
 
 The on-screen tracker shows the current stop so you do not have to keep the full window open.
 
-- **What it shows.** It displays the numbered stop title, location (with coordinates when exact), which dungeons or raids the stop is for, estimated travel time (and run time for dungeons), the steps you just finished with a tick, the current step on a gold band, the step after it, the step count, and the next stop.
+- **What it shows.** It displays the numbered stop title, location (with coordinates when exact), which dungeons or raids the stop is for, estimated travel time (and your own run time for a dungeon, once three runs are measured), the steps you just finished with a tick, the current step on a gold band, the step after it, the step count, and the next stop.
 - **Quick icons.** Click the map icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
-- **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your time limit (with an **Add 1 hour** button).
+- **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your travel limit (with an **Add 1 hour** button).
 - **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.
 - **Toast notifications.** When enabled under **Settings > Home**, a short toast names the new next stop whenever it changes. Toasts never appear in combat.
 
@@ -67,7 +67,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 
 ## The route window
 
-Open the route window with `/aeg`, by clicking the minimap button, or by clicking the map icon on the tracker. The gear next to the close button opens the settings. It has four tabs, each with the same header: a title, a summary, and what you can change on that tab.
+Open the route window with `/aeg`, by clicking the minimap button, or by clicking the map icon on the tracker. The gear next to the close button opens the settings. It has five tabs, each with the same header: a title, a summary, and what you can change on that tab.
 
 ### Route
 
@@ -93,6 +93,17 @@ Shows a preparation checklist for a dungeon on your route. Click the dungeon's n
 - **Missed quests.** Warns if any needed quest is missing from the route before the dungeon stop.
 - **Your party.** When you are in a group and party sharing is on, shows how many group members also need the dungeon and how many do not share their needs.
 
+### Shopping list
+
+Shows every item and all the gold your enabled goals need, so you can get them before you leave town:
+
+- **Take from your bank.** You own enough, but not in your bags.
+- **Buy at the auction house, craft or gather.** With the auction house stop of your route, and how many you have.
+- **Gold.** What quests cost, and what you have.
+- **Ready in your bags.**
+
+Each item says which goal and quest need it, and at which stop. *One of several ways* means that another item does as well. *Not on the route yet* means that something else has to come first, such as a level, a reputation or a snoozed stop. The header says before which stop you need the missing things. Filters apply here too.
+
 ### Goals
 
 Lists all level 60 dungeons, raids, keys, and optional chains grouped by category.
@@ -112,8 +123,8 @@ Lists every finished step grouped by goal, including steps finished before you i
 Use the buttons on the Route tab or slash commands to overrule the planner:
 
 - **Snooze...** Sets the open stop aside for 1, 4, 8 or 24 hours. It returns by itself, or earlier if you bring it back. **Undo** at the top of the list takes the last snooze back.
-- **Goal first.** The title in the header, **Best route** or the goal you chose, opens a table of your goals: quests done, quests in your log, time left on the route, and what is next. Click a column to sort, and a row to put that goal first. The bar at the bottom of the header then shows the goal: gold is handed in, blue is in your log. **Clear** or **Best route** goes back to the best route.
-- **Time limit.** Use the dropdown on the Route tab (**No time limit**, **1 hour**, **2 hours**, **3 hours**) or `/aeg time <minutes>` (`0` removes the limit). The summary shows immediately how many stops fit, even in combat. Stops that do not fit are placed under **Does not fit tonight** rather than removed. The time limit resets at login or `/reload` and does not count down as time passes.
+- **Goal first.** The title in the header, **Best route** or the goal you chose, opens a table of your goals: quests done, quests in your log, travel left on the route, and what is next. Click a column to sort, and a row to put that goal first. The bar at the bottom of the header then shows the goal: gold is handed in, blue is in your log. **Clear** or **Best route** goes back to the best route.
+- **Travel limit.** The limit counts travel only, so leave room for quests and dungeon runs. Use the dropdown on the Route tab (**No travel limit**, **1 hour**, **2 hours**, **3 hours**) or `/aeg time <minutes>` (`0` removes the limit). The summary shows immediately how many stops fit, even in combat. Stops that do not fit are placed under **Beyond your travel limit** rather than removed. The limit resets at login or `/reload` and does not count down as time passes.
 
 ---
 

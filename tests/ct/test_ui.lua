@@ -208,7 +208,8 @@ ct.test("a time limit shows at once, also in combat", { failOnError = true }, fu
     ns.UI.time.buttons[1]:Click(); ctx.advance(0.1)
     ns.UI.time.menu.buttons[2]:Click()
     ctx.eq(ns.Engine.budget, 3600)
-    ctx.ok(ns.UI.sum:GetText():find("stops fit in 1 h", 1, true), ns.UI.sum:GetText())
+    ctx.ok(ns.UI.sum:GetText():find("stops fit in 1 h of travel", 1, true), ns.UI.sum:GetText())
+    ctx.slash("/aeg time 5")
     local late = false
     for _, row in ipairs(ns.UI.lists.route.items) do late = late or row.id == "late" end
     ctx.ok(late, "the list is divided")
@@ -406,12 +407,106 @@ ct.test("items to craft or buy are named with what is in the bags, and the bank 
     E.Refresh = refresh
 end)
 
+ct.test("a wait names its time only when it is known", { failOnError = true }, function(ctx)
+    local W = stage(ctx).Words
+    ctx.eq(W.Leg({ kind = "wait", secs = 300, tool = "Hearthstone" }), "Wait 5 min for Hearthstone. Still faster than travelling.")
+    ctx.eq(W.Leg({ kind = "wait", secs = 300, tool = "Hearthstone", guess = true }), "Wait for Hearthstone if it is not ready yet")
+    local later = { number = 2, key = "x", steps = {}, goals = {}, place = { name = "x" }, legs = { { kind = "wait", secs = 4, tool = "Hearthstone", guess = true }, { kind = "teleport", secs = 10, name = "Inn", tool = "Hearthstone" } } }
+    ctx.eq(W.Lines(later)[1], "Wait for Hearthstone if it is not ready yet")
+end)
+
+ct.test("the shopping list says what to buy, where it is, and what it is for", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local A, E, U, W = ns.Adapter, ns.Engine, ns.UI, ns.Words
+    ctx.slash("/aeg shop")
+    ctx.ok(U.head:GetText() == "Shopping list" and U.sum:GetText():find("no items or gold", 1, true), U.sum:GetText())
+    local bags, all, gold = {}, {}, 2120000
+    A.inBags = function(id) return bags[id] or 0 end
+    A.itemCount = function(id) return all[id] or 0 end
+    A.money = function() return gold end
+    -- Two goals share the first quest. The second one is not on the route yet, behind a spacer.
+    local function item(id, ref, count, quest) return { id = id, type = "Item", goods = "craft", ref = ref, count = count, quest = quest, same = "Item:" .. ref .. ":", needs = {} } end
+    local function goal(key, entry, list)
+        local g = { key = key, entry = entry, class = 1, order = list, steps = {} }
+        for _, s in ipairs(list) do g.steps[s.id] = s end
+        return g
+    end
+    local function first(id) return { id = id, type = "Turn In", ref = 5801, same = "Turn In:5801:", needs = {}, also = { "bar", "cash" } } end
+    local cash = { id = "cash", type = "Gold", ref = 150000, quest = 5801, same = "Gold:150000:", needs = {} }
+    local brd, lbrs = ns.Instances[2], ns.Instances[3]
+    local far = { id = "far", type = "Turn In", ref = 4201, same = "Turn In:4201:", needs = { "gap" } }
+    E.active = { goal("a", brd, { item("bar", 12359, 2, 5801), cash, first("one") }),
+        goal("b", lbrs, { item("bar", 12359, 2, 5801), cash, first("two"), item("herb", 8846, 4, 4201), { id = "gap", type = "Spacer", needs = { "herb" } }, far }) }
+    E.done = {}
+    E.route.stops[3].ids[#E.route.stops[3].ids + 1] = "one"
+    local list = W.Shopping(E.route)
+    ctx.eq(#list.buy, 2); ctx.eq(list.buy[1].ref, 12359); ctx.eq(list.buy[1].count, 2) -- once, though two goals want it
+    ctx.eq(list.buy[1].stop, 3); ctx.eq(list.buy[2].stop, nil); ctx.eq(list.before, 3); ctx.eq(list.gold.count, 150000)
+    U.window.Refresh()
+    local rows = shown(U.lists.shop.items)
+    ctx.eq(U.head:GetText(), "2 things to buy")
+    ctx.ok(U.sum:GetText():find("Get it before stop 3", 1, true) and U.sum:GetText():find("15 gold needed, you have 212", 1, true), U.sum:GetText())
+    ctx.ok(rows:find("Item 12359", 1, true) and rows:find("15 gold", 1, true), rows)
+    ctx.ok(U.lists.shop.items[2].detail:find("Quest 5801 · needed at stop 3", 1, true), U.lists.shop.items[2].detail)
+    ctx.ok(U.lists.shop.items[3].detail:find("not on the route yet", 1, true), U.lists.shop.items[3].detail)
+    -- One in the bags and one in the bank: nothing to buy, but not ready either.
+    bags[12359], all[12359], bags[8846], all[8846] = 1, 2, 4, 4
+    ctx.eq(W.Buy(E.active[1].order[1]), "Take 1 Item 12359 from your bank")
+    U.window.Refresh(); ctx.eq(U.head:GetText(), "1 in your bank")
+    all[12359] = 1; ctx.eq(W.Buy(E.active[1].order[1]), "Buy 1 Item 12359")
+    bags[12359], all[12359] = 2, 2
+    U.window.Refresh()
+    ctx.eq(U.head:GetText(), "You have everything"); ctx.ok(U.sum:GetText():find("Ready to leave town", 1, true), U.sum:GetText())
+    -- Missing gold shows also when it holds up the whole route.
+    gold = 30000; E.route.stops = {}
+    U.window.Refresh()
+    ctx.eq(U.head:GetText(), "Not enough gold"); ctx.ok(shown(U.lists.shop.items):find("15 gold", 1, true), "gold is listed")
+    -- A finished quest needs nothing any more.
+    E.done = { one = true, two = true, far = true }
+    ctx.eq(#W.Shopping(E.route).ready, 0); ctx.eq(W.Shopping(E.route).gold, nil)
+    -- Either of two items will do. With one of them in the bags the other is not needed.
+    local either = { id = "either", type = "Turn In", ref = 5001, same = "Turn In:5001:", any = true, needs = { "bar", "herb" } }
+    bags[8846], all[8846] = 0, 0
+    E.active, E.done = { goal("c", brd, { item("bar", 12359, 2), item("herb", 8846, 4), either }) }, {}
+    ctx.eq(#W.Shopping(E.route).ready, 1); ctx.eq(#W.Shopping(E.route).bank + #W.Shopping(E.route).buy, 1)
+    ctx.ok(W.Use(W.Shopping(E.route).ready[1]):find("one of several ways", 1, true), "a choice")
+    bags[12359], all[12359] = 0, 0
+    U.window.Refresh(); ctx.eq(U.head:GetText(), "1 thing to buy")
+    local at_market = { steps = E.active[1].order, goals = {}, legs = {}, place = { market = true, name = "the auction house" } }
+    ctx.ok(table.concat(W.Lines(at_market, true), "|"):find("Buy 2 Item 12359, one of several ways", 1, true), "the tracker says so")
+    -- The name comes later than the list.
+    local named = A.itemName
+    A.itemName = function() end
+    U.window.Refresh(); ctx.ok(shown(U.lists.shop.items):find("item 12359", 1, true), "the number stands in")
+    A.itemName = named
+    E.events.GET_ITEM_INFO_RECEIVED("GET_ITEM_INFO_RECEIVED", 12359)
+    ctx.ok(shown(U.lists.shop.items):find("Item 12359", 1, true), "then the name")
+    bags[12359], all[12359] = 2, 2
+    E.done = { bar = true }
+    ctx.eq(#W.Shopping(E.route).ready, 1); ctx.eq(#W.Shopping(E.route).bank + #W.Shopping(E.route).buy, 0)
+    -- Two quests that need two bars each: four, on the list and on the tracker.
+    local two = { id = "second", type = "Turn In", ref = 5002, same = "Turn In:5002:", needs = { "more" } }
+    E.active, E.done = { goal("d", brd, { item("bar", 12359, 2, 5801), first("one"), item("more", 12359, 2, 5002), two }) }, {}
+    ctx.eq(W.Shopping(E.route).buy[1].count, 4); ctx.eq(W.Buy(E.active[1].order[1]), "Buy 2 Item 12359")
+    -- What a filter hides is not on the list, and a sum that cannot be read is no error.
+    two.inside = true; ns.db.profile.where, E.done = "outside", {}
+    ctx.eq(W.Shopping(E.route).ready[1].count, 2)
+    ns.db.profile.where = "both"
+    E.active, E.done = { goal("e", brd, { { id = "cash", type = "Gold", same = "Gold:nil:", needs = {} }, first("one") }) }, {}
+    ctx.eq(W.Shopping(E.route).gold, nil)
+    -- The purse is read again with every coin while the list is open.
+    E.active, E.done, E.gold = { goal("f", brd, { cash, first("one") }) }, {}, {}
+    U.window.Refresh(); ctx.ok(U.sum:GetText():find("you have 3", 1, true), U.sum:GetText())
+    gold = 100000; E.events.PLAYER_MONEY()
+    ctx.ok(U.sum:GetText():find("you have 10", 1, true), U.sum:GetText())
+end)
+
 ct.test("the header card is on every screen, with the cog by the close button", { failOnError = true }, function(ctx)
     local ns, world = stage(ctx)
     local U = ns.UI
     world.quests[1001] = true; ns.Engine.Refresh("test"); ctx.advance(3)
     local least, most = 1000, 0
-    for _, screen in ipairs({ "route", "sheet", "goals", "done", "table" }) do
+    for _, screen in ipairs({ "route", "sheet", "shop", "goals", "done", "table" }) do
         U.Open(screen == "table" and "route" or screen)
         if screen == "table" then U.pick.buttons[1]:Click() end
         ctx.ok(U.card:IsShown(), screen)

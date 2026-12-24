@@ -28,11 +28,11 @@ The player SHALL be able to choose one goal to put before all others from a tabl
 - **THEN** its open steps come before the steps of other goals
 
 ### Requirement: Time limit
-The player SHALL be able to set the time they have. A new limit SHALL show at once, also in combat, with the number of stops that fit. Stops that do not fit SHALL be marked, not removed. The limit SHALL last until the next login or reload.
+The player SHALL be able to set how much travel time they have. The limit, the totals and the time left for a goal SHALL count travel only and SHALL say so. A new limit SHALL show at once, also in combat, with the number of stops that fit. Stops that do not fit SHALL be marked, not removed. The limit SHALL last until the next login or reload.
 
 #### Scenario: One hour
 - **WHEN** the limit is one hour
-- **THEN** later stops are under "Does not fit tonight"
+- **THEN** the stops after one hour of travel are under "Beyond your travel limit"
 
 ### Requirement: One header on every screen
 Route, Dungeon checklist, Goals, Completed and the goal table SHALL have the same header card, of nearly the same height. Its title SHALL switch the goal or the dungeon where there is one to switch. Filters SHALL be in one menu that stays open while the player chooses. While a filter is on, a line SHALL say what is hidden and offer to show all. Settings SHALL open from a gear next to the close button on every screen. Snooze SHALL show only on the Route tab.
