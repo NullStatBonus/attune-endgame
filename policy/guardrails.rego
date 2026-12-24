@@ -93,6 +93,7 @@ lessons := {
 	"#19 controls stay inside the window": "filters and the other controls stay inside the window",
 	"#20 quests that come before another": "a quest waits for the quest that must be handed in before it",
 	"#34 an update keeps the player's filters": "the intro opens once for someone new, and never after an update",
+	"#34 tips are not covered": "the tips of the tour lie on top of the windows",
 	"#34 the player's own filters win": "a persona is remembered, and a filter the player changes wins",
 	"#22 quests from a drop": "a quest from a drop is taken where the item drops, not from the one who takes it in",
 	"#22 a drop is killed, looted and used": "a quest from a drop says kill, loot and use",

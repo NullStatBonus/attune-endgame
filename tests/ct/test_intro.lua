@@ -130,6 +130,14 @@ ct.test("the intro fits a narrow window, and ends when the profile changes", { f
     ctx.ok(not I.Shown(), "seen is seen")
 end)
 
+ct.test("the tips of the tour lie on top of the windows", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.Intro.Stop(); ns.Intro.Tour()
+    ctx.eq(ns.UI.window.frame:GetFrameStrata(), "DIALOG")
+    ctx.eq(ns.Intro.tour.frame:GetFrameStrata(), "FULLSCREEN_DIALOG")
+    for _, b in pairs(ns.Intro.tour.buttons) do ctx.eq(b:GetFrameStrata(), "FULLSCREEN_DIALOG") end
+end)
+
 ct.test("settings show the persona and open the intro", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ns.Intro.Stop(); ns.Personas.Choose("raider")

@@ -222,21 +222,25 @@ function I.Tour()
             { id = "shop", target = U.tabs.buttons[3], title = L["Shopping list"], text = L["Items and gold for the whole route, so you get them before you leave town."] },
             { id = "filters", target = U.filter.frame, title = L["Filters"], text = L["Change what you see at any time. Your persona is here too, if you want another one."] },
         }
-        if hud then table.insert(steps, 1, { id = "tracker", target = hud, title = L["Your tracker"], text = L["It always shows the next step, and the waypoint leads you there. Done steps get a tick."] }) end
+        if hud then table.insert(steps, 1, { id = "tracker", target = hud, side = "LEFT", title = L["Your tracker"], text = L["It always shows the next step, and the waypoint leads you there. Done steps get a tick."] }) end
         local tour, at
         tour = assert(l.NewTutorial(U.window.frame, 320, steps, { back = L["Back"], skip = L["Skip"], next = L["Next"], finish = L["Done"] }, function(_, i)
             at, I.aim = i, steps[i].target
             if U.tab ~= "route" or U.picking then U.tab, U.picking = "route", nil; U.window.Refresh() end
             if not steps[i].target:IsVisible() then tour.Skip() end
         end))
+        -- LibThatThat puts the tip on the layer of its windows, where the lists of this window cover it.
+        tour.frame:SetFrameStrata("FULLSCREEN_DIALOG")
         U.window.frame:HookScript("OnHide", function() tour.Skip() end)
         if hud then hud:HookScript("OnHide", function() if at == 1 then tour.Skip() end end) end
         I.tours[id] = { tour = tour, steps = steps }
     end
-    -- Beside the tracker, on the side with room.
-    if hud then
-        local x, middle = hud:GetCenter(), UIParent:GetCenter()
-        I.tours[id].steps[1].side = x and middle and x * hud:GetEffectiveScale() < middle * UIParent:GetEffectiveScale() and "RIGHT" or "LEFT"
+    -- Beside the tracker and the list, on the side with room.
+    for _, s in ipairs(I.tours[id].steps) do
+        if s.side then
+            local x, middle = s.target:GetCenter(), UIParent:GetCenter()
+            s.side = x and middle and x * s.target:GetEffectiveScale() > middle * UIParent:GetEffectiveScale() and "LEFT" or "RIGHT"
+        end
     end
     I.tour = I.tours[id].tour
     I.tour.Start()

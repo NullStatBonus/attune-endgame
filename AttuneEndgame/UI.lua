@@ -764,9 +764,9 @@ local function drawCard(body, width, y, screen)
     local function buttons()
         if not U.demo then
             -- With a goal first there is less room, so the persona is left to the menu.
-            local n, who = #hiding(), not goal and width >= 520 and ns.Personas.Kept()
+            local n, who = #hiding(), not goal and width >= 540 and ns.Personas.Kept()
             U.filter.SetText(who and L["Filters: %s"]:format(who.name) or n > 0 and L["Filters (%d)"]:format(n) or L["Filters"])
-            put(U.filter, who and 190 or 104)
+            put(U.filter, who and 220 or 104)
         end
         put(U.time, 150)
     end
