@@ -531,12 +531,14 @@ function E.Arrive(who)
     local trip, stop, here = E.trip, E.route and E.route.stops[1], A.position()
     local leg = trip and trip.legs[trip.now]
     if not leg or not stop or not here or A.onTaxi() then return end
-    local calm = not E.running and not A.inCombat() -- new times cost more than a tick
+    -- New times cost more than a tick. A teleport is for E.Tick, which plans again.
+    local calm = not E.running and not A.inCombat() and not (E.last and ns.Travel.Distance(E.last, here) > E.JUMP)
     -- Walked off from the person without taking the ride or the quest: the walk comes back.
     if trip.met and ns.Travel.Distance(trip.met, here) >= ns.Travel.STAY then
         if calm then E.last = here; E.Retime(here); E.Aim(); changed() end
         return
     end
+    if who == "fly" and leg.kind == "fly" then trip.met = here end -- the trip began beside the flight master
     if leg.kind ~= "walk" or trip.there then return end
     local far, final = ns.Travel.Distance(here, leg.at), trip.now == #trip.legs
     local met = who and far < ns.Travel.ARRIVED and (who == "fly" and leg.to == "fly"

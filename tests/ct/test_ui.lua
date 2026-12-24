@@ -674,9 +674,14 @@ ct.test("a step is ticked by the deed itself, not by the next plan", { failOnErr
     local timed, retime, fight = 0, E.Retime, true
     E.Retime = function() timed = timed + 1 end
     A.inCombat = function() return fight end
+    E.trip.met = nil
+    ctx.fire("TAXIMAP_OPENED", 0); ctx.ok(E.trip.met, "also when the trip began beside the flight master")
+    E.last = { 0, world.at[2] + 9000, -1155 }
     world.at = { 0, world.at[2] + 80, -1155 }
     ctx.fire("ZONE_CHANGED"); ctx.eq(timed, 0, "a fight comes first")
     fight = false
+    ctx.fire("ZONE_CHANGED"); ctx.eq(timed, 0, "a teleport is left to the next look, which plans again")
+    E.last = world.at
     ctx.fire("ZONE_CHANGED"); ctx.eq(timed, 1, "the walk is looked at again")
     E.Retime = retime
 end)
