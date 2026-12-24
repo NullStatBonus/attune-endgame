@@ -8,7 +8,7 @@
 
 Attune Endgame plans a route through your level 60 attunements, dungeons, raids, and keys from where you stand. It is a companion addon for **Attune** (by CixiDelmont), which is required and installed separately.
 
-Attune Endgame is currently released for **WoW Forever**. Classic Era support is on the [roadmap](docs/roadmap.md) backlog.
+Attune Endgame is made for **WoW Forever**. It is not published yet: the first release is in the works. Classic Era support is on the [roadmap](docs/roadmap.md) backlog.
 
 ![A traveler looks along a lit road that leads past quests, travel and a dungeon to a raid gate](docs/images/core-experience.jpg)
 
@@ -46,7 +46,7 @@ Click the minimap button to open or close the route window, right-click it for s
 ## Good to know
 
 - **Attune is required.** Attune Endgame reads quest chains, quest givers, and completion marks from Attune while the game runs. No Attune code or data is bundled.
-- **WoW Forever only for now.** Classic Era is on the backlog and is not released yet.
+- **WoW Forever only for now.** Classic Era is on the backlog.
 - **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. All totals are travel time only: how long quests take is not known, so the addon does not guess. A dungeon shows a run time once three of your own runs are measured.
 - **Flight points.** At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.
 - **Travel limit.** The limit counts travel only and marks the stops beyond it. Leave room for quests and dungeon runs. It resets at login or `/reload` and does not count down as time passes.

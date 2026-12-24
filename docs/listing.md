@@ -101,6 +101,8 @@ The sites do not read this file. Paste the summary and description again when th
 
 ## Before the first release
 
+Take "It is not published yet" out of `README.md`.
+
 `AttuneEndgame_Vanilla.toc` declares `11509`, so the packager would also offer the addon for Classic Era. Take that file out of the package, or finish Classic Era support, before the first tag.
 
 The release workflow wants a tag equal to the version in both TOC files, so a Beta needs `-beta1` in both.
