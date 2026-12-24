@@ -3,6 +3,7 @@
 ## 0.6.0
 
 - New: **Shopping list.** A tab with every item and all the gold your route needs: what is in your bank, what to buy or craft, and what you already carry. Each item says what it is for and which stop needs it. `/aeg shop` opens it.
+- Changed: **Times are travel only.** Totals, the time left for a goal and the limit no longer include guesses for quests and dungeon runs. The time limit is now a travel limit. A dungeon shows a run time once three of your own runs are measured.
 - Changed: At the auction house the tracker says how many to buy, and what to take from your bank.
 
 ## 0.5.1

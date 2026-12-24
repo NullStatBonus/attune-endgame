@@ -212,8 +212,14 @@ test("a pinned goal comes first", function()
     assert(r.stops[1].goals.lbrs and r.stops[2].goals.lbrs)
 end)
 test("a budget marks the stops that do not fit", function()
-    local r = build(goals { brd = true }, nil, { budget = 900 })
+    local all_of_it = build(goals { brd = true }).seconds
+    local r = build(goals { brd = true }, nil, { budget = all_of_it - 1 })
     eq(r.stops[1].beyond, false); eq(r.stops[#r.stops].beyond, true)
+end)
+test("shown times are travel alone, never a guess for quests or runs", function()
+    local r, road = build(goals { brd = true }), 0
+    for _, s in ipairs(r.stops) do road = road + s.travel; eq(s.road, road) end
+    eq(r.seconds, road)
 end)
 -- An invented set: quests for two dungeons, each taken from its own person and handed in inside.
 local function errands(list)

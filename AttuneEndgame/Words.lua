@@ -11,10 +11,9 @@ function W.Time(secs)
     return L["%d h %d min"]:format(math.floor(m / 60), m % 60)
 end
 
--- How long a dungeon takes, and whether that is the player's own time.
+-- How long a dungeon takes, once the player's own runs tell. nil before: a guess is worse than nothing.
 function W.Run(stop)
     if (stop.runs or 0) >= ns.Learn.SURE then return L["%s run, from your last %d"]:format(W.Time(stop.work), stop.runs) end
-    return L["about %s for a run"]:format(W.Time(stop.work))
 end
 -- Everything the addon learned about times, a line each.
 function W.Times()
@@ -22,7 +21,8 @@ function W.Times()
     for _, e in ipairs(ns.Instances) do
         local own = runs[e.key]
         if own then
-            out[#out + 1] = (own[2] >= ns.Learn.SURE and L["%s: %s, runs measured: %d"] or L["%s: %s, still mixed with the estimate, runs measured: %d"]):format(W.Goal(e), W.Time(own[1]), own[2])
+            out[#out + 1] = own[2] >= ns.Learn.SURE and L["%s: %s, runs measured: %d"]:format(W.Goal(e), W.Time(own[1]), own[2])
+                or L["%s: %d of %d runs measured"]:format(W.Goal(e), own[2], ns.Learn.SURE)
         end
     end
     local roads, count = ns.Engine.Roads()
@@ -265,7 +265,7 @@ function W.Progress(goal, route)
     local p, quests, order, at = { all = 0, done = 0, log = 0, collect = 0, slept = 0, stops = 0, secs = 0 }, {}, {}, where(route)
     for i, stop in ipairs(route.stops) do
         if stop.goals[goal.key] then
-            p.stops, p.secs = p.stops + 1, p.secs + stop.travel + stop.work
+            p.stops, p.secs = p.stops + 1, p.secs + stop.travel
             if stop.place.instance and not p.run then p.run, p.at = stop, i end
         end
     end
@@ -304,7 +304,7 @@ function W.Progress(goal, route)
     return p
 end
 
--- The time and the stops left, in words. "Over" when the route ends before the goal does.
+-- The travel time and the stops left, in words. "Over" when the route ends before the goal does.
 function W.Left(p)
     if p.stops == 0 then return "", "" end
     if p.cut then return L["over %s"]:format(W.Time(p.secs)), L["%d+ stops"]:format(p.stops) end

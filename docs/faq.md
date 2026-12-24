@@ -26,7 +26,9 @@ Common questions, known limits, and how to report a problem.
 
 **Where do the quest places come from?** From [MetaForge](https://metaforge.app), and from your own hand-ins. If a place is wrong, please report the quest.
 
-**Why do dungeon or quest times not match my runs?** They start as averages. The addon measures your own dungeon runs and rides, and uses only your times once it has three of each. Flights and boats always take the same time, so those are known and not measured; only the wait at a dock is an average. Quest steps are still averages. Type `/aeg times` to see what it learned.
+**Why is there no time for quests?** Nobody publishes how long they take, and a poor guess is worse than none. All totals are travel time only.
+
+**Where does the time of a dungeon run come from?** Only from your own runs. The addon measures your own dungeon runs and rides, and uses only your times once it has three of each. Flights and boats always take the same time, so those are known and not measured; only the wait at a dock is an average. Type `/aeg times` to see what it learned.
 
 **Which dungeon runs are measured?** Runs of 10 minutes to 5 hours where at least half of the dungeon steps on your route got done, or where three bosses died. In Blackrock Spire only the steps count, because both halves share one map. Time away or logged out is left out.
 
@@ -40,9 +42,9 @@ Common questions, known limits, and how to report a problem.
 
 **Why are some raids listed under Goals with no steps on my route?** Raids that are not open yet are shown with a note and do not add steps until an update opens them. Some open raids (such as Barrow Deeps and Hyjal Summit) currently have no quest chains listed in Attune.
 
-## Time limits, snoozes, and waypoints
+## Travel limit, snoozes, and waypoints
 
-**Why did my time limit disappear after logging in or reloading?** The time limit is for your current session only. It resets at login or `/reload`, and it does not count down as time passes.
+**Why did my travel limit disappear after logging in or reloading?** The limit is for your current session only. It resets at login or `/reload`, and it does not count down as time passes.
 
 **How do I bring back a snoozed stop?** Click **Undo** at the top of the Route tab right after you snooze. Later, scroll to **Snoozed** at the bottom and click the stop. It also returns by itself when its time ends.
 

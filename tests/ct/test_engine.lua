@@ -78,6 +78,7 @@ ct.test("dungeon runs and trips are measured and used", { failOnError = true }, 
     ctx.eq(#W.Times(), 0)
     local function work() for _, s in ipairs(E.route.stops) do if s.place.instance and s.place.instance.key == "brd" and not s.talk then return s end end end
     local guess = work().work
+    ctx.eq(W.Run(work()), nil) -- no time is shown before it is measured
     for i = 1, 3 do
         inside, world.at = 230, nil
         ctx.advance(1500)

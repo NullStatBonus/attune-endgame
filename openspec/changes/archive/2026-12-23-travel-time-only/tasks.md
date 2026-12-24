@@ -1,0 +1,3 @@
+- [x] Count travel only
+- [x] Say so in every text
+- [x] Tests, guide and changelog

@@ -208,7 +208,8 @@ ct.test("a time limit shows at once, also in combat", { failOnError = true }, fu
     ns.UI.time.buttons[1]:Click(); ctx.advance(0.1)
     ns.UI.time.menu.buttons[2]:Click()
     ctx.eq(ns.Engine.budget, 3600)
-    ctx.ok(ns.UI.sum:GetText():find("stops fit in 1 h", 1, true), ns.UI.sum:GetText())
+    ctx.ok(ns.UI.sum:GetText():find("stops fit in 1 h of travel", 1, true), ns.UI.sum:GetText())
+    ctx.slash("/aeg time 5")
     local late = false
     for _, row in ipairs(ns.UI.lists.route.items) do late = late or row.id == "late" end
     ctx.ok(late, "the list is divided")

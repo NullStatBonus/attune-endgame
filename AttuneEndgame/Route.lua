@@ -29,14 +29,14 @@ local function copy(t)
     return out
 end
 
--- Marks what fits the time the player has.
+-- Marks what fits the travel time the player has.
 -- route.over = the first stop of the session that needs more quests than the log holds, or nil.
 function R.Fit(route, budget)
     local log = route.log
     local load = log and log.have or 0
     route.over, route.peak = nil, load
     for _, stop in ipairs(route.stops) do
-        stop.beyond = budget ~= nil and stop.finish > budget
+        stop.beyond = budget ~= nil and stop.road > budget
         stop.load = load + (stop.peak or 0) -- the most the log holds during this stop
         load = load + (stop.net or 0)
         if not stop.beyond then
@@ -47,17 +47,19 @@ function R.Fit(route, budget)
 end
 
 -- Instructions and times for the stops in their order, from a place.
+-- stop.road and route.seconds are travel alone: how long quests and unknown runs take is a guess, good enough to choose an order and no more.
 function R.Time(route, travel, start, budget)
-    local state, at = travel.State(), start
+    local state, at, road = travel.State(), start, 0
     for i, stop in ipairs(route.stops) do
         stop.number = i
         stop.legs = travel.Legs(at, stop.place.at, stop.place.name, state)
         stop.travel = travel.Go(at, stop.place.at, state)
         state.clock = state.clock + stop.work
-        stop.finish = state.clock
+        road = road + stop.travel
+        stop.road = road
         at = stop.place.at
     end
-    route.seconds = state.clock
+    route.seconds = road
     R.Fit(route, budget)
 end
 
