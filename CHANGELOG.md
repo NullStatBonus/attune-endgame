@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- New: The addon has its own logo, in the addon list, on the minimap button and on the tracker. The key on the tracker opens the route window, as the map did.
+
 ## 0.8.0
 
 - New: **Choose what comes first.** **Shortest route** is the new default: a prepared order for your faction and persona that moves every goal forward with much less travel. **Attunements first** is the order you had before. Click the title above your route, or use the intro, **Settings > Home** or `/aeg set order attunements`.
