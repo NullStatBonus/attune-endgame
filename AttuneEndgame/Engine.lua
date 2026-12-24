@@ -292,6 +292,7 @@ end
 -- Which steps the player filtered out by place.
 local WHERE = { outside = function(step) return step.inside end, inside = function(step) return not step.leads and not step.inside end }
 local function hide() return WHERE[ns.db.profile.where] end
+function E.Hides(step) local f = hide(); return f ~= nil and f(step) or false end
 function E.Filtered()
     local show = ns.db.profile.show
     return show[1] == false or show[2] == false or show[3] == false or WHERE[ns.db.profile.where] ~= nil
@@ -580,6 +581,7 @@ E.events = {
     end,
     -- Money changes with every coin. Only a sum that a quest waits for matters.
     PLAYER_MONEY = function()
+        ns.UI.Coins()
         local have = A.money() or 0
         for sum, enough in pairs(E.gold or {}) do if (have >= sum) ~= enough then return E.Refresh("gold") end end
     end,

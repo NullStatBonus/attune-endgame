@@ -872,6 +872,10 @@ function U.Open(tab)
     w.Open(); w.Refresh(); U.Look(); U.CoverWindow()
     ns.Log("window: %s tab", U.tab)
 end
+-- The shopping list shows the purse, which changes more often than the route.
+function U.Coins()
+    if U.tab == "shop" and U.window and U.window.frame:IsShown() then U.window.Refresh() end
+end
 function U.CoverWindow()
     if U.window and U.window.frame:IsShown() then U.Cover("route", U.window.body, U.Waiting() and (U.tab == "route" or U.tab == "sheet" or U.tab == "shop")) end
 end

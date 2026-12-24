@@ -428,8 +428,6 @@ ct.test("the shopping list says what to buy, where it is, and what it is for", {
     local far = { id = "far", type = "Turn In", ref = 4201, same = "Turn In:4201:", needs = { "gap" } }
     E.active = { goal("a", brd, { item("bar", 12359, 2, 5801), cash, first("one") }),
         goal("b", lbrs, { item("bar", 12359, 2, 5801), cash, first("two"), item("herb", 8846, 4, 4201), { id = "gap", type = "Spacer", needs = { "herb" } }, far }) }
-    local wanted = ns.Chains.Wanted
-    ns.Chains.Wanted = function(g) local w = {}; for _, s in ipairs(g.order) do w[s.id] = true end; return w end
     E.done = {}
     E.route.stops[3].ids[#E.route.stops[3].ids + 1] = "one"
     local list = W.Shopping(E.route)
@@ -457,7 +455,28 @@ ct.test("the shopping list says what to buy, where it is, and what it is for", {
     -- A finished quest needs nothing any more.
     E.done = { one = true, two = true, far = true }
     ctx.eq(#W.Shopping(E.route).ready, 0); ctx.eq(W.Shopping(E.route).gold, nil)
-    ns.Chains.Wanted = wanted
+    -- Either of two items will do. With one of them in the bags the other is not needed.
+    local either = { id = "either", type = "Turn In", ref = 5001, same = "Turn In:5001:", any = true, needs = { "bar", "herb" } }
+    E.active, E.done = { goal("c", brd, { item("bar", 12359, 2), item("herb", 8846, 4), either }) }, {}
+    ctx.eq(#W.Shopping(E.route).ready, 1); ctx.eq(#W.Shopping(E.route).bank + #W.Shopping(E.route).buy, 1)
+    ctx.ok(W.Use(W.Shopping(E.route).ready[1]):find("one of several ways", 1, true), "a choice")
+    E.done = { bar = true }
+    ctx.eq(#W.Shopping(E.route).ready, 1); ctx.eq(#W.Shopping(E.route).bank + #W.Shopping(E.route).buy, 0)
+    -- Two quests that need two bars each: four, on the list and on the tracker.
+    local two = { id = "second", type = "Turn In", ref = 5002, same = "Turn In:5002:", needs = { "more" } }
+    E.active, E.done = { goal("d", brd, { item("bar", 12359, 2, 5801), first("one"), item("more", 12359, 2, 5002), two }) }, {}
+    ctx.eq(W.Shopping(E.route).buy[1].count, 4); ctx.eq(W.Buy(E.active[1].order[1]), "Buy 2 Item 12359")
+    -- What a filter hides is not on the list, and a sum that cannot be read is no error.
+    two.inside = true; ns.db.profile.where, E.done = "outside", {}
+    ctx.eq(W.Shopping(E.route).ready[1].count, 2)
+    ns.db.profile.where = "both"
+    E.active, E.done = { goal("e", brd, { { id = "cash", type = "Gold", same = "Gold:nil:", needs = {} }, first("one") }) }, {}
+    ctx.eq(W.Shopping(E.route).gold, nil)
+    -- The purse is read again with every coin while the list is open.
+    E.active, E.done, E.gold = { goal("f", brd, { cash, first("one") }) }, {}, {}
+    U.window.Refresh(); ctx.ok(U.sum:GetText():find("you have 3", 1, true), U.sum:GetText())
+    gold = 100000; E.events.PLAYER_MONEY()
+    ctx.ok(U.sum:GetText():find("you have 10", 1, true), U.sum:GetText())
 end)
 
 ct.test("the header card is on every screen, with the cog by the close button", { failOnError = true }, function(ctx)

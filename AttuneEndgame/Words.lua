@@ -88,14 +88,6 @@ function W.Step(step)
     return step.text ~= "" and step.text or kind
 end
 
--- The same for the tracker: how many to buy or to take from the bank.
-function W.Buy(step)
-    local item, bags, all = step.ref and A.itemName(step.ref) or L["an item"], A.inBags(step.ref) or 0, A.itemCount(step.ref) or 0
-    if bags >= step.count then return W.Step(step) end
-    if all >= step.count then return L["Take %d %s from your bank"]:format(step.count - bags, item) end
-    return L["Buy %d %s"]:format(step.count - all, item)
-end
-
 -- A step that waits on a level, a reputation or something else the route cannot walk to.
 -- goal: names the quest that waits, when there is one.
 function W.Gate(step, goal)
@@ -377,34 +369,45 @@ function W.Ready(route, stop)
     return L["Ready to enter: nothing to collect first"], true, got
 end
 
--- Everything the open goals need from the auction house, a profession or the purse.
--- bank, buy, ready: { ref, count, bags, bank, goal, quest, stop }, stop being the first one that needs it, or nil.
--- gold: the same with count and bags in copper, or nil. market: the auction house stop. before: the first stop that lacks something.
-function W.Shopping(route)
-    local E, at, rows, order = ns.Engine, where(route), {}, {}
+-- What the open steps of the goals need from the auction house, a profession or the purse, and the first stop that needs it.
+-- Kept until the next plan: the tracker asks for it often.
+local asked = {}
+local function demand(route)
+    local E = ns.Engine
+    if asked.route == route and asked.active == E.active and asked.done == E.done then return asked.order end
+    local at, rows, order = where(route), {}, {}
     for _, goal in ipairs(E.active or {}) do
         local want = wanted(goal)
-        local function need(id, user, seen)
-            local s = goal.steps[id]
-            if not s or seen[id] then return end
-            seen[id] = true
-            if s.type == "Spacer" then for _, before in ipairs(s.needs) do need(before, user, seen) end end
-            if not s.goods and s.type ~= "Gold" then return end
+        local function add(s, user, choice)
+            if not s.goods and s.type ~= "Gold" or not s.ref then return end
             local key, quest = s.goods and s.ref or "gold", s.quest or user.ref
             local row = rows[key]
             if not row then
-                row = { ref = s.goods and s.ref or nil, count = 0, goal = goal.entry, quest = quest, uses = {} }
+                row = { ref = s.goods and s.ref or nil, count = 0, goal = goal.entry, quest = quest, uses = {}, choice = true }
                 rows[key] = row; order[#order + 1] = row
             end
+            row.choice = row.choice and choice
             -- Goals share quests, and several steps of one quest need the same items.
             if not row.uses[quest or 0] then row.uses[quest or 0] = true; row.count = row.count + (s.goods and s.count or s.ref) end
             local stop = at[user.id] or at[user.same]
             if stop and (not row.stop or stop < row.stop) then row.stop, row.goal, row.quest = stop, goal.entry, quest end
         end
+        local function needs(step, user, choice, seen)
+            -- Once one way of an either-or is there, the other ways are not needed.
+            local met = step.any and ns.Chains.Met(goal, step, E.done)
+            choice = choice or step.any and #step.needs > 1 and not met or false
+            for _, id in ipairs(step.needs) do
+                local s = goal.steps[id]
+                if s and not seen[id] and (not met or E.done[id] or s.type == "Spacer" and ns.Chains.Met(goal, s, E.done)) then
+                    seen[id] = true
+                    if s.type == "Spacer" then needs(s, user, choice, seen) else add(s, user, choice) end
+                end
+            end
+        end
         for _, step in ipairs(goal.order) do
-            if want[step.id] and not E.done[step.id] and step.type ~= "Spacer" and not step.goods then
-                local seen = {}
-                for _, list in ipairs({ step.needs, step.also or {} }) do for _, id in ipairs(list) do need(id, step, seen) end end
+            if want[step.id] and step.type ~= "Spacer" and not step.goods and not step.shut and not E.Hides(step) then
+                needs(step, step, false, {})
+                for _, id in ipairs(step.also or {}) do if goal.steps[id] then add(goal.steps[id], step, false) end end
             end
         end
     end
@@ -413,8 +416,15 @@ function W.Shopping(route)
         if x ~= y then return x < y end
         return (a.ref or 0) < (b.ref or 0)
     end)
+    asked = { route = route, active = E.active, done = E.done, order = order, rows = rows }
+    return order
+end
+
+-- bank, buy, ready: { ref, count, bags, bank, goal, quest, stop, choice }, choice when another item does as well.
+-- gold: the same with count and bags in copper, or nil. market: the auction house stop. before: the first stop that lacks something.
+function W.Shopping(route)
     local out = { bank = {}, buy = {}, ready = {} }
-    for _, row in ipairs(order) do
+    for _, row in ipairs(demand(route)) do
         row.bags = row.ref and (A.inBags(row.ref) or 0) or A.money() or 0
         row.bank = row.ref and math.max(0, (A.itemCount(row.ref) or 0) - row.bags) or 0
         local short = row.bags < row.count
@@ -425,9 +435,25 @@ function W.Shopping(route)
     for _, stop in ipairs(route.stops) do if stop.place.market then out.market = out.market or stop end end
     return out
 end
+-- How many of the item of this step all open quests need together.
+local function total(step)
+    local route = ns.Engine.route
+    if route then demand(route) end
+    local row = route and asked.rows[step.ref]
+    return math.max(step.count, row and row.count or 0)
+end
+
+-- The same as W.Step for the tracker: how many to buy or to take from the bank.
+function W.Buy(step)
+    local item, bags, all, count = A.itemName(step.ref) or L["an item"], A.inBags(step.ref) or 0, A.itemCount(step.ref) or 0, total(step)
+    if bags >= count then return W.Step(step) end
+    if all >= count then return L["Take %d %s from your bank"]:format(count - bags, item) end
+    return L["Buy %d %s"]:format(count - all, item)
+end
 function W.Use(row)
     local quest = row.quest and A.questName(row.quest)
     local what = quest and L["%s: %s"]:format(W.Goal(row.goal), quest) or W.Goal(row.goal)
+    if row.choice then what = L["%s · one of several ways"]:format(what) end
     return row.stop and L["%s · needed at stop %d"]:format(what, row.stop) or L["%s · not on the route yet"]:format(what)
 end
 

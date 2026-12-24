@@ -67,7 +67,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 
 ## The route window
 
-Open the route window with `/aeg`, by clicking the minimap button, or by clicking the map icon on the tracker. The gear next to the close button opens the settings. It has four tabs, each with the same header: a title, a summary, and what you can change on that tab.
+Open the route window with `/aeg`, by clicking the minimap button, or by clicking the map icon on the tracker. The gear next to the close button opens the settings. It has five tabs, each with the same header: a title, a summary, and what you can change on that tab.
 
 ### Route
 
@@ -102,7 +102,7 @@ Shows every item and all the gold your enabled goals need, so you can get them b
 - **Gold.** What quests cost, and what you have.
 - **Ready in your bags.**
 
-Each item says which goal and quest need it, and at which stop. *Not on the route yet* means that something else has to come first, such as a level, a reputation or a snoozed stop. The header says before which stop you need the missing things. Filters apply here too.
+Each item says which goal and quest need it, and at which stop. *One of several ways* means that another item does as well. *Not on the route yet* means that something else has to come first, such as a level, a reputation or a snoozed stop. The header says before which stop you need the missing things. Filters apply here too.
 
 ### Goals
 
