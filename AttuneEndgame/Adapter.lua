@@ -145,14 +145,24 @@ function A.zones()
     return out
 end
 
+-- Calls fn(node) when the player chooses a flight. node is nil when nobody knows the place.
+local slots, hooked = {}, false
+function A.onFlight(fn)
+    if hooked or type(hooksecurefunc) ~= "function" or type(TakeTaxiNode) ~= "function" then return end
+    hooked, A.hearsFlights = true, true
+    hooksecurefunc("TakeTaxiNode", function(slot) fn(slots[slot]) end)
+end
+
 -- Flight points this character can use, read while the flight map is open.
 function A.flightPoints()
     local out, any = {}, false
+    slots = {}
     local map = call("GetTaxiMapID", GetTaxiMapID)
     local list = map and call("GetAllTaxiNodes", from(C_TaxiMap, "GetAllTaxiNodes"), map)
     for _, n in ipairs(type(list) == "table" and list or {}) do
         -- 0 is here, 1 is reachable. 2 is not discovered.
         if n.nodeID and (n.state == 0 or n.state == 1) then out[n.nodeID], any = true, true end
+        if n.nodeID and n.slotIndex then slots[n.slotIndex] = n.nodeID end
     end
     if any then return out end
     local side = A.faction() == "Horde" and "H" or "A"
@@ -160,7 +170,7 @@ function A.flightPoints()
         local kind, name = call("TaxiNodeGetType", TaxiNodeGetType, i), call("TaxiNodeName", TaxiNodeName, i)
         if kind == "CURRENT" or kind == "REACHABLE" then
             for id, n in pairs(ns.TravelData.nodes) do
-                if n[5] == name and (n[4] == side or n[4] == "B") then out[id], any = true, true end
+                if n[5] == name and (n[4] == side or n[4] == "B") then out[id], slots[i], any = true, id, true end
             end
         end
     end

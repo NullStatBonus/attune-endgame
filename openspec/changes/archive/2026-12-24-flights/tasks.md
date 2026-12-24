@@ -1,0 +1,5 @@
+- [x] Read and save the chosen flight
+- [x] Tick the planned one at takeoff
+- [x] Plan from where another one lands
+- [x] Notice takeoff and landing by event
+- [x] Tests and guardrails
