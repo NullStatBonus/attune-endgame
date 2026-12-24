@@ -266,8 +266,8 @@ function W.Lines(stop, brief)
         out[#out + 1] = brief and s.goods and W.Buy(s) or W.Step(s)
         -- Every step names its own person and place, whatever the line above leads to.
         local own = { place = s.place }
-        if not brief and s.place and not s.place.instance and not s.goods and s.type ~= "Work" and not doubt(s) and s.place.name ~= W.Place(own) then
-            out[#out] = (s.type == "Interact" or not s.place.name) and L["%s in %s"]:format(out[#out], W.Where(own))
+        if not brief and s.place and not s.place.instance and not s.goods and (s.type ~= "Work" or s.place.name) and not doubt(s) and s.place.name ~= W.Place(own) then
+            out[#out] = (s.type == "Interact" or s.type == "Kill" or not s.place.name) and L["%s in %s"]:format(out[#out], W.Where(own))
                 or L["%s: %s in %s"]:format(out[#out], s.place.name, W.Where(own))
         end
         if not brief and s.drop and not (s.item and (A.itemCount(s.item) or 0) > 0) then

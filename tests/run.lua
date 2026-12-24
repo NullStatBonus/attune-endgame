@@ -469,6 +469,49 @@ test("the order seen before never strands a stop or overfills the log", function
     local again = build(two, nil, { travel = travel, before = { "1452:0.6:0.4", "1428:0.8:0.6" } })
     eq(again.stranded, first.stranded)
 end)
+test("quests are done where their own text says, not where they are taken", function()
+    local Q = ns.Quests
+    for id, where in pairs { [6821] = "Upper Blackrock Spire", [6822] = "Molten Core", [6824] = "Molten Core", [5306] = "Lower Blackrock Spire", [5526] = "Dire Maul", [4146] = "The Temple of Atal'Hakkar" } do
+        eq(Q[id].work, where, id)
+    end
+    eq(Q[3527].work[4], "Zul'Farrak"); eq(Q[3527].inside, true)
+    eq(Q[5097].work[1], 1422, "Andorhal is in the Western Plaguelands, also where zones overlap")
+    -- Only the zone is known for these. Find a place, or explain here why there is none. Do not add one to get a green run.
+    local rough = { [3520] = true, [5543] = true, [6042] = true }
+    for id, q in pairs(Q) do
+        if type(q.work) == "number" or q.work == true then assert(rough[id], id .. " has only a zone for its work") end
+        for _, other in ipairs(q.after or {}) do assert(other ~= id, id .. " waits for itself") end
+    end
+end)
+test("a delivery has no stop between taking and handing in", function()
+    for _, id in ipairs { 1429, 1469, 3702, 4062, 4183, 4184, 4186, 4808, 4810, 5462, 5465, 5522, 6501, 6568, 6601 } do eq(ns.Quests[id].work, nil, id) end
+end)
+-- One invented chain with real quests and creatures. Every row follows the one before it.
+local function chain(rows, givers)
+    local steps = {}
+    for i, r in ipairs(rows) do steps[i] = { ID_ATTUNE = "390", ID = tostring(i), TYPE = r[1], ID_WOWHEAD = tostring(r[2]), LOCATION = r[3], FOLLOWS = r[4] or tostring(i - 1), STAGE = i, STEP = "" } end
+    steps[#steps + 1] = { ID_ATTUNE = "390", ID = tostring(#rows + 1), TYPE = "End", ID_WOWHEAD = "0", LOCATION = "", FOLLOWS = tostring(#rows), STAGE = #rows + 1, STEP = "" }
+    local list = C.Read { data = { attunes = { { ID = "390", FACTION = "Alliance" } }, steps = steps, questGivers = givers or {} }, lang = {}, faction = "Alliance", class = "MAGE",
+        entries = ns.Instances, quests = ns.Quests, zones = { ["Eastern Plaguelands"] = 1423, ["Western Plaguelands"] = 1422, ["Arathi Highlands"] = 1417, Azshara = 1447 } }
+    for _, g in ipairs(list) do if g.key == "brd" then return g end end
+end
+test("an item, a kill or a talk with only a zone gets the known spot", function()
+    local g = chain { { "Pick Up", 5781, "Eastern Plaguelands" }, { "Item", 14613, "Eastern Plaguelands" }, { "Turn In", 5781, "Eastern Plaguelands" },
+        { "Pick Up", 5803, "Western Plaguelands" }, { "Kill", 1852, "Western Plaguelands" }, { "Item", 14610, "Western Plaguelands" }, { "Pick Up", 5461, "Western Plaguelands" }, { "Item", 13585, "Arathi Highlands" } }
+    local function at(id) return g.steps["390-" .. id].place end
+    eq(at(2).name, "The Undercroft"); eq(at(5).name, "Araj the Summoner")
+    assert(T.Distance(at(6).at, at(5).at) < 50, "the item is on the creature")
+    eq(at(8).map, 1417, "Stromgarde is in the Arathi Highlands, whatever the smaller zone next to it says")
+    assert(at(8).key ~= "zone:1417")
+    local two = chain { { "Pick Up", 5781, "Eastern Plaguelands" }, { "Item", 1, "Eastern Plaguelands" }, { "Item", 2, "Eastern Plaguelands", "1" } }
+    eq(two.steps["390-2"].place.key, "zone:1423", "two items: the spot of each is not known")
+    -- An item without a known spot keeps its zone.
+    eq(chain { { "Pick Up", 5543, "Eastern Plaguelands" }, { "Item", 1, "Eastern Plaguelands" } }.steps["390-2"].place.key, "zone:1423")
+end)
+test("talking to someone who also gives the quest is one stop", function()
+    local g = chain { { "Interact", 13278, "Azshara" }, { "Pick Up", 6805, "Azshara" } }
+    eq(g.steps["390-1"].place.key, g.steps["390-2"].place.key)
+end)
 test("a quest from a drop is taken where the item drops, not from the one who takes it in", function()
     local Q = ns.Quests
     eq(Q[5089].take, "Lower Blackrock Spire"); eq(Q[5262].take, "Stratholme"); eq(Q[4264].take, "Blackrock Depths")
@@ -490,6 +533,13 @@ test("a nearly full log collects for one dungeon at a time", function()
     local g = errands { { goal = "brd", spots = a }, { goal = "lbrs", spots = b } }
     local r = build(g, nil, { log = { have = 12, max = 20 } })
     eq(runs(r, "in:brd"), 1, "brd"); eq(runs(r, "in:lbrs"), 1, "lbrs"); eq(r.over, nil)
+end)
+test("a current stop within a minute is not left for a more important one further away", function()
+    -- The dungeon quest is 30 seconds away and was first. The attunement giver is a ride away in the same zone.
+    local two = errands { { goal = "brd", spots = { { 1428, 0.80, 0.60 } } }, { goal = "ony", spots = { { 1428, 0.30, 0.30 } } } }
+    local near = T.ToWorld(1428, 0.79, 0.60)
+    local first = build(two, nil, { start = near, before = { "1428:0.8:0.6", "1428:0.3:0.3" }, current = "1428:0.8:0.6" })
+    eq(first.stops[1].key, "1428:0.8:0.6")
 end)
 test("the current stop is dropped when the best stop is right here", function()
     local g = errands { { goal = "brd", spots = { { 1455, 0.4, 0.5 }, { 1428, 0.8, 0.6 } } } }

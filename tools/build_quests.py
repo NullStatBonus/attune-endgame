@@ -48,10 +48,35 @@ LINKS = {
     95924: {"give": 95924, "work": SHAPER}, 95925: {"give": 95925, "work": SHAPER}, 95926: {"give": 95926, "work": SHAPER},
     95928: {"give": 95928, "work": SHAPER}, 97049: {"give": 97049, "work": SHAPER}, 95790: {"work": SHAPER},
 }
+# The source gives the zone of the quest, which is often where it is taken. This is where the work is, from the quest's own text (#32).
+LINKS.update({i: {**LINKS.get(i, {}), "work": w} for i, w in {
+    # The giver hands over what is to be delivered, or there is only someone to listen to: no stop between the two.
+    **dict.fromkeys((1429, 1469, 3702, 4062, 4183, 4184, 4186, 4808, 4810, 5462, 5465, 5522, 6501, 6568, 6601, 9122, 9123)),
+    4143: "The Temple of Atal'Hakkar", 4146: "The Temple of Atal'Hakkar", 5306: "Lower Blackrock Spire", 5526: "Dire Maul",
+    6821: "Upper Blackrock Spire", 6822: "Molten Core", 6824: "Molten Core",
+    3527: (1446, 38.7, 20.0, "Zul'Farrak"), 4224: (1427, 82.8, 93.8, "Ragged John"), 5781: (1423, 23.5, 73.7, "The Undercroft"),
+    # Only the zone is known.
+    3520: 1444,
+    # Creatures that live where the work is.
+    964: ["Skeletal Flayer", "Skeletal Acolyte", "Skeletal Sorcerer", "Skeletal Executioner"], 3701: ["Thaurissan Agent", "Thaurissan Spy"],
+    4726: ["Black Broodling", "Scalding Broodling", "Flamescale Broodling"], 5097: ["Araj the Summoner"], 5098: ["Araj the Summoner"],
+    5342: ["Weldon Barov"], 5344: ["Alexi Barov"], 5803: ["Araj the Summoner"], 5804: ["Araj the Summoner"], 6022: ["Dark Summoner", "Gibbering Ghoul"],
+    6582: ["Scryer"], 6583: ["Somnus"], 6584: ["Chronalis"], 6585: ["Axtroz"], 6804: ["Blighted Surge", "Plague Ravager"],
+}.items()})
+# Zones overlap, and the source picks the wrong one here: people by name, and the work of a quest by its id.
+HOME = {"Liv Rizzlefix": "The Barrens", "Tinkee Steamboil": "Burning Steppes", "Emberstrife": "Dustwallow Marsh", "Magistrate Marduke": "Western Plaguelands", "Haleh": "Winterspring",
+        "Weldon Barov": "Western Plaguelands", "Commander Ashlam Valorfist": "Western Plaguelands", "Alchemist Arbington": "Western Plaguelands",
+        3444: "The Barrens", 4224: "Burning Steppes", 5342: "Western Plaguelands"}
+# The work is in a dungeon the addon has no goal for.
+LINKS[3527]["inside"] = True
+# People and creatures a chain sends the player to by themselves, by their id. The source lacks Squire Rowe.
+SPOTS = [1852, 8197, 10182, 10664, 10837, 10838, 10929, 12899, 12900, 13278]
+ROWE = {17804: (*GATE, "Squire Rowe")}
 
 
 # What the source does not say about the order of quests: all three of Tirion's first quests come before Redemption.
-AFTER = {5742: [5542, 5543, 5544]}
+# The two quests called The Smoldering Ruins of Thaurissan name each other: the story comes first, then the ruins.
+AFTER = {5742: [5542, 5543, 5544], 3702: [], 3701: [3702]}
 FACTIONS = {"Argent Dawn": 529}
 STANDING = {"Honored": 9000, "Revered": 21000, "Exalted": 42000}
 
@@ -139,7 +164,7 @@ def main():
         if who.get("x") is not None and ids.get(who.get("zone")) in ZONES:
             w = world(ids[who["zone"]], who["x"], who["y"])
             home = (by_slug.get(who.get("npc_slug")) or {}).get("zone")
-            m = to_map(w, names, home or who["zone"])
+            m = to_map(w, names, HOME.get(who.get("npc_name")) or home or who["zone"])
             return (*m, who.get("npc_name"))
         return INSTANCES.get(who.get("zone"))
 
@@ -225,8 +250,13 @@ def main():
         if q:
             row = {"take": spot(q.get("giver")), "give": spot(q.get("turn_in")), "work": work(q)}
         if isinstance(link.get("work"), list):
-            link = dict(link, work=to_map(crowd([p for n in link["work"] for p in spawns(n)]), names))
+            best = crowd([p for n in link["work"] for p in spawns(n)])
+            if not best:
+                sys.exit("%d: the source has no place for %s." % (i, link["work"]))
+            link = dict(link, work=to_map(best, names, by_name[link["work"][0]][0].get("zone"))) # zones overlap: the creature's own wins
         row.update(link)
+        if i in HOME:
+            row["work"] = (*to_map(world(*row["work"][:3]), names, HOME[i]), *row["work"][3:])
         parts = []
         if q:
             side = q.get("side") or (q["sides"][0] if len(q.get("sides") or []) == 1 else None)
@@ -246,12 +276,20 @@ def main():
             parts.append("after = { %s }" % ", ".join(map(str, need)))
         if lead:
             parts.append("lead = %d" % lead)
+        if row.get("inside"):
+            parts.append("inside = true")
         for k in ("take", "work", "give"):
             if row.get(k) is not None:
                 stats[k] += 1
                 parts.append("%s = %s" % (k, lua(row[k])))
         if parts:
             lines.append("    [%d] = { %s }," % (i, ", ".join(parts)))
+    people_by_id = {n["id"]: n for n in people if n.get("map_points")}
+    found = {}
+    for i in SPOTS:
+        n = people_by_id.get(i) or sys.exit("%d: the source has no place for this creature." % i)
+        found[i] = (*to_map(crowd(spawns(n["name"])), names, HOME.get(n["name"]) or n.get("zone")), n["name"])
+    found.update(ROWE)
     out = """-- Where quests are taken, done and handed in. Generated by tools/build_quests.py, do not edit.
 -- Data: MetaForge, https://metaforge.app
 --   take, give  { uiMapID, x, y, name }, an instance by its name in Data/Instances.lua,
@@ -259,13 +297,16 @@ def main():
 --   side        only this faction can take it. level: from this level. rep: { faction id, reputation }, Neutral starts at 0
 --   after       quests that must be handed in before this one is offered. lead: a quest that only points to this one
 --   drop        the quest starts from an item: the creature that drops it, or true when several do. item: that item
+--   inside      the work is in a dungeon this addon has no goal for
 --   work        the same, a uiMapID when only the zone is known, or true when no place is known
 -- A part that is missing is not known, except work: then there is nothing to do between taking and handing in.
 local _, ns = ...
 ns.Quests = {
 %s
 }
-""" % "\n".join(lines)
+-- Where people and creatures are, by their id.
+ns.Spots = { %s }
+""" % ("\n".join(lines), ", ".join("[%d] = %s" % (i, lua(s)) for i, s in sorted(found.items())))
     out += "-- sha256 %s\n" % hashlib.sha256(out.encode()).hexdigest()
     (ROOT / "AttuneEndgame" / "Data" / "Quests.lua").write_text(out)
     print(len(lines), "of", len(every), "quests", stats)

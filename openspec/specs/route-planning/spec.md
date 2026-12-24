@@ -118,6 +118,10 @@ After a change that the player did not choose, the order the player saw SHALL st
 - **WHEN** the player brings a stop back
 - **THEN** the best order is used, whatever stop was current
 
+#### Scenario: Almost there
+- **WHEN** the current stop is less than a minute away, its quests fit the log, and a more important stop is further away
+- **THEN** the current stop stays first
+
 ### Requirement: Planning does not freeze the game
 Planning SHALL be split over frames, with about 2 milliseconds of work before it yields.
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0
+
+- Fixed: **Quests are planned where the work is.** More than 40 quests used the zone of the person who gives them. Shards of the Felvine now leads to Dire Maul, Eye of the Emberseer to Upper Blackrock Spire, and the towers of Andorhal to Andorhal.
+- Fixed: **No made-up stops for deliveries.** Carrying a letter or an item to someone no longer adds a stop in the middle of a zone.
+- Fixed: People and creatures that had only a zone now have their known place, and someone who also gives you a quest is one stop, not two.
+- Fixed: The Prophecy of Mosh'aru says that its tablets are in Zul'Farrak.
+- Fixed: Some people showed the wrong zone where two zones overlap, such as Commander Ashlam Valorfist.
+- Changed: The prepared orders were worked out again for the corrected places, so there are fewer stops.
+- Fixed: Shortest route no longer puts off a quest right in front of you that is among the next ones, as long as your quest log has 8 free places.
+- Changed: With Attunements first, a stop less than a minute away is no longer left for a more important one further away.
+
 ## 0.9.0
 
 - New: **The Route tab names the quests you do not need.** When your quest log gets too full, a notice lists the quests in it that are not on your route, those ready to hand in first. Finishing or dropping them helps the route most. The addon never drops a quest.
