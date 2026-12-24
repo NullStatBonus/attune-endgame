@@ -39,23 +39,23 @@ Attune Endgame plans one route through your level 60 attunements, keys, dungeon 
 
 ### What you get
 
-- **One route for all your goals.** Steps at the same place become one numbered stop. Prerequisites are respected, and the route updates as you go.
-- **The right order, your choice.** **Shortest route** moves every goal forward with much less travel. **Attunements first** gets you into raids sooner. Or put one goal before all others.
 - **Made for how you play.** A short intro sets it up for a Completionist, Raider, Dungeon Runner, Trailblazer or Set Collector.
+- **The right order, your choice.** **Shortest route** moves every goal forward with much less travel. **Attunements first** gets you into raids sooner. Or put one goal before all others.
+- **One route for all your goals.** Steps at the same place become one numbered stop. Prerequisites are respected, and the route updates as you go.
 - **Real travel.** Your mount, flight points, boats, zeppelins, the Deeprun Tram, your hearthstone and other teleports, with their cooldowns.
 - **A tracker that keeps up.** It shows the step to do now and what comes next. Take a quest, open the flight map or enter an area, and it moves on.
+- **Waypoints.** Works with TomTom, WaypointUI or the game's own map pin.
 - **Dungeon checklists.** Quests to collect first, items to bring and tasks inside. It says when you are ready to enter.
 - **Shopping list.** Every item and all the gold your route needs, and what is already in your bags and bank.
-- **Waypoints.** Works with TomTom, WaypointUI or the game's own map pin.
 - **Party needs.** Shows how many group members need the same dungeon or raid.
 
-![Route window and tracker](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/route.jpg)
+![Five kinds of player](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/personas.jpg)
 
 ![Choose what comes first](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/what-first.jpg)
 
-![Dungeon checklist](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/dungeon-checklist.jpg)
+![Route window and tracker](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/route.jpg)
 
-![Five kinds of player](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/personas.jpg)
+![Dungeon checklist](https://raw.githubusercontent.com/NullStatBonus/attune-endgame/main/docs/images/dungeon-checklist.jpg)
 
 ### Getting started
 
@@ -90,10 +90,10 @@ All in `docs/images/`. Upload the pictures in this order.
 | Project logo | `logo.png` | 400 x 400, transparent |
 | Gallery 1 and header | `banner.jpg` | 1344 x 756 |
 | Gallery 2, what it does for a player | `core-experience.jpg` | 2016 x 1134 |
-| Gallery 3, "Your route and the tracker" | `route.jpg` | 1840 x 1108 |
+| Gallery 3, "Pick who you are" | `personas.jpg` | 1840 x 1108 |
 | Gallery 4, "Choose what comes first" | `what-first.jpg` | 1840 x 1108 |
-| Gallery 5, "Ready to enter" | `dungeon-checklist.jpg` | 1840 x 1108 |
-| Gallery 6, "Made for how you play" | `personas.jpg` | 1840 x 1108 |
+| Gallery 5, "Follow the route and tracker" | `route.jpg` | 1840 x 1108 |
+| Gallery 6, "Be ready before you enter" | `dungeon-checklist.jpg` | 1840 x 1108 |
 
 The last four show the addon's own windows, drawn by the test client over the painted scene with an example character. Text looks slightly different in the game, which uses its own font.
 
