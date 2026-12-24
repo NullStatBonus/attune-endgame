@@ -1,4 +1,4 @@
--- Packs searched orders, one file for each persona and faction that returns { order = { "Pick Up:4182:", ... } }, into AttuneEndgame/Data/Orders.lua.
+-- The last step of make orders. Packs searched orders, one file for each persona and faction that returns { order = { "Pick Up:4182:", ... } }, into AttuneEndgame/Data/Orders.lua.
 -- luajit tools/build_orders.lua <folder with persona.Faction.lua> > AttuneEndgame/Data/Orders.lua
 -- Only step kinds and quest, item or creature numbers go in. Places come from the data at run time.
 local LETTER = { ["Pick Up"] = "P", ["Turn In"] = "T", Work = "W", Quest = "Q", Item = "I", Kill = "K", Interact = "A" }

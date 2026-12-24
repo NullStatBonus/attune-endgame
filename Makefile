@@ -1,5 +1,5 @@
 CT ?= ct
-.PHONY: test test-lua test-ct plan screens stage check guard real
+.PHONY: test test-lua test-ct plan screens stage check guard real orders
 test: test-lua test-ct
 test-lua:
 	@luajit tests/run.lua
@@ -19,6 +19,9 @@ screens: stage
 real:
 	@mkdir -p build; rm -f build/real.json; python3 -I tools/read_attune.py "$(ATTUNE)" build/real.lua > build/read.log
 	@luajit tests/real.lua && python3 tools/guard_facts.py stamp
+# Searches the prepared orders again and replaces AttuneEndgame/Data/Orders.lua: make orders SECS=120 JOBS=4. Run make real first and after.
+orders:
+	@SECS="$(SECS)" JOBS="$(JOBS)" bash tools/orders/search.sh
 # The lessons learned, as Rego rules. Needs conftest and luajit.
 guard:
 	@mkdir -p build; python3 tools/guard_facts.py > build/guard-facts.json
