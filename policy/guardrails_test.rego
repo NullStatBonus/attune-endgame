@@ -16,6 +16,7 @@ good := {
 	"quests": {"wanted": ["1"], "rows": {"1": {"take": true, "give": true}}, "untouched": true},
 	"settings": {"toast": true}, "tests": [test | some test in lessons],
 	"real": "passed",
+	"attune": "accepted",
 	"planner": {"cold": {"total": 1, "stretch": 1}, "warm": {"total": 1, "stretch": 1}},
 }
 
@@ -55,6 +56,8 @@ broken := [
 	["G9", {"change": {"files": ["AttuneEndgame/Route.lua", "CHANGELOG.md"]}}],
 	["G9", {"change": {"base_version": "2.0.0"}}],
 	["G10", {"real": "not run for this planner"}],
+	["G11", {"attune": "version 2-1 is not the accepted one"}],
+	["G11", {"attune": "not known"}],
 	["G9", {"changelog_top": "1.0.0"}],
 	["G9", {"settings": {"toast": false}}],
 ]

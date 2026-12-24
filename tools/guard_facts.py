@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Collects the facts that policy/guardrails.rego judges, as JSON. This file only reports. The policy decides.
 
-"stamp" records that make real passed for the planner as it is now.
+"stamp <Attune folder>" prints what make real is about to play: the planner and the Attune. It is kept only when the routes pass.
 Use: make guard   (base of the change: $GATE_BASE, else the merge base with origin/main)
 """
 import hashlib, json, os, pathlib, re, subprocess, sys
+import intake
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ADDON = ROOT / "AttuneEndgame"
@@ -27,10 +28,10 @@ def toc(client):
 
 
 lua = {str(p.relative_to(ADDON)): p.read_text() for p in ADDON.rglob("*.lua") if "Libs" not in p.parts}
-PLANNER = ("Travel.lua", "Chains.lua", "Route.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Instances.lua")
+PLANNER = ("Travel.lua", "Chains.lua", "Route.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Instances.lua", "Data/Orders.lua")
 planner_hash = hashlib.sha256("".join(lua[f] for f in PLANNER).encode()).hexdigest()
-if sys.argv[1:] == ["stamp"]:
-    (ROOT / "build" / "real.json").write_text(json.dumps({"planner": planner_hash}))
+if sys.argv[1:2] == ["stamp"]:
+    print(json.dumps({"planner": planner_hash, "attune": intake.fingerprint(sys.argv[2])}))
     sys.exit()
 
 tracked = [f for f in git("ls-files", "-co", "--exclude-standard").split("\n") if f and (ROOT / f).is_file()]
@@ -48,6 +49,16 @@ def real():
         return "no Attune in CI"
     text = read("build/real.json")
     return "passed" if text and json.loads(text)["planner"] == planner_hash else "not run for this planner"
+
+
+def attune():
+    if os.environ.get("CI"):
+        return "no Attune in CI"
+    text = read("build/real.json")
+    played = json.loads(text).get("attune") if text else None
+    if not played:
+        return "not known"
+    return "accepted" if played["files"] == intake.accepted()["files"] else "version %s is not the accepted one" % played["version"]
 
 
 def quests():
@@ -96,5 +107,6 @@ facts = {
     "tests": re.findall(r'^(?:ct\.)?test\("([^"]+)"', "\n".join(t for f, t in texts.items() if f.startswith("tests/")), re.M),
     "planner": json.loads(measured),
     "real": real(),
+    "attune": attune(),
 }
 print(json.dumps(facts, indent=1, sort_keys=True))

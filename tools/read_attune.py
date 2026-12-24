@@ -26,7 +26,9 @@ class P:
         while s.c[1] not in (',', ';', '}', None):
             k, v = s.nx()
             if v == '[' and parts and parts[-1][0] == 'w':
-                key = s.nx(); s.nx(); parts[-1] = ('s', key[1]); continue
+                key = s.nx(); s.nx()
+                if parts[-1][1] not in ('AttuneLang', 'L') or key[0] != 's': s.odd.append('%s[%s]' % (parts[-1][1], key[1]))
+                parts[-1] = ('s', key[1] if key[0] == 's' else '""'); continue
             parts.append((k, v))
         if len(parts) == 1:
             k, v = parts[0]
@@ -45,7 +47,10 @@ class P:
                 if save[0] == 'w':
                     s.nx()
                     if s.c[1] == '=': n -= 1; s.nx(); d[save[1]] = s.val()
-                    elif s.c[1] == '[': s.nx(); k = s.nx(); s.nx(); d[n] = json.loads(k[1])
+                    elif s.c[1] == '[':
+                        s.nx(); k = s.nx(); s.nx()
+                        if save[1] not in ('AttuneLang', 'L') or k[0] != 's': s.odd.append('%s[%s]' % (save[1], k[1]))
+                        d[n] = json.loads(k[1]) if k[0] == 's' else None
                     elif save[1] in ('true', 'false', 'nil'): d[n] = {'true': True, 'false': False, 'nil': None}[save[1]]
                     else: s.odd.append('word ' + save[1]); d[n] = s.val()
                 else: d[n] = s.val()
@@ -65,6 +70,8 @@ def lua(v):
     return repr(v)
 def cat(*ds):
     o = []
+    for d in ds: # the game walks these lists from 1 and stops at a gap
+        if set(d) != set(range(1, len(d) + 1)): raise SystemExit('A list of Attune has gaps or names. Attune changed: update tools/read_attune.py.')
     for d in ds: o += [d[k] for k in sorted(k for k in d if isinstance(k, int))]
     return {i + 1: v for i, v in enumerate(o)}
 q = get('AttuneQuestGivers.lua', 'Attune_Data.questGivers')
@@ -82,4 +89,5 @@ for t in ('npcs', 'creatures'):
             if z: zones[z[1]] = int(n[1])
 for s in data['steps'].values():
     if isinstance(s.get('LOCATION'), str): words[s['LOCATION']] = s['LOCATION']
+out.with_name('attune.json').write_text(json.dumps(data)) # for tools/intake.py
 out.write_text('return { data = %s, words = %s, zones = %s }\n' % (lua(data), lua(words), lua(zones)))

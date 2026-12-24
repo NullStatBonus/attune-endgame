@@ -8,7 +8,7 @@ import rego.v1
 shape := {
 	"toc": "object", "lua_files": "array", "changelog_top": "string", "change": "object", "pins": "array", "agents_checkthat": "string",
 	"private": "array", "copied": "array", "game_calls": "object", "names": "array", "credits": "array", "quests": "object",
-	"settings": "object", "tests": "array", "planner": "object", "real": "string",
+	"settings": "object", "tests": "array", "planner": "object", "real": "string", "attune": "string",
 }
 
 deny contains msg if {
@@ -68,6 +68,12 @@ deny contains msg if {
 deny contains msg if {
 	not input.real in {"passed", "no Attune in CI"}
 	msg := sprintf("G10: whole routes on the installed Attune: %v. Run: make real ATTUNE=<folder>.", [input.real])
+}
+
+# G11: Attune changes on its own schedule. A version is installed next to this addon only after make intake found nothing to do (#43).
+deny contains msg if {
+	not input.attune in {"accepted", "no Attune in CI"}
+	msg := sprintf("G11: the Attune that make real played: %v. Run: make intake ATTUNE=<folder>, then make accept ATTUNE=<folder>.", [input.attune])
 }
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
