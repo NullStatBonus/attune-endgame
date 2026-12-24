@@ -115,7 +115,7 @@ function U.Tracker()
     h.name = label(h, "GameFontNormalSmall", 1, 0.82, 0); h.name:SetPoint("TOPLEFT", 10, -8); h.name:SetText(L["Attune Endgame"])
     h.first = label(h, "GameFontHighlightSmall", 1, 0.81, 0.48)
     h.bar = newBar(h)
-    h.clear = assert(l.NewControl(h, { kind = "button", title = "x", tip = L["Back to the best route"], width = 24, minWidth = 24, emphasis = "quiet", run = function() U.Choose(nil) end }))
+    h.clear = assert(l.NewControl(h, { kind = "button", title = "x", tip = L["No goal comes before the others"], width = 24, minWidth = 24, emphasis = "quiet", run = function() U.Choose(nil) end }))
     h.ready = label(h, "GameFontHighlightSmall", 1, 1, 1)
     h.title = label(h, "GameFontNormal", 1, 0.82, 0)
     h.where = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
@@ -544,6 +544,13 @@ function U.Choose(key)
     U.Refresh()
 end
 
+-- The order of the route. Choosing one takes a goal off the first place.
+function U.Ordered(id) return ns.db.char.pin == nil and ns.db.profile.order == id end
+function U.Order(id)
+    ns.db.char.pin, U.open, U.picking = nil, nil, nil
+    ns.Settings.Set("order", id)
+end
+
 local KIND = { key = L["Key"], dungeon = L["Dungeon"], raid = L["Attunement"], extra = L["Optional"] }
 local COLUMNS = { { id = "goal", title = L["Goal"], weight = 3, sortable = true }, { id = "quests", title = L["Quests"], weight = 3.6, sortable = true },
     { id = "left", title = L["Travel left"], weight = 1.8, sortable = true }, { id = "status", title = L["Status"], weight = 2.9, sortable = true } }
@@ -665,16 +672,16 @@ local function openRuns()
 end
 
 local function newCard(body)
-    local l = lib(17, "NewControl", "NewPanel", "NewStatus", "NewDataTable")
+    local l = lib(17, "NewControl", "NewPanel", "NewStatus", "NewDataTable", "NewChoiceCards")
     local dress = ns.Dress {}
     local card, surface = l.NewPanel(body, dress.rgb, dress.style)
     local function control(o) return assert(l.NewControl(card, o)) end
     U.card, U.cardSurface = card, surface
-    U.pick = control { kind = "button", title = L["Best route"], width = 200, minWidth = 60, indicator = true, align = "left", emphasis = "quiet",
+    U.pick = control { kind = "button", title = L["Shortest route"], width = 200, minWidth = 60, indicator = true, align = "left", emphasis = "quiet",
         disabled = function() if U.demo or U.Message() then return L["There is no route yet."] end end,
         run = function() if U.tab == "sheet" then openRuns() else U.picking = true; U.window.Refresh() end end }
     U.head = label(card, "GameFontNormal", 1, 0.82, 0)
-    U.clear = control { kind = "button", title = L["Clear"], tip = L["Back to the best route"], width = 64, minWidth = 50, run = function() U.Choose(nil) end }
+    U.clear = control { kind = "button", title = L["Clear"], tip = L["No goal comes before the others"], width = 64, minWidth = 50, run = function() U.Choose(nil) end }
     U.time = control { kind = "dropdown", width = 150, choices = { { id = "0", title = L["No travel limit"] }, { id = "60", title = L["1 hour"] },
         { id = "120", title = L["2 hours"] }, { id = "180", title = L["3 hours"] } },
         get = function() return tostring((E.budget or 0) / 60) end,
@@ -682,7 +689,9 @@ local function newCard(body)
     if U.time.menu then closeOutside(U.time.menu, function() return U.time.frame end) end
     U.filter = control { kind = "button", title = L["Filters"], width = 104, minWidth = 60, indicator = true, selected = function() return E.Filtered() end, run = openFilters }
     U.back = control { kind = "button", title = L["Back"], width = 64, minWidth = 50, run = function() U.picking = nil; U.window.Refresh() end }
-    U.best = control { kind = "button", title = L["Best route"], width = 110, selected = function() return ns.db.char.pin == nil end, run = function() U.Choose(nil) end }
+    U.orders = assert(l.NewChoiceCards(body, W.ORDERS, U.Ordered, U.Order, false, { action = true }))
+    U.orGoal = label(body, "GameFontNormalSmall", 0.85, 0.7, 0.35)
+    U.orGoal:SetText(L["Or one goal before all others"])
     U.kindBar = control { kind = "segments", choices = { { id = "all", title = L["All"] }, { id = "raid", title = L["Attunements"] }, { id = "key", title = L["Keys"] },
         { id = "dungeon", title = L["Dungeons"] }, { id = "extra", title = L["Optional"] } }, get = function() return U.kind end, set = function(id) U.kind = id; U.window.Refresh() end }
     U.search = control { kind = "search", width = 200, tip = L["Search completed steps"], get = function() return U.query or "" end, set = function(text) U.query = text; U.window.Refresh() end }
@@ -700,7 +709,7 @@ local STATS = L["%d done · %d in your log · %d in all"]
 local function cardText(screen)
     local problem, more = U.Message()
     problem = problem and (more and problem .. " " .. more or problem)
-    if screen == "table" then return L["Which goal first?"] end
+    if screen == "table" then return L["What comes first?"] end
     if screen == "goals" then
         local on, all = 0, 0
         for _, e in ipairs(ns.Instances) do if e.open ~= false then all = all + 1; if E.Enabled(e) then on = on + 1 end end end
@@ -725,7 +734,7 @@ local function cardText(screen)
         return run.place.name, true, text, all > 0 and { all = all, done = 0, log = got } or nil
     end
     local goal, p = U.First()
-    local name = goal and L["%s first"]:format(W.Goal(goal.entry)) or L["Best route"]
+    local name = goal and L["%s first"]:format(W.Goal(goal.entry)) or W.Order()
     if problem then return name, true, problem end
     local route, lines = U.Route(), {}
     if goal then lines[1] = STATS:format(p.done, p.log, p.all) .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") end
@@ -749,7 +758,7 @@ end
 local function drawCard(body, width, y, screen)
     if not U.card then newCard(body) end
     local title, button, text, p = cardText(screen)
-    for _, c in ipairs({ U.pick, U.clear, U.time, U.filter, U.back, U.best, U.kindBar, U.trace }) do c.frame:Hide() end
+    for _, c in ipairs({ U.pick, U.clear, U.time, U.filter, U.back, U.kindBar, U.trace, U.orders }) do c.frame:Hide() end
     -- Hiding a search box takes the cursor out of it, and every letter draws the card again.
     U.search.frame:SetShown(screen == "done")
     local left, right, top = 8, 8, -7
@@ -771,7 +780,7 @@ local function drawCard(body, width, y, screen)
         put(U.time, 150)
     end
     local narrow = screen == "route" and width < 460
-    if screen == "route" and not narrow then buttons() elseif screen == "table" then put(U.back, 64, "left"); put(U.best, 110) elseif screen == "done" then put(U.search, math.min(200, width / 2)) end
+    if screen == "route" and not narrow then buttons() elseif screen == "table" then put(U.back, 64, "left") elseif screen == "done" then put(U.search, math.min(200, width / 2)) end
     U.head:SetShown(not button)
     U.head:SetText(title)
     if button then
@@ -846,7 +855,13 @@ local function render(body, width, _, height)
     U.tabs.Refresh(width)
     local y = drawCard(body, width, U.tabs.frame:GetHeight() + 8, screen)
     for id, list in pairs(U.lists) do list.frame:SetShown(id == screen) end
-    U.goalTable.frame:SetShown(screen == "table")
+    U.goalTable.frame:SetShown(screen == "table"); U.orGoal:SetShown(screen == "table")
+    if screen == "table" then
+        U.orders.frame:ClearAllPoints(); U.orders.frame:SetPoint("TOPLEFT", 0, -y); U.orders.frame:Show()
+        y = y + U.orders.Refresh(width) + 8
+        U.orGoal:ClearAllPoints(); U.orGoal:SetPoint("TOPLEFT", 4, -y)
+        y = y + U.orGoal:GetStringHeight() + 6
+    end
     U.goals.frame:SetShown(screen == "goals"); U.gates:SetShown(screen == "goals")
     U.snooze.frame:SetShown(screen == "route")
     if screen == "goals" then

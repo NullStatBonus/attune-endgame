@@ -11,7 +11,7 @@ Attune Endgame is currently released for **WoW Forever**. Classic Era support is
 ## What it does
 
 - **One route for all enabled goals.** Steps that share a location are grouped into one numbered stop. The route respects each chain's prerequisites and updates as you move, finish steps, or change goals.
-- **The right order.** Attunements first, then dungeon quests, then raid quests. The route knows where a quest is taken, done and handed in, and mixes steps of many quests to save travel.
+- **The right order, your choice.** **Shortest route** moves every goal forward with the least travel. **Attunements first** gets you into raids sooner. The route knows where a quest is taken, done and handed in, and mixes steps of many quests to save travel.
 - **Made for how you play.** A short intro sets up the route for a Completionist, Raider, Dungeon Runner, Trailblazer or Set Collector, and shows you around.
 - **Filters and warnings.** Show only attunements, dungeon quests or raid quests, inside or outside dungeons. The addon warns before your quest log gets too full, and names the level, reputation or gold a quest waits for.
 - **Come prepared.** Items to craft or buy get a stop at the auction house before the trip that needs them.

@@ -11,6 +11,16 @@ function W.Time(secs)
     return L["%d h %d min"]:format(math.floor(m / 60), m % 60)
 end
 
+-- The two orders of a route, as cards.
+W.ORDERS = {
+    { id = "short", title = L["Shortest route"], description = L["Recommended. Much less travel in all. Every goal moves forward along the way."] },
+    { id = "attunements", title = L["Attunements first"], description = L["Attunements and keys as soon as possible, then dungeon and raid quests. More travel in all."] },
+}
+function W.Order(id)
+    id = id or ns.db.profile.order
+    for _, o in ipairs(W.ORDERS) do if o.id == id then return o.title end end
+end
+
 -- How long a dungeon takes, once the player's own runs tell. nil before: a guess is worse than nothing.
 function W.Run(stop)
     if (stop.runs or 0) >= ns.Learn.SURE then return L["%s run, from your last %d"]:format(W.Time(stop.work), stop.runs) end

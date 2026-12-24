@@ -1,7 +1,7 @@
 -- luajit tests/run.lua: the plain Lua modules, no game needed.
 local dir = "AttuneEndgame/"
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains", "Route", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", "Route", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
 local fix = dofile("tests/fixture.lua")
 local T, C, R = ns.Travel, ns.Chains, ns.Route
 local passed, failed = 0, 0
@@ -171,6 +171,47 @@ end)
 test("Attune data problems are named", function()
     eq(C.Problem(nil, {}), "missing"); eq(C.Problem({ attunes = {}, steps = { {} }, questGivers = {} }, {}), "changed")
     eq(C.Problem(fix.data, fix.lang), nil)
+end)
+test("a prepared order is followed, and whoever stands at an open stop does it first", function()
+    local function row(id, where, ref) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = "Quest", STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = "0", STAGE = tostring(id) } end
+    local data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = { row(10, "Ironforge", 1001), row(20, "Burning Steppes", 1002), row(30, "Winterspring", 1003),
+        { ID_ATTUNE = "390", ID = "40", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10&20&30", STAGE = "40" } } }
+    local g = goals({ brd = true }, nil, { data = data })
+    local function refs(more) local o = {}; for i, s in ipairs(build(g, nil, more).stops) do o[i] = s.steps[1].ref end; return table.concat(o, " ") end
+    local order = R.Order("Q1003 Q1002 Q1001")
+    eq(order[1], "Quest:1003:"); eq(R.Order(nil), nil); eq(R.Order("Q1003 Q1002 Q1001"), order, "read once")
+    eq(refs { start = SW, order = order }, "1003 1002 1001", "as prepared")
+    assert(refs { start = SW }:find("^100[12]"), "the live planner starts nearby")
+    local giver = T.ToWorld(1455, 0.4, 0.5)
+    eq(refs { start = giver, order = order, log = { have = 5, max = 20 } }, "1001 1003 1002", "the one right here is first")
+    -- The map does not know every step. Nothing may get lost.
+    local some = refs { start = SW, order = R.Order("Q1003 Q1002") }
+    assert(some:find("1001") and some:find("1003 1002"), some)
+    eq(refs { start = SW, order = R.Order("Q77 Q78") }, refs { start = SW }, "a map that knows none of the steps is left out")
+end)
+test("every prepared order is whole: known kinds, no quest handed in before it is taken", function()
+    for _, side in ipairs { "Alliance", "Horde" } do for _, persona in ipairs { "completionist", "raider", "dungeon", "trailblazer" } do
+        local text = ns.Orders[side][persona]
+        local list, taken = R.Order(text), {}
+        eq(#list, select(2, text:gsub("%S+", "")), side .. " " .. persona)
+        assert(#list > 30, persona)
+        for _, key in ipairs(list) do
+            local kind, ref = key:match("^(.-):(%d+):$")
+            if kind == "Pick Up" then assert(not taken[ref], "taken twice: " .. ref); taken[ref] = true end
+            if kind == "Turn In" then assert(taken[ref], "handed in before it is taken: " .. ref) end
+        end
+    end end
+end)
+test("a level in the middle of a chain hides nothing before it", function()
+    local function row(id, kind, ref, needs, stage) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "Ironforge", ID_WOWHEAD = tostring(ref), FOLLOWS = needs, STAGE = tostring(stage) } end
+    local data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = { row(10, "Quest", 1001, "0", 10), row(20, "Level", 55, "10", 20), row(25, "Rep", 9000, "20", 25),
+        row(27, "Spacer", "", "25", 27), row(30, "Quest", 1005, "27", 30), row(40, "End", 0, "30", 40) } }
+    local g = goals({ brd = true }, nil, { data = data })
+    local first = build(g, { Rep9000 = true }).stops[1]
+    eq(first.steps[1].ref, 1001, "the quest before the level comes first")
+    eq(#first.steps, 1, "the one after it is not open yet")
+    local done = C.Finished(g, ask { Rep9000 = true, Quest1005 = true })
+    assert(done["390-10"], "a quest after the level still proves the one before it")
 end)
 test("a finished hand-in proves the steps before it", function()
     local g = goals { brd = true }

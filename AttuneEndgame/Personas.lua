@@ -9,7 +9,7 @@ ns.Personas = P
 --   extra        an optional goal that is on
 P.LIST = {
     { id = "completionist", image = "Completionist", name = L["Completionist"], short = L["Everything"], quote = L["I want it all done."],
-        text = L["One route through every attunement, key and quest for level 60 dungeons and raids. Attunements still come first."],
+        text = L["One route through every attunement, key and quest for level 60 dungeons and raids."],
         with = { L["Attunements and keys"], L["Dungeon quests"], L["Raid quests"] }, without = { L["Dungeon Set 2 (Tier 0.5) stays optional"] },
         show = { true, true, true }, where = "both" },
     { id = "raider", image = "Raider", name = L["Raider"], short = L["Attunements and keys"], quote = L["I want to be let in on raid night."],
@@ -48,6 +48,17 @@ function P.Kept()
     for i, show in ipairs(who.show) do if (p.show[i] ~= false) ~= show then return end end
     for _, entry in ipairs(ns.Instances) do if E.Enabled(entry) ~= on(who, entry) then return end end
     return who
+end
+
+-- The prepared order for what is shown now, or nil when the live planner decides: attunements first, or the set chain,
+-- which Attune only builds in the game and which differs by class.
+function P.Order()
+    local p = ns.db.profile
+    if p.order == "attunements" then return end
+    local dungeon, raid = p.show[2] ~= false, p.show[3] ~= false
+    if raid and not dungeon then return end
+    local id = p.where == "outside" and "trailblazer" or dungeon and (raid and "completionist" or "dungeon") or "raider"
+    return ns.Route.Order((ns.Orders[ns.Adapter.faction()] or {})[id])
 end
 
 function P.Choose(id)

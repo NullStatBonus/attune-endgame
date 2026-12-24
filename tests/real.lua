@@ -1,7 +1,7 @@
 -- Plays whole routes on the chains of an installed Attune: make real ATTUNE=<folder>. Not part of CI, which has no Attune.
 -- Finds what invented data cannot: rows with odd shapes, stops that never end, steps nobody can reach.
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains", "Route", "Learn" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", "Route", "Learn" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
 local real, T, C, R = dofile("build/real.lua"), ns.Travel, ns.Chains, ns.Route
 local show = arg[1] == "show"
 if arg[2] then R[arg[1]] = tonumber(arg[2]) end -- try another value, such as: real.lua WAIT 1800
@@ -12,11 +12,13 @@ local failed, plans = 0, 0
 local function fail(...) failed = failed + 1; print("FAIL", ...) end
 local starts = { Alliance = { { 0, -4821, -1155 }, { 1, 7940, 2500 }, { 1, -7180, -3780 } }, Horde = { { 1, 1600, -4400 }, { 0, -6650, -2150 }, { 1, 6720, -4640 } } }
 
-for _, side in ipairs { "Alliance", "Horde" } do
+local hours = {} -- the live planner's time for each start, to compare the prepared order with
+for _, mode in ipairs(show and { "live" } or { "live", "prepared" }) do for _, side in ipairs { "Alliance", "Horde" } do
+    local order = mode == "prepared" and R.Order(ns.Orders[side].completionist) or nil
     for n, start in ipairs(starts[side]) do
         for _, class in ipairs { ({ "WARRIOR", "MAGE", "DRUID" })[n] } do
             for _, extras in ipairs { n == 3 } do
-                local who = ("%s %s start %d%s"):format(side, class, n, extras and " with extras" or "")
+                local who = ("%s %s %s start %d%s"):format(mode, side, class, n, extras and " with extras" or "")
                 local ok, err = xpcall(function()
                     local goals = {}
                     for _, g in ipairs(C.Read { data = real.data, lang = words, faction = side, class = class, entries = ns.Instances, zones = real.zones, places = ns.Places, quests = ns.Quests,
@@ -34,7 +36,7 @@ for _, side in ipairs { "Alliance", "Horde" } do
                     local before, runs, clock, entered = nil, {}, 0, nil
                     local moves, swaps, later, stood, sent = 0, 0, 0, 0, 0
                     while visits < 400 do
-                        local r = R.Build { goals = goals, done = done, start = at, travel = travel, before = before, current = before and before[1], log = { have = 5, max = 20 } }
+                        local r = R.Build { order = order, goals = goals, done = done, start = at, travel = travel, before = before, current = before and before[1], log = { have = 5, max = 20 } }
                         plans = plans + 1
                         -- The player rides around and loots on the way: the same steps are open, so the order should stay.
                         local shown = r
@@ -44,7 +46,7 @@ for _, side in ipairs { "Alliance", "Horde" } do
                             from[2], from[3] = from[2] + (k % 2 * 2 - 1) * 90, from[3] + (k > 2 and 90 or -90)
                             local keys, place = {}, {}
                             for i, s in ipairs(shown.stops) do keys[i] = s.key; place[s.key] = place[s.key] or i end
-                            local again = R.Build { goals = goals, done = done, start = from, travel = travel, before = keys, current = keys[1], log = { have = 5, max = 20 } }
+                            local again = R.Build { order = order, goals = goals, done = done, start = from, travel = travel, before = keys, current = keys[1], log = { have = 5, max = 20 } }
                             plans, moves = plans + 1, moves + 1
                             if again.stops[1].key ~= keys[1] then swaps = swaps + 1 end
                             for i = 2, math.min(7, #again.stops - 1) do
@@ -65,7 +67,7 @@ for _, side in ipairs { "Alliance", "Horde" } do
                         -- Whoever stands at an open stop does it before leaving.
                         for i = 2, visits % 15 == 0 and visits < 60 and math.min(#r.stops, 9) or 0 do
                             local s = r.stops[i]
-                            local first = R.Build { goals = goals, done = done, start = s.place.at, travel = travel, log = { have = 12, max = 20 } }.stops[1]
+                            local first = R.Build { order = order, goals = goals, done = done, start = s.place.at, travel = travel, log = { have = 12, max = 20 } }.stops[1]
                             plans = plans + 1
                             local open = false
                             for _, id in ipairs(s.ids) do for _, g in ipairs(goals) do if g.steps[id] and not open and C.Ready(g, g.steps[id], done) and C.Wanted(g, done)[id] then open = true end end end
@@ -102,7 +104,9 @@ for _, side in ipairs { "Alliance", "Horde" } do
                     end
                     local count = 0
                     for _, c in pairs(runs) do count = count + c end
-                    print(("%-34s %3d stops, %4.1f h in all, first dungeon after %4.1f h, %2d dungeon visits; %d moves: first stop changed %d times, a later one %d; sent away from %d of %d open stops"):format(who, visits, clock / 3600, (entered or 0) / 3600, count, moves, swaps, later, sent, stood))
+                    print(("%-43s %3d stops, %4.1f h in all, first dungeon after %4.1f h, %2d dungeon visits; %d moves: first stop changed %d times, a later one %d; sent away from %d of %d open stops"):format(who, visits, clock / 3600, (entered or 0) / 3600, count, moves, swaps, later, sent, stood))
+                    local start_id = side .. n
+                    if not order then hours[start_id] = clock elseif clock > hours[start_id] then fail(who, "the prepared order takes longer than the live planner") end
                     if swaps > moves / 20 then fail(who, "the current stop keeps changing") end
                     if sent > 0 then fail(who, "sent away from a stop with open steps") end
                     if visits >= 400 then fail(who, "no end after 400 stops") end
@@ -113,6 +117,6 @@ for _, side in ipairs { "Alliance", "Horde" } do
             end
         end
     end
-end
+end end
 print(("real chains: %d plans, %d failed"):format(plans, failed))
 os.exit(failed == 0 and 0 or 1)

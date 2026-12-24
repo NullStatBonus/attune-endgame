@@ -90,11 +90,15 @@ ct.test("the intro sets up the route in three steps and shows the way around", {
     local entries = I.Goals(I.who)
     ctx.ok(#entries > 0, "goals to put first")
     for _, e in ipairs(entries) do ctx.ok(I.Entry(e.id).kind ~= "dungeon", e.id); ctx.ok(e.id ~= "barrow" and e.id ~= "hyjal", "no goal without quests") end
-    local deck = I.decks[#entries + 1]
-    deck.cards.buttons[2]:Click()
+    ctx.eq(I.order, "short", "the default")
+    I.orders.buttons[2]:Click()
+    ctx.eq(I.order, "attunements"); ctx.eq(ns.db.profile.order, "short", "not set yet")
+    local deck = I.decks[#entries]
+    deck.cards.buttons[1]:Click()
     ctx.eq(I.first, entries[1].id)
     click(I.next)
     ctx.eq(ns.db.profile.persona, "raider"); ctx.eq(ns.db.char.pin, entries[1].id)
+    ctx.eq(ns.db.profile.order, "attunements")
     ctx.ok(I.notes[2]:GetText():find("Open a flight map once on each continent", 1, true), I.notes[2]:GetText())
     ns.db.char.flights = {}
     for id, n in pairs(ns.TravelData.nodes) do ns.db.char.flights[id] = n[1] == 0 or nil end

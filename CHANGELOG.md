@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- New: **Choose what comes first.** **Shortest route** is the new default: a prepared order for your faction and persona that moves every goal forward with much less travel. **Attunements first** is the order you had before. Click the title above your route, or use the intro, **Settings > Home** or `/aeg set order attunements`.
+- Fixed: Some quests were missing from the route at level 60, because a level step counted the quests before it as done. The Scholomance key chain was the main case.
+
 ## 0.7.2
 
 - Fixed: The quest log warning named one stop and could give the quest count of another. Both numbers now belong to the stop it names.
