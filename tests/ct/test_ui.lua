@@ -461,6 +461,18 @@ ct.test("the shopping list says what to buy, where it is, and what it is for", {
     E.active, E.done = { goal("c", brd, { item("bar", 12359, 2), item("herb", 8846, 4), either }) }, {}
     ctx.eq(#W.Shopping(E.route).ready, 1); ctx.eq(#W.Shopping(E.route).bank + #W.Shopping(E.route).buy, 1)
     ctx.ok(W.Use(W.Shopping(E.route).ready[1]):find("one of several ways", 1, true), "a choice")
+    bags[12359], all[12359] = 0, 0
+    U.window.Refresh(); ctx.eq(U.head:GetText(), "1 thing to buy")
+    local at_market = { steps = E.active[1].order, goals = {}, legs = {}, place = { market = true, name = "the auction house" } }
+    ctx.ok(table.concat(W.Lines(at_market, true), "|"):find("Buy 2 Item 12359, one of several ways", 1, true), "the tracker says so")
+    -- The name comes later than the list.
+    local named = A.itemName
+    A.itemName = function() end
+    U.window.Refresh(); ctx.ok(shown(U.lists.shop.items):find("item 12359", 1, true), "the number stands in")
+    A.itemName = named
+    E.events.GET_ITEM_INFO_RECEIVED("GET_ITEM_INFO_RECEIVED", 12359)
+    ctx.ok(shown(U.lists.shop.items):find("Item 12359", 1, true), "then the name")
+    bags[12359], all[12359] = 2, 2
     E.done = { bar = true }
     ctx.eq(#W.Shopping(E.route).ready, 1); ctx.eq(#W.Shopping(E.route).bank + #W.Shopping(E.route).buy, 0)
     -- Two quests that need two bars each: four, on the list and on the tracker.

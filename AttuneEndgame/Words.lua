@@ -440,15 +440,17 @@ local function total(step)
     local route = ns.Engine.route
     if route then demand(route) end
     local row = route and asked.rows[step.ref]
-    return math.max(step.count, row and row.count or 0)
+    return math.max(step.count, row and row.count or 0), row and row.choice
 end
+-- The name, or the number until the game has loaded the name.
+function W.Item(id) return A.itemName(id) or L["item %d"]:format(id) end
 
 -- The same as W.Step for the tracker: how many to buy or to take from the bank.
 function W.Buy(step)
-    local item, bags, all, count = A.itemName(step.ref) or L["an item"], A.inBags(step.ref) or 0, A.itemCount(step.ref) or 0, total(step)
+    local item, bags, all, count, choice = W.Item(step.ref), A.inBags(step.ref) or 0, A.itemCount(step.ref) or 0, total(step)
     if bags >= count then return W.Step(step) end
-    if all >= count then return L["Take %d %s from your bank"]:format(count - bags, item) end
-    return L["Buy %d %s"]:format(count - all, item)
+    local text = all >= count and L["Take %d %s from your bank"]:format(count - bags, item) or L["Buy %d %s"]:format(count - all, item)
+    return choice and L["%s, one of several ways"]:format(text) or text
 end
 function W.Use(row)
     local quest = row.quest and A.questName(row.quest)

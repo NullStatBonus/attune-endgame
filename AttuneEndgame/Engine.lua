@@ -585,5 +585,7 @@ E.events = {
         local have = A.money() or 0
         for sum, enough in pairs(E.gold or {}) do if (have >= sum) ~= enough then return E.Refresh("gold") end end
     end,
+    -- The game loads item names when they are first asked for.
+    GET_ITEM_INFO_RECEIVED = function(_, item) if ns.Goods[item] then ns.UI.Refresh() end end,
     BAG_UPDATE_DELAYED = function() E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
 }

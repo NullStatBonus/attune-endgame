@@ -411,7 +411,7 @@ local function shopRows()
     local function add(id, title, items, trailing)
         if #items > 0 then rows[#rows + 1] = { id = id, title = title, separator = true } end
         for _, n in ipairs(items) do
-            rows[#rows + 1] = { id = id .. n.ref, title = icon(A.itemIcon(n.ref)) .. (A.itemName(n.ref) or L["an item"]), detail = W.Use(n), trailing = trailing(n) }
+            rows[#rows + 1] = { id = id .. n.ref, title = icon(A.itemIcon(n.ref)) .. W.Item(n.ref), detail = W.Use(n), trailing = trailing(n) }
         end
     end
     local function count(n) return L["%d of %d"]:format(math.min(n.bags, n.count), n.count) end
@@ -431,7 +431,13 @@ end
 -- The header: what is missing, and before which stop.
 local function shopText()
     local list = W.Shopping(E.route)
-    local buy, bank, purse = #list.buy, #list.bank, list.gold
+    -- Items that can stand in for each other are one thing to get.
+    local function things(rows)
+        local n, choice = 0, 0
+        for _, row in ipairs(rows) do if row.choice then choice = 1 else n = n + 1 end end
+        return n + choice
+    end
+    local buy, bank, purse = things(list.buy), things(list.bank), list.gold
     local poor = purse and purse.bags < purse.count
     if buy + bank + #list.ready == 0 and not purse then return L["Shopping list"], L["Your route needs no items or gold."] end
     local parts, line = {}, nil
