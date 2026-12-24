@@ -24,7 +24,7 @@ Common questions, known limits, and how to report a problem.
 
 **Why does the route not use my hearthstone?** It is used when it saves at least 5 minutes and is ready, or nearly so. If the addon does not know where your inn is, the Route tab says so: visit the inn once.
 
-**Where do the quest places come from?** From [MetaForge](https://metaforge.app), and from your own hand-ins. If a place is wrong, please report the quest.
+**Where do the quest places come from?** From [MetaForge](https://metaforge.app), and from your own hand-ins. Where that source names only the zone of the quest giver, the place comes from the quest's own text. For three quests only the zone of the work is known: Screecher Spirits, Blood Tinged Skies and Un-Life's Little Annoyances. If a place is wrong, please report the quest.
 
 **Why is there no time for quests?** Nobody publishes how long they take, and a poor guess is worse than none. All totals are travel time only.
 

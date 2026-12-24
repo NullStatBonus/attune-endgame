@@ -227,15 +227,21 @@ end
 
 function W.Title(stop)
     if stop.place.instance then return L["Run %s"]:format(stop.place.name) end
-    if #stop.steps == 1 then return W.Step(stop.steps[1]) end
-    if stop.place.market then return L["Get %d items before you go on"]:format(#stop.steps) end
-    local take, give = 0, 0
+    local steps, said = {}, {} -- two versions of one quest count once, as in W.Lines
     for _, s in ipairs(stop.steps) do
+        local text = s.either and W.Step(s)
+        if not text or not said[text] then steps[#steps + 1] = s end
+        if text then said[text] = true end
+    end
+    if #steps == 1 then return W.Step(steps[1]) end
+    if stop.place.market then return L["Get %d items before you go on"]:format(#steps) end
+    local take, give = 0, 0
+    for _, s in ipairs(steps) do
         if s.type == "Pick Up" or s.type == "Quest" then take = take + 1 elseif s.type == "Turn In" then give = give + 1 end
     end
-    if take == #stop.steps then return L["Take %d quests from %s"]:format(take, W.Name(stop) or W.Place(stop)) end
-    if give == #stop.steps then return L["Hand in %d quests to %s"]:format(give, W.Name(stop) or W.Place(stop)) end
-    return L["%d tasks at %s"]:format(#stop.steps, W.Name(stop) or W.Place(stop))
+    if take == #steps then return L["Take %d quests from %s"]:format(take, W.Name(stop) or W.Place(stop)) end
+    if give == #steps then return L["Hand in %d quests to %s"]:format(give, W.Name(stop) or W.Place(stop)) end
+    return L["%d tasks at %s"]:format(#steps, W.Name(stop) or W.Place(stop))
 end
 
 -- The numbered instructions of a stop: how to get there, then what to do.
@@ -260,14 +266,15 @@ function W.Lines(stop, brief)
             if trip and i == trip.now and not trip.there then now = #out end
         end
     end
+    local said = {} -- two versions of one quest at the same person are one line
     local area = stop.approximate and not stop.place.instance and not brief and L["The waypoint marks the area, not the exact spot"]
     if area and #out > 0 then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
     for _, s in ipairs(steps) do
         out[#out + 1] = brief and s.goods and W.Buy(s) or W.Step(s)
         -- Every step names its own person and place, whatever the line above leads to.
         local own = { place = s.place }
-        if not brief and s.place and not s.place.instance and not s.goods and s.type ~= "Work" and not doubt(s) and s.place.name ~= W.Place(own) then
-            out[#out] = (s.type == "Interact" or not s.place.name) and L["%s in %s"]:format(out[#out], W.Where(own))
+        if not brief and s.place and not s.place.instance and not s.goods and (s.type ~= "Work" or s.place.name) and not doubt(s) and s.place.name ~= W.Place(own) then
+            out[#out] = (s.type == "Interact" or s.type == "Kill" or not s.place.name) and L["%s in %s"]:format(out[#out], W.Where(own))
                 or L["%s: %s in %s"]:format(out[#out], s.place.name, W.Where(own))
         end
         if not brief and s.drop and not (s.item and (A.itemCount(s.item) or 0) > 0) then
@@ -280,8 +287,10 @@ function W.Lines(stop, brief)
         end
         if s.unsure or s.place and s.place.unsure then out[#out] = L["%s. The exact place is not known. Check your quest log."]:format(out[#out]) end
         if area then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
-        if (stop.goalCount or 1) > 1 then whom[#out] = W.For(stop, s) end
-        if not now and not (trip and E.done[s.id]) then now = #out end
+        local line, first = out[#out], s.either and said[out[#out]]
+        if first then out[#out] = nil elseif s.either then said[line] = #out end
+        if (stop.goalCount or 1) > 1 and not first then whom[#out] = W.For(stop, s) end
+        if not now and not (trip and E.done[s.id]) then now = first or #out end
     end
     -- All done: none is the current one until the new plan is there.
     return out, whom, now or trip and #out + 1 or 1

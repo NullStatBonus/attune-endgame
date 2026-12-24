@@ -16,11 +16,13 @@ R.STOPS, R.WINDOW, R.STICKY = 60, 9, 300
 -- STICKY: seconds the route may be longer to keep the order the player saw, at most a tenth of the route for the current stop.
 -- KEEP: the same for keeping the whole order.
 -- HERE: seconds within which the player is at a stop. NEAR: a current stop this close is not left for another.
-R.HERE, R.NEAR, R.KEEP = 10, 60, 900
+-- AT: seconds within which someone is right in front of the player.
+R.HERE, R.NEAR, R.KEEP, R.AT = 10, 60, 900, 3
 -- A prepared order leads until HOLES steps are done out of turn and a share of LEAD is done. Then what is near counts more:
 -- a place in the order is worth PACE seconds, and one second from a share of LATE on.
 R.HOLES, R.LEAD, R.LATE, R.PACE = 30, 0.55, 0.65, 5
 R.ROOM, R.RUN = 2, 3600 -- a full quest log is cleared until this many places are free; the price of a dungeon run on the way there
+R.SAVE = 60 -- seconds a later stop of a prepared order has to save to come before others
 R.FREE = 8 -- free places in the quest log from which on a quest at hand is always taken
 local Chains = ns.Chains
 
@@ -282,6 +284,7 @@ function R.Build(o)
     local function prepared(keys, early_ids)
         taken, hidden, held, all = {}, {}, {}, {}
         local slots, rank, count, shared, together, spots = {}, {}, 0, {}, {}, {}
+        local turn = {} -- the same before a full log moves quests back
         for i, key in ipairs(keys) do
             local a = slots[key] or {}
             slots[key], a[#a + 1] = a, i
@@ -443,7 +446,7 @@ function R.Build(o)
                 for k = best[5], best[6] do use[k] = use[k] - 1 end
                 pause()
             end
-            for id, i in pairs(rank) do rank[id] = moved[i] or i end
+            for id, i in pairs(rank) do turn[id], rank[id] = i, moved[i] or i end
         end
         -- Whoever stands at an open stop does it first, unless the current one is close by too.
         local settled, free = false, not room or room - load >= R.FREE
@@ -598,7 +601,49 @@ function R.Build(o)
                 most = math.max(most, have + stop.peak)
                 have = have + stop.net
             end
+            -- Put off because the log could get tight, but the order has it next: with places free it is taken now.
+            local next_turn = out[1].ids[1] and turn[out[1].ids[1]]
+            for id in pairs(free and next_turn and now or {}) do
+                local kind = owner[id].steps[id].type
+                if (kind == "Pick Up" or kind == "Quest") and turn[id] and turn[id] <= next_turn + R.WINDOW then early_ids = early_ids or {}; early_ids[id] = true end
+            end
             if early_ids then return prepared(keys, early_ids) end
+        end
+        -- The stops were chosen one at a time. One a little later can fit better before them, such as a pickup in a city
+        -- for the zone that comes first. It moves forward when that saves travel, nothing it needs is skipped and the log has room.
+        local function drive(to, j, i)
+            local state, at, secs, load, over, done = o.travel.State(), o.start, 0, o.log and o.log.have or 0, math.huge, i and copy(o.done)
+            for n = 1, to do
+                local stop = out[n]
+                if i and n == i then stop = out[j] elseif i and n > i and n <= j then stop = out[n - 1] end
+                if i and not serve(done, stop) then return end
+                if room and load + stop.peak > room then over = math.min(over, n) end -- the first stop that does not fit the log
+                load = load + stop.net
+                secs = secs + o.travel.Go(at, stop.place.at, state)
+                state.clock, at = state.clock + stop.work, stop.place.at
+            end
+            return secs, over
+        end
+        for _ = 1, not route.clearing and not pinned(list) and 3 or 0 do
+            local last, gain, from_j, to_i = math.min(#out, R.WINDOW), R.SAVE, nil, nil
+            local held_first = out[1] and (out[1].key == current or o.travel.Cost(o.start, out[1].place.at, o.travel.State()) < R.NEAR)
+            for j = 2, last do
+                local to = math.min(#out, j + 1)
+                local was_secs, was_over = drive(to)
+                for i = held_first and 2 or 1, not out[j].place.instance and j - 1 or 0 do
+                    local secs, over = drive(to, j, i)
+                    if secs and was_secs - secs > gain and over >= was_over then
+                        -- The rest of the route counts too: a teleport used here is missing later.
+                        local whole = drive(#out, j, i)
+                        local saved = whole and drive(#out) - whole or 0
+                        if saved > gain then gain, from_j, to_i = saved, j, i end
+                    end
+                end
+                pause()
+            end
+            if not from_j then break end
+            table.insert(out, to_i, table.remove(out, from_j))
+            for i = #out, 2, -1 do if out[i].key == out[i - 1].key then merge(out[i - 1], table.remove(out, i)) end end
         end
         route.hidden = 0
         for _ in pairs(hidden) do route.hidden = route.hidden + 1 end
@@ -786,13 +831,17 @@ function R.Build(o)
     end
     -- A stop that is new may come first, and so may one the player stands at while the current one is a ride away.
     local leave = not current or not order[1] or order[1].key ~= current.key and far(order[1]) < R.HERE and far(current) >= R.NEAR
+    -- A new stop near the way does not push out one the player has almost reached. One they stand at does.
+    local function pushes(stop) return stop.key ~= current.key and far(current) < R.NEAR and far(stop) >= R.AT end
     local same = not leave and plan(nil, o.before)
-    if same and same[1] and same[1].turn <= order[1].turn and close(same, R.KEEP) then order = same
-    elseif not leave and order[1].key ~= current.key and was[order[1].key] then
+    if same and same[1] and not pushes(same[1]) and same[1].turn <= order[1].turn and close(same, R.KEEP) then order = same
+    elseif not leave and order[1].key ~= current.key and (was[order[1].key] or pushes(order[1])) then
         local other = plan(current.key)
-        if other[1] and other[1].key == current.key and other[1].turn <= order[1].turn then
+        -- The player is almost there: neither guesses about the far end of the route nor a more important stop further away turn them away.
+        local near = other[1] and far(current) < R.NEAR and not full(o.log and o.log.have or 0, other[1]) and (order.stranded or not other.stranded)
+        if other[1] and other[1].key == current.key and (near or other[1].turn <= order[1].turn) then
             improve(other, true)
-            if close(other, R.STICKY) then order = other end
+            if near or close(other, R.STICKY) then order = other end
         end
     end
 

@@ -58,10 +58,19 @@ function T.Region(p)
     end
     -- The east of Riverglades, with its port and both keeps. Hills close it off: see T.GATES.
     if p[1] == 0 and p[2] > -9700 and p[2] < -6467 and p[3] < -4600 then return "riverglades" end
+    -- The south of the Eastern Kingdoms and the rest meet only inside Blackrock Mountain.
+    if p[1] == 0 then
+        if p[2] > -7750 and p[2] < -7150 and p[3] > -1350 and p[3] < -900 then return "blackrock" end
+        if p[2] < (p[3] < -3200 and -7550 or -7400) then return "south" end -- the Badlands reach further south than the Burning Steppes reach north
+    end
     return p[1]
 end
--- Its roads to Redridge and to the Badlands, on map 2548.
-T.GATES = { { 0.157, 0.692 }, { 0.321, 0.299 } }
+-- Where one can walk from one region to another: map, x, y and both regions.
+-- The roads of Riverglades to Redridge and to the Badlands, and the mouths of Blackrock Mountain.
+T.GATES = {
+    { 2548, 0.157, 0.692, "riverglades", "south" }, { 2548, 0.321, 0.299, "riverglades", 0 },
+    { 1427, 0.349, 0.839, "blackrock", 0 }, { 1428, 0.291, 0.380, "blackrock", "south" },
+}
 
 function T.Distance(a, b)
     if a[1] ~= b[1] then return INF end
@@ -154,7 +163,14 @@ function T.New(o)
     local nodes, edges, taxi = {}, {}, {}
 
     local gates = {}
-    for i, g in ipairs(T.GATES) do gates[i] = T.ToWorld(2548, g[1], g[2]) end
+    for i, g in ipairs(T.GATES) do gates[i] = T.ToWorld(g[1], g[2], g[3]); gates[i].to = { [g[4]] = true, [g[5]] = true }; gates[i].by = {} end
+    -- Yards from gate to gate, through one region or several.
+    for i, a in ipairs(gates) do for j, b in ipairs(gates) do
+        local meet = i == j
+        for r in pairs(a.to) do meet = meet or b.to[r] end
+        a.by[j] = meet and T.Distance(a, b) or INF
+    end end
+    for k in ipairs(gates) do for _, a in ipairs(gates) do for j in ipairs(gates) do a.by[j] = math.min(a.by[j], a.by[k] + gates[k].by[j]) end end end
 
     local function add(at, name, kind)
         nodes[#nodes + 1] = { at[1], at[2], at[3], name = name, kind = kind, region = T.Region(at) }
@@ -165,9 +181,13 @@ function T.New(o)
     local function walk(a, b)
         local from, to = a.region or T.Region(a), b.region or T.Region(b)
         if from == to then return T.Distance(a, b) * T.WIND / speed end
-        if not (from == "riverglades" and to == 0 or from == 0 and to == "riverglades") then return INF end
+        if a[1] ~= b[1] then return INF end
         local best = INF
-        for _, g in ipairs(gates) do best = math.min(best, T.Distance(a, g) + T.Distance(g, b)) end
+        for _, g in ipairs(gates) do
+            for j, h in ipairs(g.to[from] and gates or {}) do
+                if h.to[to] then best = math.min(best, T.Distance(a, g) + g.by[j] + T.Distance(h, b)) end
+            end
+        end
         return best * T.WIND / speed
     end
 

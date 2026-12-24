@@ -19,6 +19,17 @@ The addon SHALL know from its own data where a quest is accepted, done and hande
 - **WHEN** a quest is accepted in Azshara and handed in in Darnassus
 - **THEN** the route has a stop in both places
 
+### Requirement: Work is planned where it happens
+The work of a quest SHALL be planned where the quest's own text says, not in the zone of its giver. A quest that only delivers something or listens to someone SHALL have no stop between accepting and handing in. An item, a creature or a person for which Attune names only a zone SHALL use the known spot, and a person who also gives a quest SHALL be one stop.
+
+#### Scenario: Dungeon quest from a city
+- **WHEN** a quest is accepted in Moonglade and its item is in Dire Maul
+- **THEN** the route plans the item in Dire Maul
+
+#### Scenario: Letter
+- **WHEN** a quest only carries a letter from one person to another
+- **THEN** no stop lies between the two
+
 ### Requirement: Requirements are checked
 A quest for the other faction SHALL NOT be planned. A quest that needs a level or a reputation SHALL wait, and the addon SHALL say what is needed and what the character has.
 
@@ -38,11 +49,15 @@ A quest step SHALL count as done when the game says the quest is complete, a pic
 - **THEN** those steps are shown as completed
 
 ### Requirement: A finished chain asks for nothing more
-When the end of a chain is reached, or one way of an either-or is done, the other branches SHALL NOT add steps. Owning an item that can be collected at any time SHALL NOT mark earlier steps as done.
+When the end of a chain is reached, or one way of an either-or is done or its quest is taken, the other branches SHALL NOT add steps. Owning an item that can be collected at any time SHALL NOT mark earlier steps as done.
 
 #### Scenario: Alternative branches
 - **WHEN** one of several ways to finish a chain is done
 - **THEN** the other ways leave the route
+
+#### Scenario: Raid that is not open
+- **WHEN** Blackwing Lair is not open and another chain has Blackhand's Command
+- **THEN** the quest and everything that only leads to it are left out
 
 ### Requirement: Unreadable data is explained
 When Attune's data is missing or has a changed shape, the addon SHALL say so with the next action, SHALL show no route, and SHALL NOT raise an error or lose progress.

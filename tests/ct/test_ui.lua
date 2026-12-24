@@ -590,6 +590,17 @@ ct.test("numbered steps say where a person is", { failOnError = true }, function
         ctx.ok(lines[1]:find("%(%d+, %d+%)") and not lines[1]:find("?", 1, true), lines[1])
     end
     ctx.ok(W.Lines(bare)[2]:find("%(%d+, %d+%)"), W.Lines(bare)[2])
+    -- Work with a named place says it, such as a dungeon the addon has no goal for. A creature is not named twice.
+    local cave = { key = "do:1", at = spot.at, map = spot.map, name = "The Old Cave", approximate = true }
+    local work = { place = cave, approximate = true, legs = {}, steps = { { type = "Work", ref = 1001, place = cave } } }
+    ctx.ok(W.Lines(work)[1]:find("The Old Cave in ", 1, true), W.Lines(work)[1])
+    local beast = { key = "1:1", at = spot.at, map = spot.map, name = "Old Beast" }
+    local kill = { place = beast, legs = {}, steps = { { type = "Kill", ref = 1, place = beast } } }
+    -- Two versions of one quest at the same person are one line. Two quests that only share a name stay two.
+    local function twice(either) return { place = spot, legs = {}, steps = { { type = "Quest", ref = 1001, place = spot, either = either }, { type = "Quest", ref = 1001, place = spot, either = either } } } end
+    ctx.eq(#W.Lines(twice(true)), 1); ctx.eq(#W.Lines(twice(nil)), 2)
+    ctx.eq(W.Title(twice(true)), W.Step(twice(true).steps[1])); ctx.ok(W.Title(twice(nil)):find("2", 1, true))
+    ctx.ok(not W.Lines(kill)[1]:find("Old Beast in", 1, true) and W.Lines(kill)[1]:find("%(%d+, %d+%)"), W.Lines(kill)[1])
     ns.Engine.zones["Dun Morogh"], ns.Engine.zones.Moonglade = 1426, 1450
     ctx.ok(W.Leg({ kind = "walk", to = "fly", name = "Moonglade", at = ns.TravelData.nodes[49], secs = 60 }):find("%(%d+, %d+%)"), "Moonglade")
     local id, zone

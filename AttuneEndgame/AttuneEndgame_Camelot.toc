@@ -6,7 +6,7 @@
 ## OptionalDeps: TomTom, WaypointUI
 ## Category: Quests
 ## IconTexture: Interface\AddOns\AttuneEndgame\Media\icon.tga
-## Version: 0.9.0
+## Version: 0.10.2
 ## X-LTT-Starter: native
 ## X-LTT-Events: false
 ## SavedVariables: AttuneEndgameDB

@@ -72,6 +72,13 @@ function C.Read(o)
         local at = o.entrances and o.entrances[e.map] or e.at
         return { key = "in:" .. e.key, at = at or e.zone and T.Centre(e.zone), name = C.Word(o.lang, e.name), instance = e, approximate = not at }
     end
+    -- Zones overlap at their edges: Attune's word for the zone of a point, when the point is in it.
+    local function within_zone(at, zone)
+        local z = o.zones[zone] and ns.TravelData.zones[o.zones[zone]]
+        return z and z[1] == at[1] and at[2] >= z[2] and at[2] <= z[4] and at[3] >= z[3] and at[3] <= z[5] and o.zones[zone] or nil
+    end
+    local zoneName = {}
+    for name, map in pairs(o.zones) do zoneName[map] = name end
     -- One person is one place, also when two sources differ by a few yards.
     local met = {}
     local function person(map, x, y, name, zone)
@@ -85,8 +92,7 @@ function C.Read(o)
         local old
         for _, spot in ipairs(name and met[name] or {}) do if T.Distance(spot.at, at) < 250 then old = spot end end
         -- Zones overlap at their edges. Attune's word for the zone wins when the spot is in it.
-        local z = zone and o.zones[zone] and ns.TravelData.zones[o.zones[zone]]
-        local here = z and z[1] == at[1] and at[2] >= z[2] and at[2] <= z[4] and at[3] >= z[3] and at[3] <= z[5]
+        local here = within_zone(at, zone)
         if old then
             if here and not old.zone then old.zone, old.map = zone, o.zones[zone] end
             return old
@@ -101,7 +107,8 @@ function C.Read(o)
     end
     local function giver(quest, zone)
         local g = o.data.questGivers[quest]
-        return g and person(g[1], g[2], g[3], g[4], zone)
+        -- Attune's spot is on a map of its own. That map says more about the person than the zone of the quest does.
+        return g and person(g[1], g[2], g[3], g[4], zoneName[g[1]] or zone)
     end
     -- Where a quest is taken, done and handed in. Second and third are nil when unknown or when there is nothing to do.
     local function parts(step)
@@ -110,7 +117,7 @@ function C.Read(o)
         local take = type(q.take) == "string" and known(q.take)
             or from and not from.unsure and from or known(q.take, step.where) or from or inside and within(inside)
         local give
-        if type(q.give) == "number" then give = giver(q.give) else give = known(q.give) end
+        if type(q.give) == "number" then give = giver(q.give) else give = known(q.give, step.where) end
         -- The player's own hand-in wins where the data has none, or is clearly somewhere else.
         local learned = o.handins and o.handins[step.ref]
         if learned and not (give and give.at and T.Distance(give.at, learned) < 200) then
@@ -124,7 +131,7 @@ function C.Read(o)
         elseif type(q.work) == "string" then work = known(q.work)
         elseif type(q.work) == "table" then
             local at = T.ToWorld(q.work[1], q.work[2] / 100, q.work[3] / 100)
-            work = at and { key = ("do:%d"):format(step.ref), at = at, map = q.work[1], approximate = true }
+            work = at and { key = ("do:%d"):format(step.ref), at = at, name = q.work[4], map = q.work[1], approximate = true }
         elseif q.work ~= nil then
             local zone = type(q.work) == "number" and q.work or o.zones[step.where]
             local at = zone and T.Centre(zone) or take and take.at
@@ -139,6 +146,9 @@ function C.Read(o)
     local function place(step, giver)
         local inside = byName[step.where]
         if inside then return within(inside) end
+        -- Attune names only the zone for these. The person who also gives a quest is one place, not two.
+        local spot = (step.type == "Kill" or step.type == "Interact") and ns.Spots[step.ref]
+        if spot then return person(spot[1], spot[2], spot[3], spot[4], step.where) end
         local zone = o.zones[step.where]
         local pinned = giver and type(giver[2]) == "number" and type(giver[3]) == "number" and (not zone or giver[1] == zone)
         if pinned and (QUEST[step.type] or step.type == "Interact") then
@@ -154,6 +164,10 @@ function C.Read(o)
         end
     end
 
+    local closed = {} -- quests that only serve a raid this client's game has not opened
+    for _, entry in ipairs(o.entries) do
+        for _, ref in ipairs(entry.open == false and entry.only or {}) do closed[ref] = true end
+    end
     local goals = {}
     for _, entry in ipairs(o.entries) do
         if o.pause then o.pause() end
@@ -262,6 +276,29 @@ function C.Read(o)
             end
             offers = {}
         end
+        if entry.open ~= false then
+            local gone = {}
+            for _, step in ipairs(goal.order) do if QUEST[step.type] and closed[step.ref] then gone[step.id] = true end end
+            C.Cut(goal, gone)
+        end
+        -- An item with only a zone is where its quest's work is, or on the creature that has to die for it.
+        -- With several items for one quest nobody knows which of them is there.
+        local items = {}
+        for _, step in ipairs(goal.order) do
+            for _, id in ipairs(step.type == "Item" and step.needs or {}) do items[id] = (items[id] or 0) + 1 end
+        end
+        for _, step in ipairs(goal.order) do
+            if step.type == "Item" and not step.quest and step.place and step.place.key:find("^zone:") then
+                for _, id in ipairs(step.needs) do
+                    local need = goal.steps[id]
+                    local spot = need and (need.type == "Pick Up" and need.spot or need.type == "Kill" and need.place)
+                    if spot and items[id] == 1 and not spot.unsure and not spot.instance and not spot.key:find("^zone:") and within_zone(spot.at, step.where) then
+                        step.place = setmetatable({ zone = step.where, map = o.zones[step.where] }, { __index = spot })
+                        break
+                    end
+                end
+            end
+        end
         C.Provide(goal, quests, o.market)
         C.Pass(goal)
         table.sort(goal.order, function(a, b)
@@ -273,6 +310,34 @@ function C.Read(o)
         goals[#goals + 1] = goal
     end
     return goals
+end
+
+-- Takes steps out of a goal, and everything that only led to them. What came after them no longer waits for them.
+-- gone: { [step id] = true }
+function C.Cut(goal, gone)
+    if not next(gone) then return end
+    local function leading()
+        local out = {}
+        for _, step in ipairs(goal.order) do
+            for _, list in ipairs { step.needs, step.also or {} } do for _, id in ipairs(list) do out[id] = true end end
+        end
+        return out
+    end
+    local function keep(list)
+        local out = {}
+        for _, id in ipairs(list) do if not gone[id] then out[#out + 1] = id end end
+        return out
+    end
+    local before = leading()
+    while next(gone) do
+        local left = {}
+        for _, step in ipairs(goal.order) do if gone[step.id] then goal.steps[step.id] = nil else left[#left + 1] = step end end
+        goal.order = left
+        for _, step in ipairs(left) do step.needs, step.also = keep(step.needs), step.also and keep(step.also) end
+        local now = leading()
+        gone = {}
+        for _, step in ipairs(left) do if before[step.id] and not now[step.id] then gone[step.id] = true end end
+    end
 end
 
 -- Puts the errands of a quest before the trip that needs them: its own work where Attune only has accept and hand in,
@@ -351,6 +416,7 @@ function C.Provide(goal, quests, market)
         local step = goal.order[i]
         for _, id in ipairs(step.any and step.needs or {}) do
             local item = goal.steps[id]
+            if item then item.either = true end
             if item and item.was then item.needs, item.was = item.was, nil end
         end
     end
@@ -412,7 +478,7 @@ end
 function C.Mark(goal)
     local quests = {}
     for _, step in ipairs(goal.order) do
-        if QUEST[step.type] and step.ref and (step.group == "dungeon" or step.group == "raid" or step.place and step.place.instance) then quests[step.ref] = true end
+        if QUEST[step.type] and step.ref and (step.group == "dungeon" or step.group == "raid" or step.place and step.place.instance or (ns.Quests[step.ref] or {}).inside) then quests[step.ref] = true end
     end
     local function lead(id)
         local step = goal.steps[id]
@@ -471,7 +537,26 @@ function C.Ready(goal, step, done)
     return met(goal, step, done)
 end
 
--- The unfinished steps that still lead to the end. When one way of an either-or is done, the other ways drop out.
+-- The ways of an either-or whose quest was taken already, or nil. Whoever took one of two versions is not offered the other.
+function C.Begun(goal, step, done)
+    if not goal.takes then
+        goal.takes = {}
+        for _, s in ipairs(goal.order) do
+            if s.type == "Pick Up" and s.ref then goal.takes[s.ref] = goal.takes[s.ref] or {}; table.insert(goal.takes[s.ref], s.id) end
+        end
+    end
+    local function begun(id)
+        local way = goal.steps[id]
+        if way and way.type == "Spacer" and not way.any then for _, k in ipairs(way.needs) do if begun(k) then return true end end end
+        for _, k in ipairs(way and way.type == "Turn In" and goal.takes[way.ref] or {}) do if done[k] then return true end end
+        return false
+    end
+    local out
+    for _, need in ipairs(step.needs) do if begun(need) then out = out or {}; out[#out + 1] = need end end
+    return out
+end
+
+-- The unfinished steps that still lead to the end. When one way of an either-or is done or its quest is taken, the other ways drop out.
 function C.Wanted(goal, done)
     if not goal.ends then
         local needed = {}
@@ -489,7 +574,8 @@ function C.Wanted(goal, done)
         want[id] = true
         for _, need in ipairs(step.also or {}) do walk(need) end
         if step.any and met(goal, step, done) then return end
-        for _, need in ipairs(step.needs) do walk(need) end
+        local begun = step.any and C.Begun(goal, step, done)
+        for _, need in ipairs(begun or step.needs) do walk(need) end
     end
     for _, id in ipairs(goal.ends) do walk(id) end
     return want

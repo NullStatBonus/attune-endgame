@@ -118,6 +118,10 @@ After a change that the player did not choose, the order the player saw SHALL st
 - **WHEN** the player brings a stop back
 - **THEN** the best order is used, whatever stop was current
 
+#### Scenario: Almost there
+- **WHEN** the current stop is less than a minute away, its quests fit the log, and a more important stop is further away
+- **THEN** the current stop stays first
+
 ### Requirement: Planning does not freeze the game
 Planning SHALL be split over frames, with about 2 milliseconds of work before it yields.
 
@@ -142,6 +146,10 @@ With Shortest route, the planner SHALL follow the order prepared for the player'
 #### Scenario: Much is done already
 - **WHEN** the player has done many steps in another order
 - **THEN** nearby stops count more than the prepared order
+
+#### Scenario: One trip instead of two
+- **WHEN** a pickup in Stormwind belongs to the Burning Steppes, and the prepared order visits the Burning Steppes before and after it
+- **THEN** Stormwind comes first, unless the current stop, a goal put first or a full quest log is in the way
 
 #### Scenario: Set Collector
 - **WHEN** the player follows only the Dungeon Set 2 chain and keys

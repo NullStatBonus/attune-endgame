@@ -1,0 +1,4 @@
+- [x] Later stops move forward
+- [x] Regions and gates
+- [x] New prepared orders
+- [x] Tests, guardrails, guide and changelog

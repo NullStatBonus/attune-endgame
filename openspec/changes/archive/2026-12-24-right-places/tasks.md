@@ -1,0 +1,3 @@
+- [x] Places of the work, people and creatures
+- [x] New prepared orders
+- [x] Tests, guardrails, guide and changelog
