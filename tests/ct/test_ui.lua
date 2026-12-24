@@ -18,6 +18,7 @@ local function stage(ctx)
     A.zones = function() return { Ironforge = 1455, ["Burning Steppes"] = 1428, Winterspring = 1452 } end
     ns.Engine.zones, ns.Engine.goals = nil, nil
     ns.Engine.Refresh("test"); ctx.advance(3)
+    ns.Intro.Stop() -- it opens once for someone new; test_intro.lua covers it
     return ns, world
 end
 local function shown(list) local o = {}; for i, r in ipairs(list) do o[i] = r.title end; return table.concat(o, "\n") end
@@ -315,11 +316,11 @@ ct.test("the filters change the route, are saved, and can be reset", { failOnErr
     local before = #ns.Engine.route.stops
     ctx.ok(not ns.UI.trace.frame:IsShown(), "no filter, no line")
     ns.UI.filter.buttons[1]:Click()
-    ctx.eq(#ns.UI.menu.buttons, 6)
+    ctx.eq(#ns.UI.menu.buttons, 7)
     local heads = {}
     for i, b in ipairs(ns.UI.menu.buttons) do if b.heading and b.heading:IsShown() then heads[#heads + 1] = i .. " " .. b.heading:GetText() end end
-    ctx.eq(table.concat(heads, ", "), "1 Show, 4 Where") -- each group has one heading
-    ns.UI.menu.buttons[2]:Click(); ctx.advance(3)
+    ctx.eq(table.concat(heads, ", "), "1 Persona, 2 Show, 5 Where") -- each group has one heading
+    ns.UI.menu.buttons[3]:Click(); ctx.advance(3)
     ctx.ok(ns.UI.menu.frame:IsShown(), "the menu stays open for the next filter")
     ns.UI.menu.Close()
     ctx.eq(ns.UI.filter.GetText(), "Filters (1)")

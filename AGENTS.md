@@ -3,7 +3,7 @@
 - Document each piece of work in a GitHub issue, and link its commits.
 - All checks: `make check test plan CT=<checkthat>/tools/ct`. Run them on the test machine, not on the author's computer. `make screens` draws every screen for a visual check.
 - Copy nothing from Attune into this repository, tests included. It has no license. `tests/fixture.lua` is invented data in the same shape.
-- Only `Adapter.lua` and the frame code in `UI.lua` call the game. `Travel`, `Chains` and `Route` stay plain Lua.
+- Only `Adapter.lua` and the frame code in `UI.lua` and `Intro.lua` call the game. `Travel`, `Chains` and `Route` stay plain Lua.
 - New files go in both TOC files in the same order. Player text is `L["a whole English sentence"]`.
 - Resolve LibThatThat with `ns.LTTProvider(minor, ...)` where it is used, and handle `nil, reason`.
 - This addon has a minimap button, on purpose. Keep the switch that hides it.

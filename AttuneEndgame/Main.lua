@@ -10,6 +10,7 @@ end
 
 function ns.Initialize()
     if ns.db then return true end
+    ns.new = rawget(_G, name .. "DB") == nil -- nothing saved: the addon was never used
     local db, why = ns.OpenDatabase(ns.DEFAULTS)
     if not db then ns.Say(L["Saved settings cannot be read: %s"]:format(tostring(why))); return false end
     ns.db = db
@@ -45,6 +46,7 @@ function ns.ReportText()
     out[#out + 1] = "settings: " .. table.concat(keys, ", ")
     local off = {}
     for _, e in ipairs(ns.Instances) do if not E.Enabled(e) then off[#off + 1] = e.key end end
+    out[#out + 1] = "persona: " .. tostring(ns.db.profile.persona) .. (ns.Personas.Kept() and "" or ", filters changed or none")
     out[#out + 1] = "goals off: " .. (#off > 0 and table.concat(off, ", ") or "none")
     out[#out + 1] = ns.Debug() and "debug log: on" or "debug log: off (type /aeg debug on, repeat the problem, then /aeg log)"
     for _, e in ipairs(ns.LogEntries()) do out[#out + 1] = ("[%.1f] %s"):format(e.t or 0, tostring(e.msg)) end
@@ -89,6 +91,7 @@ local run = {
     goals = function() ns.UI.Open("goals") end,
     done = function() ns.UI.Open("done") end,
     shop = function() ns.UI.Open("shop") end,
+    intro = function() ns.Intro.Open() end,
     next = function()
         local s = E.route and E.route.stops[1]
         if not s then local a, b = ns.UI.Message(); ns.Say(a .. (b and " " .. b or "")); return end
@@ -138,11 +141,11 @@ function ns.Start()
     ns.db.RegisterCallback(ns.UI, "OnDatabaseShutdown", ns.UI.StoreAll)
     SLASH_ATTUNEENDGAME1, SLASH_ATTUNEENDGAME2 = "/aeg", "/attuneendgame"
     SlashCmdList.ATTUNEENDGAME = command
-    ns.UI.Start(); ns.Party.Start(); ns.CheckThat.Start(); E.Start()
+    ns.UI.Start(); ns.Party.Start(); ns.CheckThat.Start(); E.Start(); ns.Intro.Start()
 end
 
 function ns.Stop()
     ns.WatchProfiles(false)
-    E.Stop(); ns.UI.Stop()
+    E.Stop(); ns.Intro.Stop(); ns.UI.Stop()
     if ns.window then ns.window.Close() end
 end

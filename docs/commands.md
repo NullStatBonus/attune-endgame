@@ -11,6 +11,7 @@ Every setting can be changed in the settings window (`/aeg settings`) or with sl
 | Command | What it does |
 |---|---|
 | `/aeg` | Opens or closes the route window. |
+| `/aeg intro` | Opens the intro: choose a persona, what comes first, and a short tour. |
 | `/aeg next` | Prints the next stop and its numbered instructions in chat. |
 | `/aeg goals` | Opens the route window on the Goals tab. |
 | `/aeg shop` | Opens the route window on the Shopping list tab. |

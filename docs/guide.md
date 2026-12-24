@@ -8,6 +8,7 @@ This guide explains how Attune Endgame plans routes, estimates travel, tracks pr
 
 ## Contents
 
+- [Your first start](#your-first-start)
 - [How the route is planned](#how-the-route-is-planned)
 - [Travel and flight points](#travel-and-flight-points)
 - [The tracker and toast](#the-tracker-and-toast)
@@ -17,6 +18,24 @@ This guide explains how Attune Endgame plans routes, estimates travel, tracks pr
 - [Party needs](#party-needs)
 - [Minimap button and login window](#minimap-button-and-login-window)
 - [Profiles and saved data](#profiles-and-saved-data)
+
+---
+
+## Your first start
+
+On a new installation the intro asks what brings you to level 60:
+
+| Persona | What your route holds |
+|---|---|
+| **Completionist** | Every attunement, key, dungeon quest and raid quest. Dungeon Set 2 (Tier 0.5) stays optional. |
+| **Raider** | Attunements and keys, with the dungeon steps they need. |
+| **Dungeon Runner** | Dungeon quests and keys, no raids. |
+| **Trailblazer** | Only what you can do outside dungeons and raids. Some targets there are elite and still need help. |
+| **Set Collector** | The Dungeon Set 2 (Tier 0.5) chain and keys. |
+
+Then choose the best route or one goal to put first. The last step shows what is set up, and **Show me around** points out the tracker and the main screens. **Not now** changes nothing.
+
+A persona sets the same filters and goals that you can change yourself. Choosing one replaces the filters and goals you had. What you change afterwards wins: **Filters** then says *changed by you* and offers the way back. Choose another persona there or with `/aeg intro`.
 
 ---
 
@@ -79,7 +98,7 @@ Lists every numbered stop with its location, coordinates when exact, the goals i
 - **Outside dungeons and raids only.** Only quests you can finish without entering a dungeon or raid.
 - **Inside dungeons and raids only.** Dungeon and raid runs, and every step they need.
 
-When a filter is on, a line above the list says what is hidden, and **Show all** removes the filters. **Waiting on** at the end of the list names attunements that need hidden steps, and quests that wait for a level or a reputation.
+When you turned a filter on yourself, a line above the list says what is hidden, and **Show all** removes the filters. **Waiting on** at the end of the list names attunements that need hidden steps, and quests that wait for a level or a reputation.
 
 A dungeon stop says **Ready to enter** when you have every quest you can collect before it, or how many are still missing. Snoozed stops appear at the bottom under **Snoozed**; click one to bring it back.
 
