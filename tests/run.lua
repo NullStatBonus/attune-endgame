@@ -183,11 +183,37 @@ test("a prepared order is followed, and whoever stands at an open stop does it f
     eq(refs { start = SW, order = order }, "1003 1002 1001", "as prepared")
     assert(refs { start = SW }:find("^100[12]"), "the live planner starts nearby")
     local giver = T.ToWorld(1455, 0.4, 0.5)
-    eq(refs { start = giver, order = order, log = { have = 5, max = 20 } }, "1001 1003 1002", "the one right here is first")
+    eq(refs { start = giver, order = order, log = { have = 5, max = 20 } }, "1001 1002 1003", "the one right here is first, and then the way without going back")
     -- The map does not know every step. Nothing may get lost.
     local some = refs { start = SW, order = R.Order("Q1003 Q1002") }
     assert(some:find("1001") and some:find("1003 1002"), some)
     eq(refs { start = SW, order = R.Order("Q77 Q78") }, refs { start = SW }, "a map that knows none of the steps is left out")
+end)
+test("a pickup in a city comes before the zone where it is handed in", function()
+    local function row(id, kind, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    local data = { attunes = { { ID = "390" } }, questGivers = {}, steps = { row(10, "Pick Up", 4726), row(20, "Turn In", 4726, "10"), row(30, "Pick Up", 4766), row(40, "Turn In", 4766, "30"),
+        { ID_ATTUNE = "390", ID = "50", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "20&40", STAGE = "50" } } }
+    local g = goals({ brd = true }, nil, { data = data, quests = ns.Quests })
+    local forge, order = T.ToWorld(1455, 0.5, 0.5), R.Order("P4726 P4766 T4766 T4726")
+    local function first(more) local o = { start = forge, order = order }; for k, v in pairs(more or {}) do o[k] = v end; return build(g, nil, o).stops[1].steps[1].ref end
+    eq(first(), 4766, "Stormwind by tram, then the Burning Steppes once")
+    eq(first { before = { "1428:65.2:24.0" } }, 4726, "the current stop is not left for it")
+    eq(first { pin = "brd" }, 4726, "a goal put first keeps its order")
+end)
+test("the only way on foot between north and south is through Blackrock Mountain", function()
+    local tinkee, thorium, vigil = T.ToWorld(1428, 0.652, 0.24), ns.TravelData.nodes[74], ns.TravelData.nodes[71]
+    local foot = T.New { faction = "Alliance", known = {} }
+    local through = foot.Cost(thorium, tinkee, foot.State())
+    assert(through > 1.3 * T.Distance(thorium, tinkee) * T.WIND / 11.2, "not straight over the mountain")
+    assert(through < math.huge and foot.Cost(tinkee, thorium, foot.State()) < math.huge)
+    -- From Ironforge the flight to Morgan's Vigil is the better one, and Thorium Point stays right for Searing Gorge.
+    local fly = T.New { faction = "Alliance", known = { [6] = true, [71] = true, [74] = true } }
+    local function by(to) for _, leg in ipairs(fly.Legs(T.ToWorld(1455, 0.5, 0.5), to, "there", fly.State())) do if leg.kind == "fly" then return leg.name end end end
+    assert(by(tinkee):find("Morgan's Vigil", 1, true), by(tinkee)); assert(by(T.ToWorld(1427, 0.39, 0.39)):find("Thorium Point", 1, true))
+    -- Riverglades has a road to the Badlands in the north and one to Redridge in the south.
+    eq(T.Region({ 0, -7420, -3449 }), 0); eq(T.Region({ 0, -9200, -2200 }), "south"); eq(T.Region(vigil), "south"); eq(T.Region(thorium), 0)
+    -- The dungeons inside can be reached from both sides.
+    for _, from in ipairs { thorium, vigil } do assert(foot.Cost(from, { 0, -7523, -1233 }, foot.State()) < math.huge) end
 end)
 test("a kill that more goals need than the order names is still done on the same visit", function()
     local function row(id, kind, where, ref) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = "0", STAGE = tostring(id) } end

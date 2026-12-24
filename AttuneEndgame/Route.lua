@@ -21,6 +21,7 @@ R.HERE, R.NEAR, R.KEEP = 10, 60, 900
 -- a place in the order is worth PACE seconds, and one second from a share of LATE on.
 R.HOLES, R.LEAD, R.LATE, R.PACE = 30, 0.55, 0.65, 5
 R.ROOM, R.RUN = 2, 3600 -- a full quest log is cleared until this many places are free; the price of a dungeon run on the way there
+R.SAVE = 60 -- seconds a later stop of a prepared order has to save to come before others
 R.FREE = 8 -- free places in the quest log from which on a quest at hand is always taken
 local Chains = ns.Chains
 
@@ -606,6 +607,42 @@ function R.Build(o)
                 if (kind == "Pick Up" or kind == "Quest") and turn[id] and turn[id] <= next_turn + R.WINDOW then early_ids = early_ids or {}; early_ids[id] = true end
             end
             if early_ids then return prepared(keys, early_ids) end
+        end
+        -- The stops were chosen one at a time. One a little later can fit better before them, such as a pickup in a city
+        -- for the zone that comes first. It moves forward when that saves travel, nothing it needs is skipped and the log has room.
+        local function drive(to, j, i)
+            local state, at, secs, load, over, done = o.travel.State(), o.start, 0, o.log and o.log.have or 0, math.huge, i and copy(o.done)
+            for n = 1, to do
+                local stop = out[n]
+                if i and n == i then stop = out[j] elseif i and n > i and n <= j then stop = out[n - 1] end
+                if i and not serve(done, stop) then return end
+                if room and load + stop.peak > room then over = math.min(over, n) end -- the first stop that does not fit the log
+                load = load + stop.net
+                secs = secs + o.travel.Go(at, stop.place.at, state)
+                state.clock, at = state.clock + stop.work, stop.place.at
+            end
+            return secs, over
+        end
+        for _ = 1, not route.clearing and not pinned(list) and 3 or 0 do
+            local last, gain, from_j, to_i = math.min(#out, R.WINDOW), R.SAVE, nil, nil
+            local held_first = out[1] and (out[1].key == current or o.travel.Cost(o.start, out[1].place.at, o.travel.State()) < R.NEAR)
+            for j = 2, last do
+                local to = math.min(#out, j + 1)
+                local was_secs, was_over = drive(to)
+                for i = held_first and 2 or 1, not out[j].place.instance and j - 1 or 0 do
+                    local secs, over = drive(to, j, i)
+                    if secs and was_secs - secs > gain and over >= was_over then
+                        -- The rest of the route counts too: a teleport used here is missing later.
+                        local whole = drive(#out, j, i)
+                        local saved = whole and drive(#out) - whole or 0
+                        if saved > gain then gain, from_j, to_i = saved, j, i end
+                    end
+                end
+                pause()
+            end
+            if not from_j then break end
+            table.insert(out, to_i, table.remove(out, from_j))
+            for i = #out, 2, -1 do if out[i].key == out[i - 1].key then merge(out[i - 1], table.remove(out, i)) end end
         end
         route.hidden = 0
         for _ in pairs(hidden) do route.hidden = route.hidden + 1 end

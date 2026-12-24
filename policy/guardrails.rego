@@ -94,6 +94,8 @@ lessons := {
 	"#32 no made-up stop for a delivery": "a delivery has no stop between taking and handing in",
 	"#32 known spots replace the middle of a zone": "an item, a kill or a talk with only a zone gets the known spot",
 	"#32 a stop at hand is not left": "a current stop within a minute is not left for a more important one further away",
+	"#52 one trip, not two": "a pickup in a city comes before the zone where it is handed in",
+	"#52 no way over a mountain": "the only way on foot between north and south is through Blackrock Mountain",
 	"#32 one person is one stop": "talking to someone who also gives the quest is one stop",
 	"#42 a full log is cleared first": "a full quest log is cleared first, until two places are free",
 	"#42 the quests to drop are named": "the quests in the log that the route does not need are named",

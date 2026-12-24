@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1
+
+- Fixed: **One trip instead of two.** Shortest route could send you to the Burning Steppes, on to Stormwind for a pickup, and back again. A later stop now comes first when that shortens the trip, nothing it needs is missing and your quest log has room.
+- Fixed: **Blackrock Mountain is no longer crossed in a straight line.** The way on foot between Searing Gorge and the Burning Steppes leads through the mountain, so the route now flies to Morgan's Vigil when that is faster than Thorium Point.
+- Changed: The prepared orders were worked out again with the corrected roads.
+
 ## 0.10.0
 
 - Fixed: **Quests are planned where the work is.** The data for more than 40 quests named only a zone, often that of the person who gives them. The Smoldering Ruins of Thaurissan was planned in Ironforge and now leads to the Burning Steppes, Screecher Spirits leads to Feralas instead of Tanaris, and Taelan's Hammer to the Undercroft instead of the middle of the zone.
