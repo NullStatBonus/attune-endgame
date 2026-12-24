@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- Changed: **Quest work has its own time.** The route used 8 minutes for every task outside a dungeon. Now killing 30 elementals is planned at about 20 minutes and a single target at about 2, worked out from the number of kills, drop chances and health in the MetaForge data. Where the data does not say enough, it is still 8 minutes.
+- New: The addon compares the longer quest tasks you finish with their estimate and corrects all of them by one factor. `/aeg times` shows it.
+
 ## 0.6.0
 
 - New: **Shopping list.** A tab with every item and all the gold your route needs: what is in your bank, what to buy or craft, and what you already carry. Each item says what it is for and which stop needs it. `/aeg shop` opens it.

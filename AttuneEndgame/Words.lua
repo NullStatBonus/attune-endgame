@@ -31,6 +31,12 @@ function W.Times()
         out[#out + 1] = off > 0 and L["Riding: %d%% longer than estimated, rides measured: %d"]:format(off, count)
             or off < 0 and L["Riding: %d%% shorter than estimated, rides measured: %d"]:format(-off, count) or L["Riding: as estimated, rides measured: %d"]:format(count)
     end
+    local tasks, quests = ns.Engine.Tasks()
+    off = math.floor((tasks - 1) * 100 + 0.5)
+    if quests > 0 then
+        out[#out + 1] = off > 0 and L["Quest work: %d%% longer than estimated, quests measured: %d"]:format(off, quests)
+            or off < 0 and L["Quest work: %d%% shorter than estimated, quests measured: %d"]:format(-off, quests) or L["Quest work: as estimated, quests measured: %d"]:format(quests)
+    end
     return out
 end
 

@@ -124,3 +124,42 @@ ct.test("dungeon runs and trips are measured and used", { failOnError = true }, 
     ctx.ns.db.char.run = late; ctx.advance(6)
     ctx.eq(#ctx.ns.Words.Times(), 0) -- a run from before the times were cleared
 end)
+
+ct.test("the work of a quest is measured from its start to its end", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx, STEPPES)
+    local E, A, W = ns.Engine, ns.Adapter, ns.Words
+    local ready, begun, away = false, false, false
+    A.onQuest = function() return true end
+    A.questReady = function() return ready end
+    A.begun = function() return begun end
+    A.afk = function() return away end
+    E.Refresh, E.Retime = function() end, function() end
+    local step = { id = "w", type = "Work", ref = 6805, secs = 600, same = "Work:6805:", needs = {} }
+    local function arrive()
+        ready = false
+        E.route = { stops = { { key = "do:6805", place = { at = STEPPES }, steps = { step }, ids = {}, goals = {} } }, blocked = {}, seconds = 0, hidden = 0 }
+        E.trip = { key = "do:6805", there = true, now = 1, since = 0, steps = { step }, legs = { { kind = "walk", name = "x", secs = 0, at = STEPPES } } }
+        ctx.advance(6)
+    end
+    -- Begun elsewhere: nobody knows how long that took.
+    begun = true; arrive(); ctx.eq(E.task, nil)
+    begun = false; arrive(); ctx.ok(E.task, "started")
+    -- Fights count, a break and a trip to town do not.
+    A.busy = function() return true end
+    ctx.advance(720)
+    away = true; ctx.advance(300); away = false
+    world.at = IRONFORGE; ctx.advance(300); world.at = STEPPES
+    ready = true; ctx.advance(6)
+    ctx.eq(E.task, nil)
+    local pace = ns.db.global.times.pace.task
+    ctx.eq(#pace, 1); ctx.ok(math.abs(pace[1] - 1.2) < 0.05, tostring(pace[1]))
+    pace[2], pace[3] = 1.2, 1.2
+    ctx.eq((E.Tasks()), 1.2)
+    ctx.ok(table.concat(W.Times(), "|"):find("Quest work: 20% longer than estimated, quests measured: 3", 1, true), table.concat(W.Times(), "|"))
+    -- Another stop came first: the work was left.
+    A.busy = function() return false end
+    arrive(); ctx.ok(E.task, "again")
+    E.route.stops[1] = { key = "other", place = { at = STEPPES }, steps = {}, ids = {}, goals = {} }
+    ctx.advance(6); ctx.eq(E.task, nil)
+    ctx.eq(#pace, 3)
+end)

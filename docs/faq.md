@@ -26,7 +26,7 @@ Common questions, known limits, and how to report a problem.
 
 **Where do the quest places come from?** From [MetaForge](https://metaforge.app), and from your own hand-ins. If a place is wrong, please report the quest.
 
-**Why do dungeon or quest times not match my runs?** They start as averages. The addon measures your own dungeon runs and rides, and uses only your times once it has three of each. Flights and boats always take the same time, so those are known and not measured; only the wait at a dock is an average. Quest steps are still averages. Type `/aeg times` to see what it learned.
+**Why do dungeon or quest times not match my runs?** They start as averages. The addon measures your own dungeon runs and rides, and uses only your times once it has three of each. Flights and boats always take the same time, so those are known and not measured; only the wait at a dock is an average. Quest work is worked out from kills, drop chances and health, and corrected by how long your own quests took. Waiting for respawns and finding a group are not included. Type `/aeg times` to see what it learned.
 
 **Which dungeon runs are measured?** Runs of 10 minutes to 5 hours where at least half of the dungeon steps on your route got done, or where three bosses died. In Blackrock Spire only the steps count, because both halves share one map. Time away or logged out is left out.
 

@@ -263,6 +263,7 @@ function C.Read(o)
             offers = {}
         end
         C.Provide(goal, quests, o.market)
+        C.Times(goal, quests)
         table.sort(goal.order, function(a, b)
             if a.order ~= b.order then return a.order < b.order end
             return a.id < b.id
@@ -272,6 +273,30 @@ function C.Read(o)
         goals[#goals + 1] = goal
     end
     return goals
+end
+
+-- step.secs: how long the work outside takes, where the data says so. Attune can split the work of a quest into several steps, which share the time.
+function C.Times(goal, quests)
+    local function quest(step, seen)
+        for _, id in ipairs(step.needs) do
+            local need = goal.steps[id]
+            if need and not seen[id] then
+                seen[id] = true
+                if need.type == "Pick Up" then return need.ref end
+                local found = (need.type == "Kill" or need.type == "Item" or need.type == "Spacer") and quest(need, seen)
+                if found then return found end
+            end
+        end
+    end
+    local parts = {}
+    for _, step in ipairs(goal.order) do
+        local task = step.type == "Kill" or step.type == "Item" and not step.goods
+        if (task or step.type == "Work") and not (step.place and step.place.instance) then
+            local ref = step.type == "Work" and step.ref or step.quest or quest(step, {})
+            if ref and quests[ref] and quests[ref].time then parts[ref] = parts[ref] or {}; table.insert(parts[ref], step) end
+        end
+    end
+    for ref, list in pairs(parts) do for _, step in ipairs(list) do step.secs = quests[ref].time / #list end end
 end
 
 -- Puts the errands of a quest before the trip that needs them: its own work where Attune only has accept and hand in,

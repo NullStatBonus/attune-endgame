@@ -168,6 +168,12 @@ function A.oneDone(quest)
     for _, o in ipairs(type(list) == "table" and list or {}) do if o.numRequired == 1 and o.finished then return true end end
     return false
 end
+-- Whether some of the quest's work is done already.
+function A.begun(quest)
+    local list = call("GetQuestObjectives", from(C_QuestLog, "GetQuestObjectives"), quest)
+    for _, o in ipairs(type(list) == "table" and list or {}) do if o.finished or (tonumber(o.numFulfilled) or 0) > 0 then return true end end
+    return false
+end
 function A.money() return call("GetMoney", GetMoney) end
 
 -- Whether the player stands in the place with this name.

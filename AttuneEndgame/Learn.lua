@@ -69,7 +69,8 @@ function N.Which(run, tally, keys)
     return found or #keys == 1 and run.bosses >= N.BOSSES and keys[1] or nil
 end
 
--- How a ride compares with its estimate, 1 = as long, or nil when it says nothing.
+N.TASK = 240 -- seconds the work of a quest must be estimated at: a single thing to find says little
+-- How a ride or the work of a quest compares with its estimate, 1 = as long, or nil when it says nothing.
 function N.Pace(secs, estimate)
     if estimate < N.LEAST then return end
     local pace = secs / estimate

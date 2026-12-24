@@ -1,0 +1,4 @@
+- [x] Work the times out in the generator
+- [x] Use them in the route
+- [x] Measure one factor for all quests
+- [x] Tests, guide and changelog

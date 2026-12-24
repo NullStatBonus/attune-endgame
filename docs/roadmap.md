@@ -8,7 +8,6 @@
 
 ## Backlog
 - **Reputation grinds.** Offer the grind as a step when a quest waits on a reputation (#15).
-- **Quest time estimates.** Shown per quest, measured from your own play, with today's guesses until then (#10).
 - **Classic Era release.** Needs an Attune version for Era, Era travel data and a test in the live game (#6).
 
 ## Known gap

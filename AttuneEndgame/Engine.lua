@@ -124,8 +124,13 @@ function E.Roads()
     local value, count = N.Value(times("pace").walk, 1)
     return math.floor(value * 20 + 0.5) / 20, count
 end
+-- The same for the work of quests: one number for all of them, not a time for each.
+function E.Tasks()
+    local value, count = N.Value(times("pace").task, 1)
+    return math.floor(value * 20 + 0.5) / 20, count
+end
 function E.ForgetTimes()
-    shared().times, E.leg = nil, nil
+    shared().times, E.leg, E.task = nil, nil, nil
     shared().cleared = time() -- a run that began before does not count, also on another character
     log("times: cleared")
     E.Refresh("settings")
@@ -147,6 +152,29 @@ local function measure()
     local leg = trip and trip.legs[trip.now]
     -- The estimate without what was learned, so that it is not learned twice.
     E.leg = leg and { trip = trip, now = trip.now, walk = leg.kind == "walk", secs = leg.secs / (E.net and E.net.roads or 1), moved = E.moved or 0, over = trip.there } or nil
+end
+
+-- Measures the work of a quest from its start to its end. It must be all there is to do at the stop, and not begun before.
+E.NEAR = 1200 -- yards around the place of the work that count as being there
+local function watchTask(gone, here)
+    local task, stop = E.task, E.route and E.route.stops[1]
+    if task and A.questReady(task.quest) then
+        local pace = N.Pace(task.secs, task.guess)
+        log("quest work: took %d s, estimated %d s%s", task.secs, task.guess, pace and "" or ", not counted")
+        if pace then times("pace").task = N.Add(times("pace").task or {}, pace) end
+        E.task = nil
+        return
+    end
+    if not stop or task and task.key ~= stop.key then E.task = nil; return end
+    if task then
+        if here and not A.afk() and ns.Travel.Distance(here, stop.place.at) < E.NEAR then task.secs = task.secs + gone end
+        return
+    end
+    local step = #stop.steps == 1 and stop.steps[1]
+    if step and step.type == "Work" and (step.secs or 0) >= N.TASK and E.trip and E.trip.key == stop.key and E.trip.there
+        and A.onQuest(step.ref) and not A.begun(step.ref) then
+        E.task = { key = stop.key, quest = step.ref, guess = step.secs, secs = 0 }
+    end
 end
 
 -- The travel network is kept between plans, with every time it has worked out. Only teleports change by the minute.
@@ -353,7 +381,7 @@ local function plan(why)
     E.fresh = nil
     local route = ns.Route.Build({ goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
         budget = E.budget, before = not fresh and before or nil,
-        travel = network(), runs = E.Runs(), log = A.questLog(), onQuest = A.onQuest, hide = hide(),
+        travel = network(), runs = E.Runs(), tasks = (E.Tasks()), log = A.questLog(), onQuest = A.onQuest, hide = hide(),
         pause = pause })
     -- Steps of whole types that are switched off count as hidden too, unless a shown goal has them.
     local counted = {}
@@ -476,6 +504,7 @@ function E.Tick()
     local step = here and E.spot and ns.Travel.Distance(here, E.spot) or 0
     if step > 10 and step < E.JUMP then E.moved = (E.moved or 0) + gone end
     E.spot = here
+    watchTask(gone, here)
     if E.landing then E.landing = nil; E.Refresh("landed") end
     local speed = A.mountSpeed()
     if speed and speed ~= char().speed then char().speed = speed end

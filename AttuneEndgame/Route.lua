@@ -63,6 +63,7 @@ end
 
 -- o: goals (enabled only), done, travel, start, skip = { [step.same] = true }, pin = goal key, before = { stop keys in the order the player saw }, budget = seconds,
 --    log = { have, max } quests in the log now and at most, onQuest = function(quest) true when it is in the log, hide = function(step) true for a step the player filtered out
+--    tasks = how the player's quest work compares with its estimate, 1.2 takes a fifth longer
 --    pause = function called between units of work (a coroutine yield keeps the game smooth)
 function R.Build(o)
     local pause = o.pause or function() end
@@ -152,7 +153,7 @@ function R.Build(o)
                             stop.ends = (stop.ends or 0) + (step.type == "Turn In" and 1 or 0)
                             table.insert(stop.steps, step.type == "Turn In" and stop.ends or #stop.steps + 1, step)
                             if step.type == "Quest" and not onQuest(step.ref) then stop.quick = 1 end
-                            stop.work = stop.work + (step.goods and 60 or R.WORK[step.type] or 60)
+                            stop.work = stop.work + (step.goods and 60 or step.secs and step.secs * (o.tasks or 1) or R.WORK[step.type] or 60)
                             stop.net = stop.net + (step.type == "Pick Up" and 1 or step.type == "Turn In" and -1
                                 or step.type == "Quest" and onQuest(step.ref) and -1 or 0)
                             stop.talk = stop.talk ~= false and (step.type == "Pick Up" or step.type == "Turn In")

@@ -419,6 +419,29 @@ test("quests of another chain wait for the same run", function()
     local g = errands { { goal = "ony", into = "brd", spots = { { 1428, 0.8, 0.6 } } }, { goal = "set2", into = "brd", spots = { { 1446, 0.5, 0.3 } } } }
     eq(runs(build(g), "in:brd"), 1)
 end)
+test("the work of a quest takes the time the data says, corrected by the player's own pace", function()
+    local quests = { [1005] = { take = { 1455, 30, 60, "Giver" }, work = { 1428, 80, 60 }, give = { 1455, 30, 60, "Giver" }, time = 1200 } }
+    local function work(more, q)
+        for _, s in ipairs(build(goals({ ony = true }, q or quests), nil, more).stops) do
+            for _, st in ipairs(s.steps) do if st.type == "Work" and st.ref == 1005 then eq(#s.steps, 1); return s.work end end
+        end
+    end
+    eq(work(), 1200); eq(work({ tasks = 1.5 }), 1800, "a slower player")
+    quests[1005].time = nil
+    eq(work({ tasks = 1.5 }), R.WORK.Work, "the old guess where nothing is known")
+    -- Attune lists some work itself: two targets share the time. What is inside a dungeon, bought or of another quest does not.
+    local list = { { id = "a", type = "Pick Up", ref = 7, needs = {} }, { id = "b", type = "Kill", needs = { "a" } }, { id = "gap", type = "Spacer", needs = { "b" } }, { id = "c", type = "Item", needs = { "gap" } },
+        { id = "d", type = "Item", goods = "craft", quest = 7, needs = { "a" } }, { id = "e", type = "Kill", needs = { "a" }, place = { instance = {} } },
+        { id = "f", type = "Turn In", ref = 7, needs = { "c" } }, { id = "g", type = "Kill", needs = { "f" } } }
+    local goal = { order = list, steps = {} }
+    for _, s in ipairs(list) do goal.steps[s.id] = s end
+    C.Times(goal, { [7] = { time = 600 } })
+    eq(goal.steps.b.secs, 300); eq(goal.steps.c.secs, 300)
+    for _, id in ipairs { "d", "e", "g" } do eq(goal.steps[id].secs, nil, id) end
+    -- The shipped data: long kill quests are long, one drake is not, and a target inside a raid says nothing.
+    assert(ns.Quests[6805].time > 1080 and ns.Quests[6582].time <= 180 and ns.Quests[6822].time == nil)
+    for id, q in pairs(ns.Quests) do assert(not q.time or type(q.work) ~= "string" and q.work and q.time >= 120 and q.time <= 3600, id) end
+end)
 test("crafted and bought items get a stop at the auction house before the trip that needs them", function()
     local d, base = fix.data, #fix.data.steps
     local last

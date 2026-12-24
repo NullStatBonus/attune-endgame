@@ -97,6 +97,7 @@ lessons := {
 	"#28 menus close with the mouse": "a menu closes on its button and on a click outside",
 	"#27 one trip is followed": "one trip is followed from start to end, also at the dock and at sea",
 	"#27 nothing is planned from the air": "nothing is planned from the air, and the tracker shows which step is done and which is next",
+	"#10 quest work takes its own time": "the work of a quest takes the time the data says, corrected by the player's own pace",
 	"#4 the whole shopping list": "the shopping list says what to buy, where it is, and what it is for",
 	"#26 items before the trip": "crafted and bought items get a stop at the auction house before the trip that needs them",
 	"#26 the bank is not enough": "items to craft or buy are named with what is in the bags, and the bank is not enough",
