@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: NullStatBonus/wow-checkthat
-          ref: 22eb337744103bb9e85887bdba2968ce393ac448 # v1.8.0
+          ref: 379e1986b7180c0e38269247277e01a18d3b238f # v1.8.1
           path: .checkthat
       - run: .checkthat/tools/ct setup
       - run: make check test plan CT=$PWD/.checkthat/tools/ct
