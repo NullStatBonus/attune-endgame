@@ -88,6 +88,7 @@ local run = {
     [""] = function() ns.UI.Toggle() end,
     goals = function() ns.UI.Open("goals") end,
     done = function() ns.UI.Open("done") end,
+    shop = function() ns.UI.Open("shop") end,
     next = function()
         local s = E.route and E.route.stops[1]
         if not s then local a, b = ns.UI.Message(); ns.Say(a .. (b and " " .. b or "")); return end

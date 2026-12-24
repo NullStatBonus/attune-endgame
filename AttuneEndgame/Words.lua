@@ -88,6 +88,14 @@ function W.Step(step)
     return step.text ~= "" and step.text or kind
 end
 
+-- The same for the tracker: how many to buy or to take from the bank.
+function W.Buy(step)
+    local item, bags, all = step.ref and A.itemName(step.ref) or L["an item"], A.inBags(step.ref) or 0, A.itemCount(step.ref) or 0
+    if bags >= step.count then return W.Step(step) end
+    if all >= step.count then return L["Take %d %s from your bank"]:format(step.count - bags, item) end
+    return L["Buy %d %s"]:format(step.count - all, item)
+end
+
 -- A step that waits on a level, a reputation or something else the route cannot walk to.
 -- goal: names the quest that waits, when there is one.
 function W.Gate(step, goal)
@@ -218,7 +226,7 @@ function W.Lines(stop, brief)
     local area = stop.approximate and not stop.place.instance and not brief and L["The waypoint marks the area, not the exact spot"]
     if area and #out > 0 then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
     for _, s in ipairs(steps) do
-        out[#out + 1] = W.Step(s)
+        out[#out + 1] = brief and s.goods and W.Buy(s) or W.Step(s)
         -- Every step names its own person and place, whatever the line above leads to.
         local own = { place = s.place }
         if not brief and s.place and not s.place.instance and not s.goods and s.type ~= "Work" and not doubt(s) and s.place.name ~= W.Place(own) then
@@ -367,6 +375,60 @@ function W.Ready(route, stop)
     if missed > 0 then return L["%d quests for this run would be missed"]:format(missed), false, got end
     if log > 0 then return L["Ready to enter: %d quests in your log"]:format(log), true, got end
     return L["Ready to enter: nothing to collect first"], true, got
+end
+
+-- Everything the open goals need from the auction house, a profession or the purse.
+-- bank, buy, ready: { ref, count, bags, bank, goal, quest, stop }, stop being the first one that needs it, or nil.
+-- gold: the same with count and bags in copper, or nil. market: the auction house stop. before: the first stop that lacks something.
+function W.Shopping(route)
+    local E, at, rows, order = ns.Engine, where(route), {}, {}
+    for _, goal in ipairs(E.active or {}) do
+        local want = wanted(goal)
+        local function need(id, user, seen)
+            local s = goal.steps[id]
+            if not s or seen[id] then return end
+            seen[id] = true
+            if s.type == "Spacer" then for _, before in ipairs(s.needs) do need(before, user, seen) end end
+            if not s.goods and s.type ~= "Gold" then return end
+            local key, quest = s.goods and s.ref or "gold", s.quest or user.ref
+            local row = rows[key]
+            if not row then
+                row = { ref = s.goods and s.ref or nil, count = 0, goal = goal.entry, quest = quest, uses = {} }
+                rows[key] = row; order[#order + 1] = row
+            end
+            -- Goals share quests, and several steps of one quest need the same items.
+            if not row.uses[quest or 0] then row.uses[quest or 0] = true; row.count = row.count + (s.goods and s.count or s.ref) end
+            local stop = at[user.id] or at[user.same]
+            if stop and (not row.stop or stop < row.stop) then row.stop, row.goal, row.quest = stop, goal.entry, quest end
+        end
+        for _, step in ipairs(goal.order) do
+            if want[step.id] and not E.done[step.id] and step.type ~= "Spacer" and not step.goods then
+                local seen = {}
+                for _, list in ipairs({ step.needs, step.also or {} }) do for _, id in ipairs(list) do need(id, step, seen) end end
+            end
+        end
+    end
+    table.sort(order, function(a, b)
+        local x, y = a.stop or math.huge, b.stop or math.huge
+        if x ~= y then return x < y end
+        return (a.ref or 0) < (b.ref or 0)
+    end)
+    local out = { bank = {}, buy = {}, ready = {} }
+    for _, row in ipairs(order) do
+        row.bags = row.ref and (A.inBags(row.ref) or 0) or A.money() or 0
+        row.bank = row.ref and math.max(0, (A.itemCount(row.ref) or 0) - row.bags) or 0
+        local short = row.bags < row.count
+        if not row.ref then out.gold = row
+        else table.insert(not short and out.ready or row.bags + row.bank >= row.count and out.bank or out.buy, row) end
+        if short and row.stop and (not out.before or row.stop < out.before) then out.before = row.stop end
+    end
+    for _, stop in ipairs(route.stops) do if stop.place.market then out.market = out.market or stop end end
+    return out
+end
+function W.Use(row)
+    local quest = row.quest and A.questName(row.quest)
+    local what = quest and L["%s: %s"]:format(W.Goal(row.goal), quest) or W.Goal(row.goal)
+    return row.stop and L["%s · needed at stop %d"]:format(what, row.stop) or L["%s · not on the route yet"]:format(what)
 end
 
 -- What a dungeon run needs: quests to collect, things to bring, and the tasks inside.

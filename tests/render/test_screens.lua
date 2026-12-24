@@ -19,7 +19,7 @@ ct.test("screens", {}, function(ctx)
     ns.Engine.zones, ns.Engine.goals = nil, nil
     ns.Engine.Refresh("test"); ctx.advance(3)
     ctx.capture("tracker")
-    for _, tab in ipairs({ "route", "sheet", "goals", "done" }) do ns.UI.Open(tab); ctx.advance(0.2); ctx.capture("window-" .. tab) end
+    for _, tab in ipairs({ "route", "sheet", "shop", "goals", "done" }) do ns.UI.Open(tab); ctx.advance(0.2); ctx.capture("window-" .. tab) end
     ns.UI.Open("route"); ns.UI.picking = true; ns.UI.window.Refresh(); ctx.advance(0.2); ctx.capture("window-goal-table")
     ns.UI.Choose("brd"); ctx.advance(3); ctx.capture("window-goal-first"); ctx.capture("tracker-goal-first")
     ns.UI.Choose(nil); ctx.advance(3)

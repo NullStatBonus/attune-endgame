@@ -401,6 +401,53 @@ local function sheetRows()
     return rows
 end
 
+local function coins(copper) return math.floor((copper or 0) / 10000) end
+local function icon(id) return id and "|T" .. id .. ":18:18|t " or "" end
+local function shopRows()
+    local rows = {}
+    -- Also without a stop: missing gold can be what holds the rest up.
+    if U.demo or E.problem or not E.route then return rows end
+    local list = W.Shopping(E.route)
+    local function add(id, title, items, trailing)
+        if #items > 0 then rows[#rows + 1] = { id = id, title = title, separator = true } end
+        for _, n in ipairs(items) do
+            rows[#rows + 1] = { id = id .. n.ref, title = icon(A.itemIcon(n.ref)) .. (A.itemName(n.ref) or L["an item"]), detail = W.Use(n), trailing = trailing(n) }
+        end
+    end
+    local function count(n) return L["%d of %d"]:format(math.min(n.bags, n.count), n.count) end
+    add("bank", L["Take from your bank"], list.bank, function(n) return amber(L["%d in your bank"]:format(n.bank)) end)
+    local title = L["Buy at the auction house, craft or gather"]
+    if list.market then title = L["%s · %s · stop %d"]:format(title, W.Place(list.market), list.market.number) end
+    add("buy", title, list.buy, function(n) return amber(n.bank > 0 and L["%s, %d in your bank"]:format(count(n), n.bank) or count(n)) end)
+    if list.gold then
+        local n = list.gold
+        rows[#rows + 1] = { id = "gold", title = L["Gold"], separator = true }
+        rows[#rows + 1] = { id = "coins", title = icon("Interface\\Icons\\INV_Misc_Coin_01") .. L["%d gold"]:format(math.ceil(n.count / 10000)), detail = W.Use(n),
+            trailing = n.bags >= n.count and green(L["Ready"]) or amber(L["You have %d"]:format(coins(n.bags))) }
+    end
+    add("ready", L["Ready in your bags"], list.ready, function(n) return green(count(n)) end)
+    return rows
+end
+-- The header: what is missing, and before which stop.
+local function shopText()
+    local list = W.Shopping(E.route)
+    local buy, bank, purse = #list.buy, #list.bank, list.gold
+    local poor = purse and purse.bags < purse.count
+    if buy + bank + #list.ready == 0 and not purse then return L["Shopping list"], L["Your route needs no items or gold."] end
+    local parts, line = {}, nil
+    if buy > 0 then parts[1] = buy == 1 and L["1 thing to buy"] or L["%d things to buy"]:format(buy) end
+    if bank > 0 then parts[#parts + 1] = L["%d in your bank"]:format(bank) end
+    if #parts == 0 and poor then parts[1] = L["Not enough gold"] end
+    if #parts == 0 then line = green(L["Ready to leave town"])
+    elseif list.before then line = amber(L["Get it before stop %d"]:format(list.before)) end
+    if purse then
+        local text = L["%d gold needed, you have %d"]:format(math.ceil(purse.count / 10000), coins(purse.bags))
+        text = poor and amber(text) or text
+        line = line and line .. " · " .. text or text
+    end
+    return #parts > 0 and table.concat(parts, ", ") or L["You have everything"], line or amber(L["Not needed on the route yet"])
+end
+
 -- With U.query only the steps that have that text, and the goals they belong to.
 local function doneRows()
     local query = U.tab == "done" and U.query and U.query:lower() or ""
@@ -461,8 +508,8 @@ local function gateText()
     return #out > 0 and L["Waiting on"] .. "\n" .. table.concat(out, "\n") or ""
 end
 
-local EMPTY = { sheet = L["No dungeon on your route."], done = L["Nothing finished yet."], route = L["No stops left."] }
-local SOURCE = { route = routeRows, sheet = sheetRows, done = doneRows }
+local EMPTY = { shop = L["Nothing to buy or bring."], sheet = L["No dungeon on your route."], done = L["Nothing finished yet."], route = L["No stops left."] }
+local SOURCE = { route = routeRows, sheet = sheetRows, shop = shopRows, done = doneRows }
 
 local function pick(id)
     id = tostring(id)
@@ -643,6 +690,11 @@ local function cardText(screen)
         return L["Completed"], false, E.problem and L["Progress is unavailable while Attune cannot be read. Nothing was lost."]
             or L["%d steps finished, including those from before you installed the addon."]:format((select(2, doneRows())))
     end
+    if screen == "shop" then
+        if U.demo or E.problem or not E.route then return L["Shopping list"], false, problem or "" end
+        local head, line = shopText()
+        return head, false, line
+    end
     if screen == "sheet" then
         local run = not problem and not U.demo and checked()
         if not run then return L["Dungeon checklist"], false, problem or L["No dungeon on your route."] end
@@ -751,7 +803,7 @@ end
 local function render(body, width, _, height)
     local l = lib(17, "NewControl", "NewTracker", "NewForm")
     if not U.tabs then
-        U.tabs = assert(l.NewControl(body, { kind = "tabs", tabStyle = "underline", choices = { { id = "route", title = L["Route"] }, { id = "sheet", title = L["Dungeon checklist"] },
+        U.tabs = assert(l.NewControl(body, { kind = "tabs", tabStyle = "underline", choices = { { id = "route", title = L["Route"] }, { id = "sheet", title = L["Dungeon checklist"] }, { id = "shop", title = L["Shopping list"] },
             { id = "goals", title = L["Goals"] }, { id = "done", title = L["Completed"] } }, get = function() return U.tab end, set = function(id)
                 -- The checklist opens at the dungeon stop that is open on the Route tab, or at the next one.
                 local stop, i = opened()
@@ -821,7 +873,7 @@ function U.Open(tab)
     ns.Log("window: %s tab", U.tab)
 end
 function U.CoverWindow()
-    if U.window and U.window.frame:IsShown() then U.Cover("route", U.window.body, U.Waiting() and (U.tab == "route" or U.tab == "sheet")) end
+    if U.window and U.window.frame:IsShown() then U.Cover("route", U.window.body, U.Waiting() and (U.tab == "route" or U.tab == "sheet" or U.tab == "shop")) end
 end
 -- The game sets its final scale after login. Places worked out before that would be wrong.
 function U.Rescaled()

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- New: **Shopping list.** A tab with every item and all the gold your route needs: what is in your bank, what to buy or craft, and what you already carry. Each item says what it is for and which stop needs it. `/aeg shop` opens it.
+- Changed: At the auction house the tracker says how many to buy, and what to take from your bank.
+
 ## 0.5.1
 
 - Changed: **Flight and boat times are known, not learned.** Flights use the right speed instead of a slightly high one with a flat boarding time, and boats and zeppelins include the 45 seconds or so that a round trip loses at the docks. Both now match times that others clocked. Only dungeon runs and rides are still measured.

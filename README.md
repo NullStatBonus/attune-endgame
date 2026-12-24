@@ -18,6 +18,7 @@ Attune Endgame is currently released for **WoW Forever**. Classic Era support is
 - **Tracker and route window.** A movable on-screen tracker shows your current stop, coordinates when exact, which goals the stop serves, the steps you finished, the current one, and what comes next. Click the map icon on the tracker or type `/aeg` to open the full route window.
 - **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. It lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns if quests would be missed.
 - **Waypoints.** The addon points to the next place you must walk to using TomTom, WaypointUI, or the game's own map waypoint. Your own map pin is restored when the route no longer needs it.
+- **Shopping list.** Every item and all the gold your route needs, with what is in your bags and your bank, and the stop that needs it.
 - **Route control.** Turn individual dungeons, raids, keys, and optional chains on or off. Snooze stops, put one goal first, or set a time limit for your session.
 - **Party needs.** In a group, the addon shares only which dungeons and raids you still need and shows on the dungeon checklist how many group members need the same place.
 

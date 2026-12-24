@@ -93,6 +93,17 @@ Shows a preparation checklist for a dungeon on your route. Click the dungeon's n
 - **Missed quests.** Warns if any needed quest is missing from the route before the dungeon stop.
 - **Your party.** When you are in a group and party sharing is on, shows how many group members also need the dungeon and how many do not share their needs.
 
+### Shopping list
+
+Shows every item and all the gold your enabled goals need, so you can get them before you leave town:
+
+- **Take from your bank.** You own enough, but not in your bags.
+- **Buy at the auction house, craft or gather.** With the auction house stop of your route, and how many you have.
+- **Gold.** What quests cost, and what you have.
+- **Ready in your bags.**
+
+Each item says which goal and quest need it, and at which stop. *Not on the route yet* means that something else has to come first, such as a level, a reputation or a snoozed stop. The header says before which stop you need the missing things. Filters apply here too.
+
 ### Goals
 
 Lists all level 60 dungeons, raids, keys, and optional chains grouped by category.
