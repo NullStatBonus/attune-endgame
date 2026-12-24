@@ -134,7 +134,8 @@ local MAP = { background = "tracker.background-opacity", text = "tracker.text-op
 S.COMMANDS = {
     { "/aeg", L["Open or close the route window."] }, { "/aeg next", L["Say the next stop in chat."] }, { "/aeg goals", L["Choose dungeons and raids."] },
     { "/aeg done", L["See every finished step."] }, { "/aeg on <goal>", L["Turn a goal on, such as brd. Use off to turn it off."] },
-    { "/aeg time <minutes>", L["Plan for the time you have. 0 removes the limit."] }, { "/aeg settings <page>", L["Open settings."] },
+    { "/aeg time <minutes>", L["Plan for the time you have. 0 removes the limit."] },
+    { "/aeg times", L["See the dungeon and riding times measured on your own runs. Add clear to forget them."] }, { "/aeg settings <page>", L["Open settings."] },
     { "/aeg status", L["Show your settings and route in chat."] }, { "/aeg get <key>", L["Read one setting."] }, { "/aeg set <key> <value>", L["Change one setting."] },
     { "/aeg demo", L["Show a sample route for 15 seconds."] }, { "/aeg debug on", L["Record a problem. Use off to stop."] },
     { "/aeg log", L["Open the report to copy."] }, { "/aeg log clear", L["Clear the recording."] }, { "/aeg testsettings on", L["For testers: use default settings for a while."] },

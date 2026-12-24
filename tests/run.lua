@@ -1,7 +1,7 @@
 -- luajit tests/run.lua: the plain Lua modules, no game needed.
 local dir = "AttuneEndgame/"
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains", "Route" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains", "Route", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
 local fix = dofile("tests/fixture.lua")
 local T, C, R = ns.Travel, ns.Chains, ns.Route
 local passed, failed = 0, 0
@@ -47,6 +47,70 @@ test("at 60 a continent never looked at counts as known, a recorded one does not
     local k = T.Known({ [32] = true }, 60)
     assert(k[45] and k[32] and not k[39], "all of the Eastern Kingdoms, only Theramore in Kalimdor")
     assert(not T.Known({ [32] = true }, 59)[45] and T.Known(nil, 60)[39] and next(T.Known(nil, 59)) == nil)
+end)
+local N = ns.Learn
+test("own times replace the estimate after three runs, and one odd run changes little", function()
+    eq(N.Value(nil, 90), 90); eq(select(2, N.Value({}, 90)), 0)
+    eq(N.Value({ 60 }, 90), 75, "halfway after one run"); eq(N.Value({ 60, 70 }, 90), 70)
+    eq(N.Value({ 60, 70, 65 }, 90), 65, "only own runs"); eq(N.Value({ 60, 70, 65, 300 }, 90), 67.5)
+    local list = {}
+    for i = 1, 20 do N.Add(list, i) end
+    eq(#list, N.KEEP); eq(list[1], 12, "the newest are kept")
+end)
+test("a run goes on after a death or a reload, and breaks do not count", function()
+    local run, over
+    local clock = 1000
+    local function look(secs, map, afk, dead)
+        for _ = 1, secs / 5 do
+            clock = clock + 5
+            local ended
+            run, ended = N.Run(run, map, clock, afk, dead)
+            over = over or ended
+        end
+    end
+    look(5, 230); look(600, 230); eq(run.secs, 600)
+    look(300, 230, true); eq(run.secs, 600, "away from the keyboard")
+    look(240, nil, false, true); look(5, 230); eq(run.secs, 845, "running back counts")
+    look(300, nil, true, true); look(5, 230); eq(run.secs, 850, "a break as a ghost does not")
+    clock = clock + 900; look(5, 230); eq(run.secs, 850, "a long gap"); run.secs = 845
+    clock = clock + 40; N.Resume(run, clock); look(5, 230); eq(run.secs, 850, "a reload")
+    assert(not over); look(130, nil); assert(over and not run and over.secs == 850, "left alive")
+    over = nil; look(700, 230); look(120, nil); assert(not over); look(5, 230); eq(over.secs, 695, "back too late"); eq(run.secs, 0)
+    over = nil; look(10, 230); look(5, 329); eq(over.map, 230); eq(run.map, 329, "another dungeon is another run")
+end)
+test("a run counts for the dungeon whose tasks were done there", function()
+    local run = { secs = 3600, bosses = 0 }
+    eq(N.Which(run, { brd = { 2, 4 } }, { "brd" }), "brd"); eq(N.Which(run, { brd = { 1, 4 } }, { "brd" }), nil, "left early")
+    eq(N.Which({ secs = 3600, bosses = 3 }, {}, { "brd" }), "brd")
+    eq(N.Which({ secs = 3600, bosses = 5 }, {}, { "lbrs", "ubrs" }), nil, "one map, two dungeons")
+    eq(N.Which(run, { ubrs = { 1, 1 }, lbrs = { 0, 3 } }, { "lbrs", "ubrs" }), "ubrs")
+    eq(N.Which(run, { ubrs = { 1, 1 }, lbrs = { 1, 1 } }, { "lbrs", "ubrs" }), nil, "cannot tell")
+    eq(N.Which({ secs = 300, bosses = 9 }, {}, { "brd" }), nil, "too short")
+end)
+test("flights and ships take as long as others clocked them", function()
+    local function secs(net, from, to, kind)
+        for _, l in ipairs(net.Legs(from, to, "x")) do if l.kind == kind then return l.secs end end
+    end
+    local nodes, slow, fast = ns.TravelData.nodes, T.New { faction = "Alliance", known = all }, T.New { faction = "Alliance", known = all, wings = 1.2, roads = 1.1 }
+    -- Seconds on a stopwatch: Sentinel Hill to Stormwind, Menethil Harbor to Southshore.
+    for _, f in ipairs { { 4, 2, 82 }, { 7, 14, 110 } } do
+        local got = secs(slow, nodes[f[1]], nodes[f[2]], "fly")
+        assert(got and math.abs(got - f[3]) < f[3] * 0.05, f[1] .. " to " .. f[2] .. ": " .. tostring(got))
+        assert(math.abs(secs(fast, nodes[f[1]], nodes[f[2]], "fly") - got / 1.2) < 0.01, "Frequent Flier")
+    end
+    -- One round trip of a ship.
+    local known = { ["Ratchet"] = 351, ["Menethil Harbor"] = 329, ["Rut'theran Village"] = 316, ["Feathermoon Stronghold"] = 317 }
+    local seen = 0
+    for _, t in ipairs(ns.TravelData.transports) do
+        local round = known[t.docks[1][4]]
+        if round and #t.docks == 2 then
+            seen = seen + 1
+            local loop = t[3] / T.SAIL + t[4] + T.DOCK * 2
+            assert(math.abs(loop - round) < round * 0.05, t.docks[1][4] .. ": " .. loop)
+        end
+    end
+    eq(seen, 4)
+    eq(N.Pace(30, 20), nil, "too short"); eq(N.Pace(1000, 100), nil, "a detour"); eq(N.Pace(120, 100), 1.2)
 end)
 test("Theramore to the Blasted Lands goes by Booty Bay, not Gadgetzan", function()
     local kalimdor, from, to = {}, { 1, -3825, -4440 }, { 0, -10999, -3380 }

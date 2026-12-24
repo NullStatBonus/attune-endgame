@@ -72,6 +72,9 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#3 known times are not measured again": "flights and ships take as long as others clocked them",
+	"#3 one odd run changes little": "own times replace the estimate after three runs, and one odd run changes little",
+	"#3 breaks are not play": "a run goes on after a death or a reload, and breaks do not count",
 	"#7 a new time limit shows at once": "a time limit shows at once, also in combat",
 	"#9 the tracker names place and dungeon": "tracker and route name the place and the dungeon, and the map icon opens the route",
 	"#11 accept, objectives and hand-in are separate places": "a quest with one step in Attune is accepted, done and handed in at three places",

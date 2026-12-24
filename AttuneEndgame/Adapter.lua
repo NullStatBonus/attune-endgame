@@ -24,6 +24,8 @@ function A.class() return select(2, call("UnitClass", UnitClass, "player")) end
 function A.level() return call("UnitLevel", UnitLevel, "player") end
 function A.onTaxi() return call("UnitOnTaxi", UnitOnTaxi, "player") == true end
 function A.busy() return call("InCombatLockdown", InCombatLockdown) or call("UnitOnTaxi", UnitOnTaxi, "player") or false end
+function A.afk() return call("UnitIsAFK", UnitIsAFK, "player") == true end
+function A.dead() return call("UnitIsDeadOrGhost", UnitIsDeadOrGhost, "player") == true end
 function A.now() return GetTime() end
 function A.after(secs, fn) C_Timer.After(secs, fn) end
 function A.millis() return GetTimePreciseSec and GetTimePreciseSec() * 1000 or debugprofilestop() end
@@ -145,6 +147,15 @@ function A.flightPoints()
         end
     end
     return any and out or nil
+end
+
+-- 1.2 with the legacy perk Frequent Flier of WoW Forever, which makes flights a fifth faster.
+local FREQUENT_FLIER = 110300
+function A.flightSpeed()
+    local tree = from(from(Constants, "LegacyConsts"), "LEGACY_TREE_ADVENTURE_ID")
+    local config = tree and call("GetConfigIDByTreeID", from(C_Traits, "GetConfigIDByTreeID"), tree)
+    local node = config and call("GetNodeInfo", from(C_Traits, "GetNodeInfo"), config, FREQUENT_FLIER)
+    return type(node) == "table" and (node.activeRank or 0) > 0 and 1.2 or 1
 end
 
 function A.bindLocation() return (call("GetBindLocation", GetBindLocation)) end

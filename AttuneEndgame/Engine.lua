@@ -2,7 +2,7 @@
 local _, ns = ...
 local E = { listeners = {} }
 ns.Engine = E
-local A = ns.Adapter
+local A, N = ns.Adapter, ns.Learn
 
 E.MOVED = 150 -- yards before the times are refreshed
 E.FAR = 600 -- yards before the order is planned again, at most every E.REST seconds
@@ -102,15 +102,64 @@ local function teleports()
     return out
 end
 
+-- What the player's own runs and trips took. One record for the account.
+local function times(kind)
+    local g = shared()
+    g.times = g.times or {}
+    g.times[kind] = g.times[kind] or {}
+    return g.times[kind]
+end
+-- { [dungeon] = { seconds, how many runs } }
+function E.Runs()
+    local out = {}
+    for _, e in ipairs(ns.Instances) do
+        local list = times("runs")[e.key]
+        if list and #list > 0 then out[e.key] = { N.Value(list, (e.minutes or 60) * 60) } end
+    end
+    return out
+end
+-- How long the roads are: 1.2 takes a fifth longer than estimated. In steps, so that one ride does not plan everything anew.
+-- Flights and boats are not measured: they always take the same time, and the game's own data tells it.
+function E.Roads()
+    local value, count = N.Value(times("pace").walk, 1)
+    return math.floor(value * 20 + 0.5) / 20, count
+end
+function E.ForgetTimes()
+    shared().times, E.leg = nil, nil
+    shared().cleared = time() -- a run that began before does not count, also on another character
+    log("times: cleared")
+    E.Refresh("settings")
+end
+-- Measures a ride of the trip from its start to its end. Only time on the move counts:
+-- a fight or a visit to a shop says nothing about the road.
+local function measure()
+    local trip, was = E.trip, E.leg
+    if was and was.trip == trip then
+        if not was.over and (trip.now == was.now + 1 or trip.now == was.now and trip.there) then
+            was.over = true
+            local secs = (E.moved or 0) - was.moved
+            local pace = was.walk and N.Pace(secs, was.secs)
+            if was.walk then log("ride: took %d s, estimated %d s%s", secs, was.secs, pace and "" or ", not counted") end
+            if pace then times("pace").walk = N.Add(times("pace").walk or {}, pace) end
+        end
+        if trip.now == was.now then return end
+    end
+    local leg = trip and trip.legs[trip.now]
+    -- The estimate without what was learned, so that it is not learned twice.
+    E.leg = leg and { trip = trip, now = trip.now, walk = leg.kind == "walk", secs = leg.secs / (E.net and E.net.roads or 1), moved = E.moved or 0, over = trip.there } or nil
+end
+
 -- The travel network is kept between plans, with every time it has worked out. Only teleports change by the minute.
 local function network()
     local known = 0
     for _ in pairs(char().flights or {}) do known = known + 1 end
     local speed = char().speed and math.floor(char().speed * 2 + 0.5) / 2
-    local key = ("%s:%d:%d:%s:%s"):format(A.faction(), A.level() or 0, known, tostring(speed), tostring(ns.db.profile.boats))
+    local roads, wings = E.Roads(), A.flightSpeed()
+    local key = ("%s:%d:%d:%s:%s:%s:%s"):format(A.faction(), A.level() or 0, known, tostring(speed), tostring(ns.db.profile.boats), roads, wings)
     if E.net_key ~= key then
         E.net_key = key
-        E.net = ns.Travel.New({ faction = A.faction(), known = ns.Travel.Known(char().flights, A.level()), speed = char().speed, boats = ns.db.profile.boats })
+        E.net = ns.Travel.New({ faction = A.faction(), known = ns.Travel.Known(char().flights, A.level()), speed = char().speed, boats = ns.db.profile.boats, roads = roads, wings = wings })
+        E.net.roads = roads
     end
     E.lost_inn = nil
     E.net.teleports = ns.db.profile.teleports ~= false and teleports() or {}
@@ -192,6 +241,7 @@ local function follow()
         trip.steps = steps
     end
     E.trip = trip
+    measure()
 end
 -- The flight of the trip is the current instruction as soon as it starts. Any other flight says nothing about the trip.
 local function takeOff()
@@ -199,7 +249,7 @@ local function takeOff()
     if E.flying or not trip then return end
     local now, next = trip.legs[trip.now], trip.legs[trip.now + 1]
     local there = E.last and ns.Travel.Distance(E.last, now.at) < ns.Travel.ARRIVED
-    if now.kind == "walk" and there and next and next.kind == "fly" then trip.now, trip.since, now = trip.now + 1, A.now(), next end
+    if now.kind == "walk" and there and next and next.kind == "fly" then trip.now, trip.since, now = trip.now + 1, A.now(), next; measure() end
     if now.kind == "fly" then E.flying = now; E.Aim(); changed() end
 end
 
@@ -302,7 +352,7 @@ local function plan(why)
     E.fresh = nil
     local route = ns.Route.Build({ goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
         budget = E.budget, before = not fresh and before or nil,
-        travel = network(), log = A.questLog(), onQuest = A.onQuest, hide = hide(),
+        travel = network(), runs = E.Runs(), log = A.questLog(), onQuest = A.onQuest, hide = hide(),
         pause = pause })
     -- Steps of whole types that are switched off count as hidden too, unless a shown goal has them.
     local counted = {}
@@ -373,13 +423,58 @@ function E.Step(id)
     for _, g in ipairs(E.active or {}) do if g.steps[id] then return g.steps[id] end end
 end
 
+-- A run that ended counts for a dungeon when most of what the route wanted there is done.
+local TALK = { ["Pick Up"] = true, ["Turn In"] = true }
+local function ran(run)
+    if run.began < (shared().cleared or 0) then return end
+    local tally, keys = {}, {}
+    for _, e in ipairs(ns.Instances) do if e.map == run.map then keys[#keys + 1] = e.key end end
+    for id, key in pairs(run.steps or {}) do
+        local t = tally[key] or { 0, 0 }
+        tally[key] = t
+        t[1], t[2] = t[1] + (run.done[id] and 1 or 0), t[2] + 1
+    end
+    local key = N.Which(run, tally, keys)
+    log("run: %s, %d min, %d bosses%s", key or tostring(keys[1]), run.secs / 60, run.bosses, key and "" or ", not counted")
+    if key then times("runs")[key] = N.Add(times("runs")[key] or {}, run.secs); E.Refresh("times") end
+end
+local function watchRun()
+    local run, over = N.Run(char().run, A.instance(), time(), A.afk(), A.dead())
+    char().run = run
+    if run and not run.steps and E.route then
+        run.steps, run.done = {}, {}
+        for _, stop in ipairs(E.route.stops) do
+            local dungeon = stop.place.instance
+            for _, id in ipairs(dungeon and dungeon.map == run.map and stop.ids or {}) do
+                local step = E.Step(id)
+                if step and not TALK[step.type] then run.steps[id] = dungeon.key end
+            end
+        end
+    end
+    -- What is done is noted in the dungeon and right after leaving it. Later a hand-in takes the items away.
+    if run and run.steps and (run.out or 0) <= 2 * E.TICK then
+        local ask = asker(select(3, A.attune()))
+        for id in pairs(run.steps) do
+            local step = not run.done[id] and E.Step(id)
+            if step and (E.done[id] or ask(step)) then run.done[id] = true end
+        end
+    end
+    if over then ran(over) end
+end
+
 local learnInn
 function E.Tick()
     if not ns.enabled then return end
     A.after(E.TICK, E.Tick)
     learnInn()
-    if A.onTaxi() then takeOff(); E.landing = true; return end
+    local gone, here = math.min(A.now() - (E.ticked or A.now()), 2 * E.TICK), A.position()
+    E.ticked = A.now()
+    watchRun()
+    if A.onTaxi() then E.spot = nil; takeOff(); E.landing = true; return end
     E.flying = nil
+    local step = here and E.spot and ns.Travel.Distance(here, E.spot) or 0
+    if step > 10 and step < E.JUMP then E.moved = (E.moved or 0) + gone end
+    E.spot = here
     if E.landing then E.landing = nil; E.Refresh("landed") end
     local speed = A.mountSpeed()
     if speed and speed ~= char().speed then char().speed = speed end
@@ -461,6 +556,7 @@ function E.Start()
     A.onError = function(name, err) log("FAILED: %s: %s", name, err) end
     -- A pin of ours that outlived a reload is still ours.
     E.handle, E.before = char().mine, char().before
+    N.Resume(char().run, time())
     E.Tick()
     E.Refresh("login")
 end
@@ -477,6 +573,7 @@ E.events = {
     UI_SCALE_CHANGED = function() ns.UI.Rescaled() end, DISPLAY_SIZE_CHANGED = function() ns.UI.Rescaled() end,
     QUEST_ACCEPTED = function() E.Refresh("quest accepted") end, QUEST_TURNED_IN = function(_, quest) E.HandedIn(quest) end,
     QUEST_REMOVED = function() E.Refresh("quest removed") end, PLAYER_LEVEL_UP = function() E.Refresh("level") end,
+    ENCOUNTER_END = function(_, _, _, _, _, success) if success == 1 and char().run then char().run.bosses = char().run.bosses + 1 end end,
     PLAYER_REGEN_ENABLED = function()
         if E.held then local go = E.held; E.held = nil; go() end
         if E.late then E.late = nil; E.Refresh("after combat") end

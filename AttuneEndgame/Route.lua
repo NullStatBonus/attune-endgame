@@ -166,8 +166,12 @@ function R.Build(o)
         end
         for _, stop in ipairs(list) do
             stop.peak = math.max(0, stop.net + stop.quick)
-            if stop.place.instance then stop.work = (stop.place.instance.minutes or 60) * 60
-                if stop.talk then stop.work = math.min(stop.work, R.VISIT) end end
+            if stop.place.instance then
+                local own = o.runs and o.runs[stop.place.instance.key] -- { seconds, how many runs }
+                stop.work = own and own[1] or (stop.place.instance.minutes or 60) * 60
+                stop.runs = own and not stop.talk and own[2] or nil
+                if stop.talk then stop.work = math.min(stop.work, R.VISIT) end
+            end
         end
         table.sort(list, function(a, b) return a.key < b.key end)
         return list, stops, gates
@@ -234,6 +238,7 @@ function R.Build(o)
         for _, step in ipairs(stop.steps) do last.steps[#last.steps + 1] = step; last.serves[step.same] = stop.serves[step.same] end
         for key in pairs(stop.goals) do if not last.goals[key] then last.goals[key] = true; last.goalCount = last.goalCount + 1 end end
         last.work = last.place.instance and math.max(last.work, stop.work) or last.work + stop.work
+        last.talk, last.runs = last.talk and stop.talk, last.runs or stop.runs
         last.net, last.rank = last.net + stop.net, math.min(last.rank, stop.rank)
         last.approximate = last.approximate or stop.approximate
     end

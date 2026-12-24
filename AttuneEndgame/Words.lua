@@ -11,6 +11,29 @@ function W.Time(secs)
     return L["%d h %d min"]:format(math.floor(m / 60), m % 60)
 end
 
+-- How long a dungeon takes, and whether that is the player's own time.
+function W.Run(stop)
+    if (stop.runs or 0) >= ns.Learn.SURE then return L["%s run, from your last %d"]:format(W.Time(stop.work), stop.runs) end
+    return L["about %s for a run"]:format(W.Time(stop.work))
+end
+-- Everything the addon learned about times, a line each.
+function W.Times()
+    local out, runs = {}, ns.Engine.Runs()
+    for _, e in ipairs(ns.Instances) do
+        local own = runs[e.key]
+        if own then
+            out[#out + 1] = (own[2] >= ns.Learn.SURE and L["%s: %s, runs measured: %d"] or L["%s: %s, still mixed with the estimate, runs measured: %d"]):format(W.Goal(e), W.Time(own[1]), own[2])
+        end
+    end
+    local roads, count = ns.Engine.Roads()
+    local off = math.floor((roads - 1) * 100 + 0.5)
+    if count > 0 then
+        out[#out + 1] = off > 0 and L["Riding: %d%% longer than estimated, rides measured: %d"]:format(off, count)
+            or off < 0 and L["Riding: %d%% shorter than estimated, rides measured: %d"]:format(-off, count) or L["Riding: as estimated, rides measured: %d"]:format(count)
+    end
+    return out
+end
+
 function W.Goal(entry)
     local _, lang = A.attune()
     return ns.Chains.Word(lang, entry.title or entry.name)

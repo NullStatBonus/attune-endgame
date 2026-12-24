@@ -1,7 +1,7 @@
 -- Counts the VM instructions of a full-size plan. The game runs Lua without a JIT, so the longest stretch between two pauses is what the player feels.
 -- Use: luajit -joff tools/measure.lua   Prints JSON for tools/guard_facts.py.
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains", "Route" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains", "Route", "Learn" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
 local goals, all = dofile("tests/big.lua")(ns), {}
 for id in pairs(ns.TravelData.nodes) do all[id] = true end
 local travel, out = ns.Travel.New { faction = "Alliance", known = all }, {}

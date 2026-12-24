@@ -1,7 +1,7 @@
 -- Plays whole routes on the chains of an installed Attune: make real ATTUNE=<folder>. Not part of CI, which has no Attune.
 -- Finds what invented data cannot: rows with odd shapes, stops that never end, steps nobody can reach.
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains", "Route" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains", "Route", "Learn" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
 local real, T, C, R = dofile("build/real.lua"), ns.Travel, ns.Chains, ns.Route
 local show = arg[1] == "show"
 if arg[2] then R[arg[1]] = tonumber(arg[2]) end -- try another value, such as: real.lua WAIT 1800

@@ -52,3 +52,14 @@ The addon SHALL find the place of the player's inn from its name, also when the 
 #### Scenario: Stormwind City
 - **WHEN** the hearthstone is set to Stormwind City
 - **THEN** the route can use it
+
+### Requirement: Flights and ships take their known time
+Flight times SHALL follow the client's own paths at the speed that matches published flight times. Boats and zeppelins SHALL include the time they lose at each dock. With the WoW Forever perk Frequent Flier, flights SHALL be planned a fifth faster.
+
+#### Scenario: A clocked flight
+- **WHEN** a flight between two neighbouring flight points is planned
+- **THEN** its time is within 5% of the published one
+
+#### Scenario: Frequent Flier
+- **WHEN** the character has the perk
+- **THEN** a flight of 120 seconds is planned as 100
