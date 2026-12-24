@@ -57,7 +57,7 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 - **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Totals are travel time only. How long quests take is not known, so the addon shows no time for them.
 - **Quests in the right order.** The route knows which quest must be handed in before another is offered, also where Attune leaves it out, and adds missing ones. A quest that only points you to another is mentioned in the step.
 - **Automatic updates.** The route plans again when you change zone, complete or pick up quests, change items, level up, gain reputation, learn flight points, bind your hearthstone, or move far enough from where it was planned. Short moves refresh only the travel times without reordering stops.
-- **In flight.** Nothing is planned from the air. The route goes on when you land. At a dock or at sea, the boat stays the current step.
+- **In flight.** The planned flight is checked off when you take off, and the tracker shows what to do after landing. When you fly somewhere else, the route is worked out again from where that flight lands. At a dock or at sea, the boat stays the current step.
 - **Stable and combat-safe.** To avoid flickering, the current stop stays first after automatic updates unless another order is clearly better. Planning runs in small slices across frames and waits during combat unless you make a direct change yourself.
 
 ---
@@ -83,7 +83,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 - **Quick icons.** Click the key icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
 - **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your travel limit (with an **Add 1 hour** button).
 - **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.
-- **When a step is ticked.** As soon as you do it: opening the flight map ends the walk to the flight master, talking to the right person ends the walk to them, and a quest you take, finish or hand in is ticked at once.
+- **When a step is ticked.** As soon as you do it: opening the flight map ends the walk to the flight master, taking off ends the flight step, talking to the right person ends the walk to them, and a quest you take, finish or hand in is ticked at once.
 - **Toast notifications.** When enabled under **Settings > Home**, a short toast names the new next stop whenever it changes. Toasts never appear in combat.
 
 ---

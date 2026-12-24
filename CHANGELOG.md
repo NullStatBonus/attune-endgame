@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.3
+
+- Changed: **A flight is checked off when you take off.** The tracker then shows what to do after landing.
+- Fixed: **Fly somewhere else and the directions follow.** When you choose another flight than the planned one, the route is worked out again from where that flight lands, while you are still in the air.
+- Fixed: Landing is noticed at once, not up to 5 seconds later.
+
 ## 0.10.2
 
 - Changed: Ready for Attune 16001-53. The quests it added have their places, and the prepared orders know them.

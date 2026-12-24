@@ -657,6 +657,92 @@ ct.test("nothing is planned from the air, and the tracker shows which step is do
     ctx.ok(E.planned ~= planned, "planned again after landing")
 end)
 
+-- A trip that flies from Ironforge to Morgan's Vigil, and a flight map with that point, Stormwind and one nobody knows.
+local function airport(ctx)
+    local ns, world = stage(ctx)
+    local E, A, nodes = ns.Engine, ns.Adapter, ns.TravelData.nodes
+    world.air = false
+    A.onTaxi = function() return world.air end
+    A.busy = A.onTaxi
+    A.flightSpeed = function() return 1 end
+    GetTaxiMapID = function() return 1 end
+    C_TaxiMap = { GetAllTaxiNodes = function() return { { nodeID = 6, slotIndex = 1, state = 0 }, { nodeID = 71, slotIndex = 2, state = 1 }, { nodeID = 2, slotIndex = 3, state = 1 }, { nodeID = 99999, slotIndex = 4, state = 1 } } end }
+    TakeTaxiNode = function() end
+    ctx.fire("TAXIMAP_OPENED", 0); ctx.advance(8)
+    local stop = E.route.stops[1]
+    E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { { kind = "walk", name = nodes[6][5], secs = 60, to = "fly", at = nodes[6] },
+        { kind = "fly", name = nodes[71][5], secs = 90, at = nodes[71] }, { kind = "walk", name = stop.place.name, secs = 40, at = stop.place.at } } }
+    local function fly(slot) TakeTaxiNode(slot); world.air = true; ctx.fire("PLAYER_CONTROL_LOST"); ctx.advance(2) end
+    local function land(node) world.at = { nodes[node][1], nodes[node][2], nodes[node][3] }; world.air = false; ctx.fire("PLAYER_CONTROL_GAINED"); ctx.advance(1) end
+    return ns, world, fly, land
+end
+
+ct.test("the right flight is ticked at takeoff", { failOnError = true }, function(ctx)
+    local ns, _, fly, land = airport(ctx)
+    local E, U, planned = ns.Engine, ns.UI, ns.Engine.planned
+    fly(2)
+    ctx.eq(E.trip.now, 3); ctx.eq(E.planned, planned, "nothing new to plan")
+    ctx.ok(U.hud.was:GetText():find("Fly to", 1, true), "ticked: " .. tostring(U.hud.was:GetText()))
+    ctx.ok(U.hud.now:GetText():find("3. ", 1, true), "the next one is current: " .. U.hud.now:GetText())
+    ctx.advance(30); ctx.eq(E.trip.now, 3, "it stays so in the air")
+    land(71)
+    ctx.ok(E.planned ~= planned, "planned within a second of landing")
+    ctx.eq(E.flying, nil); ctx.eq(ns.db.char.flight, nil)
+end)
+
+ct.test("another flight than the planned one leads on from where it lands", { failOnError = true }, function(ctx)
+    local ns, _, fly, land = airport(ctx)
+    local E, U, n = ns.Engine, ns.UI, ns.TravelData.nodes[2]
+    fly(3); ctx.advance(3)
+    ctx.eq(E.planned[2], n[2], "planned from Stormwind while in the air")
+    ctx.eq(E.trip.legs[1].name, n[5]); ctx.eq(E.trip.now, 2)
+    ctx.ok(U.hud.was:GetText():find("Fly to", 1, true), tostring(U.hud.was:GetText()))
+    E.Budget(60); ctx.eq(E.timed[2], n[2], "a time limit in the air counts from there too"); E.Budget(nil)
+    local first = E.route.stops[1].key
+    land(2); ctx.advance(3)
+    ctx.eq(E.route.stops[1].key, first, "landing does not change the directions")
+end)
+
+ct.test("a plan from before the takeoff does not give the way on", { failOnError = true }, function(ctx)
+    local ns, _, fly = airport(ctx)
+    local E, n = ns.Engine, ns.TravelData.nodes[2]
+    -- This plan pauses until the player is in the air.
+    local build, held = ns.Route.Build, true
+    ns.Route.Build = function(o) while held do o.pause(); coroutine.yield() end return build(o) end
+    E.Refresh("goals"); ctx.advance(0.5)
+    ctx.ok(E.running, "under way")
+    fly(3); held = false; ctx.advance(4)
+    ns.Route.Build = build
+    ctx.eq(E.planned[2], n[2])
+    local legs, way = E.trip.legs, E.route.stops[1].legs
+    ctx.eq(#legs, #way + 1); ctx.eq(legs[1].name, n[5])
+    for i, leg in ipairs(way) do ctx.eq(legs[i + 1].name, leg.name); ctx.eq(math.floor(legs[i + 1].secs), math.floor(leg.secs)) end
+end)
+
+ct.test("a flight is followed after a reload, and an unknown or missed one says nothing", { failOnError = true }, function(ctx)
+    local ns, world, fly, land = airport(ctx)
+    local E, n = ns.Engine, ns.TravelData.nodes[2]
+    -- A reload in the air: only what is saved is left.
+    fly(3); E.flying, E.trip = nil, nil
+    ctx.advance(12)
+    ctx.eq(E.flying and E.flying.name, n[5]); ctx.eq(E.trip.legs[1].name, n[5])
+    land(2); ctx.advance(3)
+    -- A place the addon does not know: nothing is ticked, and the route goes on after landing.
+    local planned = E.planned
+    fly(4); ctx.eq(E.flying, nil); ctx.eq(E.planned, planned)
+    land(6); ctx.ok(E.planned ~= planned, "planned after landing")
+    -- Chosen, but not enough money.
+    TakeTaxiNode(2); ctx.advance(25); ctx.eq(ns.db.char.flight, nil)
+    -- Not taken, and later a quest flies the player away: nobody knows where to.
+    TakeTaxiNode(3); local t = time; time = function() return t() + 60 end
+    world.air = true; ctx.fire("PLAYER_CONTROL_LOST"); ctx.advance(2)
+    ctx.eq(E.flying, nil); ctx.eq(ns.db.char.flight, nil)
+    time = t; land(6)
+    -- A stun is no flight.
+    planned = E.planned; ctx.fire("PLAYER_CONTROL_LOST"); ctx.fire("PLAYER_CONTROL_GAINED"); ctx.advance(2)
+    ctx.eq(E.planned, planned)
+end)
+
 ct.test("a step is ticked by the deed itself, not by the next plan", { failOnError = true }, function(ctx)
     local ns, world = stage(ctx)
     local E, U, A = ns.Engine, ns.UI, ns.Adapter

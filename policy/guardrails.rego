@@ -78,6 +78,10 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#54 the right flight is done at takeoff": "the right flight is ticked at takeoff",
+	"#54 another flight changes the directions": "another flight than the planned one leads on from where it lands",
+	"#54 an older plan does not win": "a plan from before the takeoff does not give the way on",
+	"#54 a reload in the air forgets nothing": "a flight is followed after a reload, and an unknown or missed one says nothing",
 	"#3 known times are not measured again": "flights and ships take as long as others clocked them",
 	"#3 one odd run changes little": "own times replace the estimate after three runs, and one odd run changes little",
 	"#3 breaks are not play": "a run goes on after a death or a reload, and breaks do not count",

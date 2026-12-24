@@ -59,7 +59,7 @@ function E.Budget(minutes)
     log("time limit: %s", tostring(minutes))
     if E.route then
         -- Cooldowns ran on since the last plan. In combat the game may hide them.
-        if not E.running and not A.inCombat() then E.Retime(E.last) end
+        if not E.running and not A.inCombat() and (E.flying or not A.onTaxi()) then E.Retime(E.flying and E.flying.at or E.last) end
         ns.Route.Fit(E.route, E.budget)
     end
     changed()
@@ -224,10 +224,11 @@ local function follow()
     local trip
     if A.onTaxi() then
         if not E.flying then return end
-        if stop and old and old.key == stop.key then trip = old
+        -- A trip that began in the air is made anew: its way on may come from a plan older than the flight.
+        if stop and old and old.key == stop.key and old.legs[1] ~= E.flying then trip = old
         elseif stop and stop.legs then
             -- Another stop was chosen in flight. The flight itself does not change.
-            trip = { key = stop.key, legs = { E.flying }, now = 1, since = A.now() }
+            trip = { key = stop.key, legs = { E.flying }, now = char().flight and 2 or 1, since = A.now() }
             for _, leg in ipairs(stop.legs) do trip.legs[#trip.legs + 1] = leg end
         end
     else trip = stop and stop.legs and ns.Travel.Follow(old, stop.key, stop.legs, A.now(), E.last) or nil end
@@ -243,10 +244,42 @@ local function follow()
     E.trip = trip
     measure()
 end
--- The flight of the trip is the current instruction as soon as it starts. Any other flight says nothing about the trip.
+-- The player chose a flight. Saved, because a reload in the air forgets everything else.
+function E.Chosen(node)
+    if not ns.enabled then return end
+    char().flight = { node = node, at = time() }
+    E.flying, E.landing = nil, nil
+    log("flight: chose %s", tostring(node))
+end
+
+-- A chosen flight is done as soon as it starts: nothing is left to do for it. When it is not the one of the trip,
+-- the route goes on from where it lands. Without a known choice, the flight of the trip is the current instruction.
 local function takeOff()
-    local trip = E.trip
-    if E.flying or not trip then return end
+    local trip, chosen = E.trip, char().flight
+    if E.flying then return end
+    -- Chosen a while ago and not taken: this is another flight.
+    if chosen and not chosen.up and time() - chosen.at > 15 then chosen, char().flight = nil, nil end
+    if chosen then
+        chosen.up = true
+        local n = ns.TravelData.nodes[chosen.node or 0]
+        if not n then return end
+        for i = trip and trip.now or 1, trip and #trip.legs - 1 or 0 do
+            local leg = trip.legs[i]
+            if leg.kind == "fly" and leg.name == n[5] then
+                E.flying, trip.now, trip.since, trip.met = leg, i + 1, A.now(), nil
+                log("flight: as planned")
+                measure(); E.Aim(); changed()
+                if E.running then E.Refresh("flight") end -- that plan still starts from the ground
+                return
+            elseif leg.kind ~= "walk" then break end
+        end
+        E.flying, E.trip = { kind = "fly", name = n[5], at = n, secs = 0 }, nil
+        log("flight: another one, planning from where it lands")
+        E.Refresh("flight")
+        return
+    end
+    -- A flight nobody chose on the map, such as one of a quest, may go anywhere.
+    if not trip or A.hearsFlights then return end
     local now, next = trip.legs[trip.now], trip.legs[trip.now + 1]
     local there = E.last and ns.Travel.Distance(E.last, now.at) < ns.Travel.ARRIVED
     if now.kind == "walk" and there and next and next.kind == "fly" then trip.now, trip.since, now = trip.now + 1, A.now(), next; measure() end
@@ -380,7 +413,7 @@ end
 -- A choice the player makes is planned afresh; anything else keeps the current stop unless another is clearly better.
 local NOISY = { bags = true, reputation = true, moved = true }
 E.QUIET = 5
-local CHOICE = { goals = true, pin = true, skip = true, settings = true }
+local CHOICE = { goals = true, pin = true, skip = true, settings = true, flight = true }
 function E.Refresh(why)
     E.again = why or "update"
     if CHOICE[why] then E.fresh = true end
@@ -408,6 +441,7 @@ function E.Refresh(why)
         E.again = nil
         local job, choice = coroutine.create(plan), E.fresh
         local function step()
+            if not ns.enabled then E.running = nil; return end
             -- A fight stops the work where it is, unless the player asked for this plan or a newer one.
             if A.inCombat() and not choice and not E.fresh then E.held = step; return end
             local ok, err = coroutine.resume(job, reason)
@@ -465,6 +499,21 @@ local function watchRun()
     if over then ran(over) end
 end
 
+local function landed()
+    E.flying, E.landing, char().flight = nil, nil, nil
+    E.Refresh("landed")
+end
+-- Control over the character goes at takeoff and comes back on landing, a moment before or after the game says so.
+-- Being stunned does the same, so the flight itself is asked for.
+function E.Air()
+    local function look()
+        if not ns.enabled then return end
+        if A.onTaxi() then takeOff(); E.landing = true
+        elseif E.landing then landed() end
+    end
+    A.after(0.3, look); A.after(1.5, look)
+end
+
 local learnInn
 function E.Tick()
     if not ns.enabled then return end
@@ -475,10 +524,13 @@ function E.Tick()
     watchRun()
     if A.onTaxi() then E.spot = nil; takeOff(); E.landing = true; return end
     E.flying = nil
+    -- Chosen, but never taken off.
+    -- Right after a login the game may not yet say that the player is in the air.
+    if char().flight and not E.landing and time() - char().flight.at > 15 and A.now() - (E.began or 0) > 15 then char().flight = nil end
     local step = here and E.spot and ns.Travel.Distance(here, E.spot) or 0
     if step > 10 and step < E.JUMP then E.moved = (E.moved or 0) + gone end
     E.spot = here
-    if E.landing then E.landing = nil; E.Refresh("landed") end
+    if E.landing then landed() end
     local speed = A.mountSpeed()
     if speed and speed ~= char().speed then char().speed = speed end
     if A.busy() then return end
@@ -579,6 +631,7 @@ function E.Entered()
 end
 
 function E.Flights()
+    A.onFlight(E.Chosen)
     local known = A.flightPoints()
     if not known then return end
     local mine, count = char().flights or {}, 0
@@ -608,6 +661,7 @@ function E.Start()
     -- A pin of ours that outlived a reload is still ours.
     E.handle, E.before = char().mine, char().before
     N.Resume(char().run, time())
+    E.began = A.now()
     E.Tick()
     E.Refresh("login")
 end
@@ -621,6 +675,7 @@ end
 
 E.events = {
     PLAYER_ENTERING_WORLD = E.Entered, ZONE_CHANGED_NEW_AREA = E.Entered, TAXIMAP_OPENED = function() E.Flights(); E.Arrive("fly") end, HEARTHSTONE_BOUND = E.Bound,
+    PLAYER_CONTROL_LOST = E.Air, PLAYER_CONTROL_GAINED = E.Air,
     UI_SCALE_CHANGED = function() ns.UI.Rescaled() end, DISPLAY_SIZE_CHANGED = function() ns.UI.Rescaled() end,
     QUEST_ACCEPTED = function() E.Soon(); E.Refresh("quest accepted") end, QUEST_TURNED_IN = function(_, quest) E.Soon(); E.HandedIn(quest) end,
     QUEST_REMOVED = function() E.Refresh("quest removed") end, UNIT_QUEST_LOG_CHANGED = function(_, unit) if unit == "player" then E.Soon() end end,
