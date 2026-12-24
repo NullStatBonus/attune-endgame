@@ -16,14 +16,15 @@ function M.Load(side, persona, class, route)
     local words = setmetatable({}, { __index = function(_, k) return k end })
     local all = {}
     for id in pairs(ns.TravelData.nodes) do all[id] = true end
-    local who, goals = assert(M.WHO[persona], "persona?"), {}
+    local who, goals, every = assert(M.WHO[persona], "persona?"), {}, {}
     for _, g in ipairs(C.Read { data = real.data, lang = words, faction = side, class = class, entries = ns.Instances, zones = real.zones, places = ns.Places, quests = ns.Quests,
         market = { key = "market", at = T.ToWorld(ns.Markets[side][1][2], ns.Markets[side][1][3] / 100, ns.Markets[side][1][4] / 100), name = "auction house", market = true }, log = function() end }) do
         local e = g.entry
+        every[#every + 1] = g
         local on = e.key == who.extra or not e.optional and not (who.noraids and e.kind == "raid")
         if e.open ~= false and on and who.show[g.class] then goals[#goals + 1] = g end
     end
-    return { ns = ns, T = T, C = C, R = ns.Route, goals = goals, who = who, known = all, side = side, class = class,
+    return { ns = ns, T = T, C = C, R = ns.Route, goals = goals, every = every, who = who, known = all, side = side, class = class,
         hide = who.outside and function(s) return s.inside end or nil,
         travel = T.New { faction = side, known = all } }
 end

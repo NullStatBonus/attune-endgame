@@ -1,0 +1,24 @@
+{
+ "files": {
+  "Attune.lua": "b4ce30a8280c7da2fe27ffac01849013e7fd8c3b2ee51fd13b2da33422a9c0e9",
+  "Attune.toc": "7fb50a25004245af77d66bb58c4b8995a4ec621234857c75515bec8f1f437b98",
+  "AttuneClassQuests.lua": "ee85030a99fd69293a168f141d060ee80c5de3275aefa2c7cbf69655d2f26872",
+  "AttuneData.lua": "164edc3b744c3ffdf13f2da09894b75afc7a9ca8282db3907856efc054c0f35b",
+  "AttuneDungeonSet.lua": "f2398581c4334706fba1b2b7a8aefc44c68c91e3d8104196899f78d377c87470",
+  "AttuneQuestGivers.lua": "1b53893d17b1e5a135b0874a5dbecdb8fc7ff393d657548364071a07a9287d95",
+  "AttuneQuestRewards.lua": "0ce6d6bbd9a45abe62af28aaacf9f49e0fe276ae504f8670230540c299b7fb00",
+  "Locales/Locales.xml": "8c9d6fe9b12821d99c6e9bc6a3a83e31b074900bb3b3d4f984020137077894b4",
+  "Locales/deDE.lua": "920a30c5b78fa948b38f490dfec9fd15e31249369be3bf7c31b6289f6536d388",
+  "Locales/enUS.lua": "6490699c11e55410e6ed96b31b1d0dd5c7cc36b71d70d1fe52f5106bf8ce18b9",
+  "Locales/esES.lua": "bb242369fdb3088b67f0e4215485ca2c2c605f88a567657514e8c06dfcbf1373",
+  "Locales/esMX.lua": "7a1a0465078698d4b8f06f9217595fad4f6005c9b556ce47ee372d9f864581de",
+  "Locales/frFR.lua": "bbc435cbcef877ea35a625d294fca73cafdf476a4484a01f3a2d256624cf210f",
+  "Locales/koKR.lua": "0e0c75c7ffc006381db308bff00a98e2696f80d11ad1a487b47d76ff825c36d7",
+  "Locales/ptBR.lua": "1b509280200cbce6b0dbf05171f97dceba5df569b44dc2ce2beb7e906e95a5a0",
+  "Locales/ruRU.lua": "e5b5e1e411ad7e6c0735655a5064aee919bce491bbc841b1ec757cfdf62e359e",
+  "Locales/zhCN.lua": "a65126599829c4aaed53318c836c69f84635938e2205d85935b695f2de9046df",
+  "Locales/zhTW.lua": "474ae0cee93be1fdbf448f06437075a20a49e267791efdc8d1ac4192a41eb33e",
+  "embeds.xml": "f953b138a562daa0d14f9da4010a5f1dcb9780e6e73c8e5132eb58374e1a68f2"
+ },
+ "version": "16001-52"
+}

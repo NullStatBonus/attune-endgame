@@ -1,8 +1,11 @@
 CT ?= ct
-.PHONY: test test-lua test-ct plan screens stage check guard real orders
-test: test-lua test-ct
+.PHONY: test test-lua test-ct test-intake intake accept plan screens stage check guard real orders
+test: test-lua test-ct test-intake
 test-lua:
 	@luajit tests/run.lua
+# Invented versions of Attune, and the verdict that make intake must give.
+test-intake:
+	@python3 tests/intake_test.py
 # The addon depends on Attune, so an invented stand-in is staged next to it.
 stage:
 	@rm -rf build/stage; mkdir -p build/stage; cp -R AttuneEndgame tests/stub/Attune build/stage/
@@ -18,7 +21,12 @@ screens: stage
 # Plays whole routes on the chains of an installed Attune, read as text: make real ATTUNE=<folder>. Run it before every install.
 real:
 	@mkdir -p build; rm -f build/real.json; python3 -I tools/read_attune.py "$(ATTUNE)" build/real.lua > build/read.log
-	@luajit tests/real.lua && python3 tools/guard_facts.py stamp
+	@python3 tools/guard_facts.py stamp "$(ATTUNE)" > build/real.next && luajit tests/real.lua && mv build/real.next build/real.json
+# What a new version of Attune means for this addon, and recording it once there is nothing to do. See docs/attune-updates.md.
+intake:
+	@python3 tools/intake.py check "$(ATTUNE)"
+accept:
+	@python3 tools/intake.py accept "$(ATTUNE)"
 # Searches the prepared orders again and replaces AttuneEndgame/Data/Orders.lua: make orders SECS=120 JOBS=4. Run make real first and after.
 orders:
 	@SECS="$(SECS)" JOBS="$(JOBS)" bash tools/orders/search.sh
