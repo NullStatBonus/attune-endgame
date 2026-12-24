@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0
+
+- New: **Prepare for any dungeon.** Click the dungeon's name on the Dungeon checklist to choose any open dungeon or raid, also one that is not on your route. The menu says how ready you are for each.
+- New: **Attunements and keys** are on the checklist. Without its attunement you are not ready for a raid. A key that one person in the group can have is shown as missing, but you can still be ready.
+- New: **Put this first on my route** on the checklist. It changes none of your filters.
+- Changed: What is missing comes first. What you have already folds away under **Collected**.
+- Changed: Items to get outside the dungeon count before it says **Ready to enter**.
+
 ## 0.10.3
 
 - Changed: **A flight is checked off when you take off.** The tracker then shows what to do after landing.

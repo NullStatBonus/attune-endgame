@@ -377,7 +377,7 @@ local function plan(why)
     local goals = {}
     for _, g in ipairs(E.goals) do
         local on = g.entry.open ~= false and E.Enabled(g.entry)
-        if on and ns.db.profile.show[g.class] ~= false then goals[#goals + 1] = g end
+        if on and (ns.db.profile.show[g.class] ~= false or g.key == char().pin) then goals[#goals + 1] = g end
         if g.key == char().pin and (not on or ns.Chains.Complete(g, E.done)) then char().pin = nil end
     end
     local from = start()
@@ -693,7 +693,11 @@ E.events = {
         for sum, enough in pairs(E.gold or {}) do if (have >= sum) ~= enough then return E.Refresh("gold") end end
     end,
     -- The game loads item names when they are first asked for.
-    GET_ITEM_INFO_RECEIVED = function(_, item) if ns.Goods[item] then ns.UI.Refresh() end end,
+    GET_ITEM_INFO_RECEIVED = function(_, item)
+        local named = ns.Goods[item]
+        for _, e in ipairs(ns.Instances) do named = named or e.pass and e.pass.item == item end
+        if named then ns.UI.Refresh() end
+    end,
     BAG_UPDATE_DELAYED = function() E.Soon(); E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
 }
 -- Every way to talk to someone.

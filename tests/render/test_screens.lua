@@ -27,6 +27,12 @@ ct.test("screens", {}, function(ctx)
     ns.UI.window.Close(); ns.Personas.Choose("completionist"); ns.UI.Choose(nil); ns.db.profile.persona = nil; ctx.advance(3)
     ctx.capture("tracker")
     for _, tab in ipairs({ "route", "sheet", "shop", "goals", "done" }) do ns.UI.Open(tab); ctx.advance(0.2); ctx.capture("window-" .. tab) end
+    ns.UI.Open("sheet"); ns.UI.pick.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("menu-dungeons"); ns.UI.menu.Close()
+    for _, key in ipairs({ "ony", "ubrs", "hyjal" }) do ns.UI.sheet = "in:" .. key; ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("window-sheet-" .. key) end
+    A.onQuest = function(id) return id == 1001 or id == 1002 end; A.itemCount = function() return 0 end
+    ns.Engine.Refresh("test"); ctx.advance(3)
+    ns.UI.sheet = "in:brd"; ns.UI.Pick("got"); ctx.advance(0.1); ctx.capture("window-sheet-ready")
+    A.onQuest = function() return false end; A.itemCount = function() return 1 end; ns.Engine.Refresh("test"); ctx.advance(3)
     ns.UI.Open("route"); ns.UI.picking = true; ns.UI.window.Refresh(); ctx.advance(0.2); ctx.capture("window-goal-table")
     ns.UI.Choose("brd"); ctx.advance(3); ctx.capture("window-goal-first"); ctx.capture("tracker-goal-first")
     ns.UI.Choose(nil); ctx.advance(3)

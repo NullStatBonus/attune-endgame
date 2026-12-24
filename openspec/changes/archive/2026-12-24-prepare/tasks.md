@@ -1,0 +1,6 @@
+- [x] Mockup approved
+- [x] Any open dungeon in the menu
+- [x] Missing things first
+- [x] Access: attunements and keys
+- [x] Put it first
+- [x] Tests and guardrails

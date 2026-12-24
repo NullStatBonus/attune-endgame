@@ -108,11 +108,13 @@ A dungeon stop says **Ready to enter** when you have every quest you can collect
 
 ### Dungeon checklist
 
-Shows a preparation checklist for a dungeon on your route. Click the dungeon's name in the header to switch to another one on your route. The bar shows how many quests for this run you have collected.
+Shows what is missing before you enter a dungeon or raid. Click its name in the header to choose any open one, also when it is not on your route. The menu says how ready you are for each. **Put this first on my route** puts its steps before all others, without changing your filters. While **Where** is set to outside only, that means its steps outside.
 
-- **Collect first.** Quests outside the dungeon that you still need, with whether each is done, which earlier stop collects it, or a warning if it is not on the route.
+- **Access.** The attunement of a raid: without it you are not ready. Also the Shadowforge Key, the Scholomance Key, and the Seal of Ascension for Upper Blackrock Spire. One person in the group with the key is enough, so a missing key is shown but does not hold you up.
+- **Collect first.** Quests outside the dungeon that you still need, and which stop collects each, or that it is not on your route.
 - **Bring.** Items needed from outside the dungeon, also those to craft or buy.
-- **In this run.** Tasks to do inside the dungeon.
+- **Inside.** Tasks to do inside the dungeon.
+- **Collected.** What you have already. Click it to see the list.
 - **Missed quests.** Warns if any needed quest is missing from the route before the dungeon stop.
 - **Your party.** When you are in a group and party sharing is on, shows how many group members also need the dungeon and how many do not share their needs.
 

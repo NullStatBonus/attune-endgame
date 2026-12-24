@@ -78,6 +78,9 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#56 any dungeon can be prepared": "any open dungeon can be prepared, with what is missing first",
+	"#56 only what the next visit needs": "one way of an either-or and only the next visit are asked for",
+	"#56 not attuned is not ready": "an attunement holds the player up, a key that one in the group can have does not",
 	"#54 the right flight is done at takeoff": "the right flight is ticked at takeoff",
 	"#54 another flight changes the directions": "another flight than the planned one leads on from where it lands",
 	"#54 an older plan does not win": "a plan from before the takeoff does not give the way on",

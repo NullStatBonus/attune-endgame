@@ -45,7 +45,7 @@ Attune Endgame plans one route through your level 60 attunements, keys, dungeon 
 - **Real travel.** Your mount, flight points, boats, zeppelins, the Deeprun Tram, your hearthstone and other teleports, with their cooldowns.
 - **A tracker that keeps up.** It shows the step to do now and what comes next. Take a quest, open the flight map or enter an area, and it moves on.
 - **Waypoints.** Works with TomTom, WaypointUI or the game's own map pin.
-- **Dungeon checklists.** Quests to collect first, items to bring and tasks inside. It says when you are ready to enter.
+- **Dungeon checklists.** For any open dungeon or raid: attunement or key, quests to collect first, items to bring and tasks inside. It says when you are ready to enter.
 - **Shopping list.** Every item and all the gold your route needs, and what is already in your bags and bank.
 - **Party needs.** Shows how many group members need the same dungeon or raid.
 
