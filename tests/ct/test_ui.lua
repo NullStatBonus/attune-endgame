@@ -411,6 +411,8 @@ ct.test("a wait names its time only when it is known", { failOnError = true }, f
     local W = stage(ctx).Words
     ctx.eq(W.Leg({ kind = "wait", secs = 300, tool = "Hearthstone" }), "Wait 5 min for Hearthstone. Still faster than travelling.")
     ctx.eq(W.Leg({ kind = "wait", secs = 300, tool = "Hearthstone", guess = true }), "Wait for Hearthstone if it is not ready yet")
+    local later = { number = 2, key = "x", steps = {}, goals = {}, place = { name = "x" }, legs = { { kind = "wait", secs = 4, tool = "Hearthstone", guess = true }, { kind = "teleport", secs = 10, name = "Inn", tool = "Hearthstone" } } }
+    ctx.eq(W.Lines(later)[1], "Wait for Hearthstone if it is not ready yet")
 end)
 
 ct.test("the shopping list says what to buy, where it is, and what it is for", { failOnError = true }, function(ctx)

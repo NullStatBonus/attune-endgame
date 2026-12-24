@@ -209,7 +209,7 @@ function W.Lines(stop, brief)
         if legs[1].secs < 5 then W.at = stop.key elseif legs[1].secs > 20 and W.at == stop.key then W.at = nil end
     end
     for i, leg in ipairs(legs) do
-        local show = leg.secs >= 5 and not (#legs == 1 and stop.number == 1 and W.at == stop.key)
+        local show = (leg.guess or leg.secs >= 5) and not (#legs == 1 and stop.number == 1 and W.at == stop.key)
         if trip then show = not trip.near or i < #legs end
         if show then
             out[#out + 1] = i == #legs and leg.kind == "walk" and W.Go(stop, leg, brief) or W.Leg(leg)
