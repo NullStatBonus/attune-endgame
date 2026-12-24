@@ -9,6 +9,7 @@ function ns.Enable()
     ns.Start()
 end
 function ns.Disable()
+    if ns.waker then ns.waker:UnregisterAllEvents(); ns.waker=nil end
     if not ns.enabled then return end
     ns.enabled=false
     for event in pairs(ns.events or {}) do frame:UnregisterEvent(event) end

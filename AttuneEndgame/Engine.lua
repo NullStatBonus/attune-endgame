@@ -337,7 +337,9 @@ local function plan(why)
         E.data = data
     end
     E.gold = {} -- which sums this plan finds in the purse
+    E.ticks = {}
     local done = ns.Chains.Finished(known, asker(db), pause)
+    for id in pairs(E.ticks) do done[id] = true end -- done by the player while this was looking
     E.goals, E.done = known, done
     local goals = {}
     for _, g in ipairs(E.goals) do
@@ -510,6 +512,7 @@ function E.Check()
             -- A new table: a plan under way and the kept results belong to the old one.
             if not done then done = {}; for k, v in pairs(E.done) do done[k] = v end end
             done[id] = true
+            if E.ticks then E.ticks[id] = true end
         end
     end
     if done then E.done = done; changed(); E.Refresh("progress") end
@@ -527,7 +530,14 @@ E.CLOSE = 60 -- yards from which it is worth a look whether the player has arriv
 function E.Arrive(who)
     local trip, stop, here = E.trip, E.route and E.route.stops[1], A.position()
     local leg = trip and trip.legs[trip.now]
-    if not leg or not stop or leg.kind ~= "walk" or trip.there or not here or A.onTaxi() then return end
+    if not leg or not stop or not here or A.onTaxi() then return end
+    local calm = not E.running and not A.inCombat() -- new times cost more than a tick
+    -- Walked off from the person without taking the ride or the quest: the walk comes back.
+    if trip.met and ns.Travel.Distance(trip.met, here) >= ns.Travel.STAY then
+        if calm then E.last = here; E.Retime(here); E.Aim(); changed() end
+        return
+    end
+    if leg.kind ~= "walk" or trip.there then return end
     local far, final = ns.Travel.Distance(here, leg.at), trip.now == #trip.legs
     local met = who and far < ns.Travel.ARRIVED and (who == "fly" and leg.to == "fly"
         or final and (who == "market" and stop.place.market or who == ns.Words.Name(stop)))
@@ -535,7 +545,7 @@ function E.Arrive(who)
         trip.met = here
         if final then trip.there = true else trip.now, trip.since = trip.now + 1, A.now() end
         measure()
-    elseif far < E.CLOSE and not E.running then
+    elseif far < E.CLOSE and calm then
         E.last = here
         E.Retime(here)
     else return end

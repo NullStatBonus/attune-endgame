@@ -19,7 +19,14 @@ ct.test("below level 50 nothing starts, and level 50 wakes the addon", { failOnE
     ctx.ok(not (ns.UI.window and ns.UI.window.frame:IsShown()), "no window")
     ctx.fire("PLAYER_LEVEL_UP", 13, 0, 0, 0, 0, 0, 0, 0, 0, 0); ctx.advance(2)
     ctx.ok(not ns.enabled, "still asleep")
-    level = 50
+    -- Switched off while asleep, or in the second after the level: it stays off.
+    ns.Disable(); level = 50
+    ctx.fire("PLAYER_LEVEL_UP", 50, 0, 0, 0, 0, 0, 0, 0, 0, 0); ctx.advance(2)
+    ctx.ok(not ns.enabled, "off stays off")
+    level = 49; ns.Enable(); level = 50
+    ctx.fire("PLAYER_LEVEL_UP", 50, 0, 0, 0, 0, 0, 0, 0, 0, 0); ns.Disable(); ctx.advance(2)
+    ctx.ok(not ns.enabled, "off in the second between")
+    level = 49; ns.Enable(); level = 50
     ctx.fire("PLAYER_LEVEL_UP", 50, 0, 0, 0, 0, 0, 0, 0, 0, 0); ctx.advance(2)
     ctx.ok(ns.enabled, "awake")
     ctx.slash("/aeg"); ctx.ok(ns.UI.window.frame:IsShown(), "commands work")

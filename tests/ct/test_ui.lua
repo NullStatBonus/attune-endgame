@@ -653,6 +653,14 @@ ct.test("a step is ticked by the deed itself, not by the next plan", { failOnErr
     A.onQuest = function(id) return id == 1001 end
     E.events.QUEST_ACCEPTED(); ctx.advance(0.3)
     ctx.ok(E.done[first], "ticked at once")
+    -- Everything here done, and no new plan yet: all ticked, none is the current one.
+    local all = {}
+    for k, v in pairs(E.done) do all[k] = v end
+    for _, id in ipairs(stop.ids) do all[id] = true end
+    E.done = all
+    local lines, _, at = ns.Words.Lines(stop, true)
+    ctx.eq(at, #lines + 1)
+    U.Refresh(); ctx.ok(not U.hud.now:IsShown(), "no line is marked as current")
     E.Refresh = refresh
     -- An open flight map ends the walk to the flight master.
     local function leg(kind, name, secs, to, at) return { kind = kind, name = name, secs = secs, to = to, at = at or world.at } end
@@ -662,6 +670,34 @@ ct.test("a step is ticked by the deed itself, not by the next plan", { failOnErr
     ctx.ok(U.hud.now:GetText():find("1. Go to the flight master at Here", 1, true), U.hud.now:GetText())
     ctx.fire("TAXIMAP_OPENED", 0)
     ctx.ok(U.hud.now:GetText():find("2. Fly to There", 1, true), "it says where to fly: " .. U.hud.now:GetText())
+    -- Walked off without flying: looked at within seconds, but never in a fight.
+    local timed, retime, fight = 0, E.Retime, true
+    E.Retime = function() timed = timed + 1 end
+    A.inCombat = function() return fight end
+    world.at = { 0, world.at[2] + 80, -1155 }
+    ctx.fire("ZONE_CHANGED"); ctx.eq(timed, 0, "a fight comes first")
+    fight = false
+    ctx.fire("ZONE_CHANGED"); ctx.eq(timed, 1, "the walk is looked at again")
+    E.Retime = retime
+end)
+
+ct.test("a tick made while a plan is looking is kept", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local E, A = ns.Engine, ns.Adapter
+    local id = E.route.stops[1].ids[1]
+    local finished, taken = ns.Chains.Finished, false
+    A.onQuest = function(quest) return taken and quest == 1001 end
+    ns.Chains.Finished = function(...)
+        local done = finished(...) -- it looked before the player took the quest
+        if not taken then taken = true; E.Check() end
+        return done
+    end
+    local publish = ns.Route.Build
+    local kept
+    ns.Route.Build = function(o) if kept == nil then kept = o.done[id] == true end; return publish(o) end
+    E.Refresh("test"); ctx.advance(3)
+    ns.Chains.Finished, ns.Route.Build = finished, publish
+    ctx.ok(kept, "the plan knows it too")
 end)
 
 ct.test("riding up to a place counts as arriving within seconds", { failOnError = true }, function(ctx)

@@ -121,7 +121,8 @@ function T.Follow(trip, key, fresh, clock, here)
         if kind ~= "walk" and kind ~= "wait" then ride = trip.legs[i] end
     end
     if ride and here and T.Distance(ride.at, here) > T.ARRIVED then at = -1 end
-    if at < 1 and not aboard then trip, at = { key = key, legs = legs, now = 1, since = clock, near = #legs == 1 and last.secs < 5 or nil }, 1 end
+    -- A new trip starts unproven: whoever was met belongs to the old one.
+    if at < 1 and not aboard then trip, at, met = { key = key, legs = legs, now = 1, since = clock, near = #legs == 1 and last.secs < 5 or nil }, 1, nil end
     trip.aboard = aboard or nil
     if at ~= trip.now and not aboard then trip.now, trip.since = at, clock end
     for i, leg in ipairs(legs) do if trip.legs[#trip.legs - #legs + i] then trip.legs[#trip.legs - #legs + i] = leg end end -- the newest times

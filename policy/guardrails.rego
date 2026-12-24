@@ -94,6 +94,7 @@ lessons := {
 	"#20 quests that come before another": "a quest waits for the quest that must be handed in before it",
 	"#38 low characters are left alone": "below level 50 nothing starts, and level 50 wakes the addon",
 	"#36 the deed ticks the step": "a step is ticked by the deed itself, not by the next plan",
+	"#36 a plan under way keeps new ticks": "a tick made while a plan is looking is kept",
 	"#36 arriving is noticed": "riding up to a place counts as arriving within seconds",
 	"#34 an update keeps the player's filters": "the intro opens once for someone new, and never after an update",
 	"#34 tips are not covered": "the tips of the tour lie on top of the windows",

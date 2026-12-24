@@ -145,7 +145,8 @@ function ns.Resting()
         ns.waker:SetScript("OnEvent", function(self, _, now)
             if now < ns.LEVEL then return end
             self:UnregisterAllEvents()
-            ns.Adapter.after(1, ns.Enable) -- the game's own level follows the event
+            -- The game's own level follows the event. Switched off meanwhile: stay off.
+            ns.Adapter.after(1, function() if ns.waker == self then ns.waker = nil; ns.Enable() end end)
         end)
         SLASH_ATTUNEENDGAME1, SLASH_ATTUNEENDGAME2 = "/aeg", "/attuneendgame"
         SlashCmdList.ATTUNEENDGAME = say

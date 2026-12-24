@@ -552,6 +552,9 @@ test("one trip is followed from start to end, also at the dock and at sea", func
     master.met, master.now = { 0, 0, 0 }, 2
     master = T.Follow(master, "smith", way(1), 10, { 0, 30, 0 }); eq(master.now, 2, "still at the flight master")
     master = T.Follow(master, "smith", way(1), 20, { 0, 200, 0 }); eq(master.now, 1, "walked off without flying")
+    -- The next stop starts unproven, also when the player still stands where the last one was met.
+    master.met = { 0, 0, 0 }
+    master = T.Follow(master, "tailor", { leg("walk", "Tailor", 60) }, 30, { 0, 0, 0 }); assert(not master.there and not master.met, "another stop")
     trip = T.Follow(trip, "smith", { leg("teleport", "Inn", 10), leg("walk", "Smith", 60) }, 530); eq(trip.now, 1); eq(#trip.legs, 2)
     eq(#T.Follow(trip, "other", way(6), 540).legs, 2)
 end)

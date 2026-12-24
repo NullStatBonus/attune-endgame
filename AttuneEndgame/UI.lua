@@ -246,7 +246,7 @@ function U.DrawTracker()
             now = lines[at] and L["%d. %s"]:format(at, lines[at])
             for i = math.max(1, at - 3), at - 1 do was = (was and was .. "\n" or "") .. TICK .. lines[i] end
             coming = lines[at + 1] and L["%d. %s"]:format(at + 1, lines[at + 1])
-            after = L["Step %d of %d"]:format(at, #lines)
+            after = L["Step %d of %d"]:format(math.min(at, #lines), #lines)
             if next then after = L["%s · Then: %s"]:format(after, W.Title(next)) end
         else
             late, stop = true, route.stops[1]
