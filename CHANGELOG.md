@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2
+
+- Fixed: The quest log warning named one stop and could give the quest count of another. Both numbers now belong to the stop it names.
+
 ## 0.7.1
 
 - Changed: **A step is ticked when you do it.** Open the flight map and the tracker says where to fly. Talk to someone, open the auction house, enter a new area, or take, finish or hand in a quest, and the tracker moves on at once.

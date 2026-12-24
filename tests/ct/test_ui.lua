@@ -798,6 +798,51 @@ ct.test("a full quest log is announced in both windows", { failOnError = true },
     ctx.ok(ns.UI.sum:GetText():find("It holds 20", 1, true), ns.UI.sum:GetText())
 end)
 
+ct.test("the quest log warning counts as the game does, and goes away", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local A, E, U = ns.Adapter, ns.Engine, ns.UI
+    local have = 0
+    -- The game counts the headings first, the quests second.
+    local function entries() return have + 4, have end
+    GetNumQuestLogEntries = entries
+    if C_QuestLog then C_QuestLog.GetNumQuestLogEntries = entries end
+    local max = A.questLog().max
+    ctx.ok(max and max >= 20, "the game tells the limit: " .. tostring(max))
+    -- Counted here by hand: hand-ins first, then a quest done on the spot, then what is accepted.
+    local function count(route)
+        local load, first = have, nil
+        for _, stop in ipairs(route.stops) do
+            local ends, picks, quick = 0, 0, 0
+            for _, s in ipairs(stop.steps) do
+                if s.type == "Turn In" then ends = ends + 1 elseif s.type == "Pick Up" then picks = picks + 1 elseif s.type == "Quest" then quick = 1 end
+            end
+            local most = load + math.max(0, picks - ends + quick)
+            load = load + picks - ends
+            if most > max and not first then first = { stop.number, most } end
+        end
+        return first
+    end
+    local warned, quiet = 0, 0
+    for n = max - 5, max do
+        have = n
+        ctx.fire("BAG_UPDATE_DELAYED"); ctx.advance(12)
+        ctx.eq(E.route.log.have, n)
+        local first, note = count(E.route), U.hud.note:IsShown() and U.hud.note:GetText() or ""
+        if first then
+            warned = warned + 1
+            local text = ("Stop %d brings your quest log to %d quests. It holds %d. Drop or hand in %d first."):format(first[1], first[2], max, first[2] - max)
+            ctx.ok(note:find(text, 1, true), n .. " quests: " .. note .. " / expected: " .. text)
+        else
+            quiet = quiet + 1
+            ctx.ok(not note:find("quest log", 1, true), n .. " quests, no need to warn: " .. note)
+        end
+    end
+    ctx.ok(warned > 0 and quiet > 0, ("%d with a warning, %d without"):format(warned, quiet))
+    have = 2
+    E.events.QUEST_REMOVED(); ctx.advance(3)
+    ctx.ok(not (U.hud.note:IsShown() and U.hud.note:GetText():find("quest log", 1, true)), "gone once quests are dropped")
+end)
+
 ct.test("a hand-in teaches the addon the place", { failOnError = true }, function(ctx)
     local ns, world = stage(ctx)
     world.at = { 1, 9900, 2500 }

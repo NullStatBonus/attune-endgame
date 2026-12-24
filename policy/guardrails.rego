@@ -82,6 +82,7 @@ lessons := {
 	"#11 the need decides the priority, not the place": "an attunement step inside a dungeon still counts as attunement",
 	"#11 attunement, then dungeon, then raid": "attunements come before dungeon quests that are out of the way",
 	"#11 a real hand-in beats the data": "a learned hand-in replaces the data",
+	"#12 the warning has the right numbers": "the quest log warning counts as the game does, and goes away",
 	"#12 the quest log limit": "the quest log limit is counted along the route",
 	"#13 faction, level and reputation": "quests wait for level, reputation and the right faction",
 	"#14 filters": "outside only and inside only",

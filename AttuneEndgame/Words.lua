@@ -177,7 +177,7 @@ end
 function W.Full(route)
     local stop, log = route.over, route.log
     if stop then
-        return L["Stop %d brings your quest log to %d quests. It holds %d. Drop or hand in %d first."]:format(stop.number, route.peak, log.max, route.peak - log.max)
+        return L["Stop %d brings your quest log to %d quests. It holds %d. Drop or hand in %d first."]:format(stop.number, stop.load, log.max, stop.load - log.max)
     end
 end
 
