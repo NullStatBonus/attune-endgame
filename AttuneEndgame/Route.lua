@@ -20,6 +20,7 @@ R.HERE, R.NEAR, R.KEEP = 10, 60, 900
 -- A prepared order leads until HOLES steps are done out of turn and a share of LEAD is done. Then what is near counts more:
 -- a place in the order is worth PACE seconds, and one second from a share of LATE on.
 R.HOLES, R.LEAD, R.LATE, R.PACE = 30, 0.55, 0.65, 5
+R.ROOM, R.RUN = 2, 3600 -- a full quest log is cleared until this many places are free; the price of a dungeon run on the way there
 R.FREE = 8 -- free places in the quest log from which on a quest at hand is always taken
 local Chains = ns.Chains
 
@@ -447,9 +448,54 @@ function R.Build(o)
         -- Whoever stands at an open stop does it first, unless the current one is close by too.
         local settled, free = false, not room or room - load >= R.FREE
         for _, stop in ipairs(list) do if stop.key == current and o.travel.Cost(from, stop.place.at, state) < R.NEAR then settled = true end end
-        local out, force = route.stops, false
+        local out, force, clearing = route.stops, false, o.clearing
+        -- A full log: the carried quest that can be handed in for the least travel, with the work it still needs.
+        -- Returns the step to do first. Hand-ins at one place share the way there.
+        local function relief()
+            local options, same, seen_ref, key = {}, {}, {}, out[#out] and out[#out].key
+            for _, g in ipairs(o.goals) do
+                local want = not Chains.Complete(g, done) and Chains.Wanted(g, done) or {}
+                for _, t in ipairs(g.order) do
+                    if (t.type == "Turn In" or t.type == "Quest") and t.ref and want[t.id] and not done[t.id] and not seen_ref[t.ref] and onQuest(t.ref) then
+                        local work, been, ok = {}, {}, true
+                        local function walk(id)
+                            local s = g.steps[id]
+                            if not ok or not s or done[id] or been[id] then return end
+                            been[id] = true
+                            if s.shut or s.any or Chains.GATE[s.type] or skipped(s) or o.hide and o.hide(s)
+                                or (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref) then ok = false; return end
+                            for _, list in ipairs({ s.needs, s.also or {} }) do for _, n in ipairs(list) do walk(n) end end
+                            if s.place and s.place.at then work[#work + 1] = s elseif s.type ~= "Spacer" then ok = false end
+                        end
+                        walk(t.id)
+                        if ok and work[1] then
+                            seen_ref[t.ref] = true
+                            local cost, at, here = 0, from, key
+                            for _, s in ipairs(work) do
+                                if s.place.key ~= here then
+                                    cost = cost + o.travel.Cost(at, s.place.at, state) + (s.place.instance and R.RUN or 0)
+                                    at, here = s.place.at, s.place.key
+                                end
+                            end
+                            options[#options + 1] = { cost, work[1], #work }
+                            if #work == 1 then same[t.place.key] = (same[t.place.key] or 0) + 1 end
+                        end
+                    end
+                end
+            end
+            local lead, low
+            for _, x in ipairs(options) do
+                local cost = x[3] == 1 and x[1] / same[x[2].place.key] or x[1]
+                if cost < math.huge and (not low or cost < low) then low, lead = cost, x[2] end
+            end
+            pause()
+            return lead
+        end
         while true do
-            local best, priority, first, ids, noRoom, far, byPlace
+            local best, priority, first, ids, noRoom, far, byPlace, due
+            if not room or load <= room - R.ROOM then clearing = nil end
+            local lead = clearing and relief()
+            if #out == 0 then route.clearing = lead and true or nil end
             -- Cache readiness per goal until one of its steps is served.
             for _, g in ipairs(o.goals) do
                 local known = seen[done]
@@ -480,6 +526,11 @@ function R.Build(o)
                                 index = index + cost / pace
                             end
                         end
+                        if lead and tier == 2 then
+                            -- Quests at the place of a hand-in are still taken: leaving them for later cost more travel.
+                            if s.same == lead.same and p.key == lead.place.key then tier = 1.5
+                            elseif out[#out] and out[#out].key == p.key then tier = 1.4 end
+                        end
                         local group = together[s.id]
                         if group and #group > 1 and tier == 2 then
                             for _, other in ipairs(group) do
@@ -490,6 +541,7 @@ function R.Build(o)
                         end
                         if need and room and load >= room and not force then
                             noRoom = true
+                            if tier <= 2 and (not due or index < due) then due = index end
                         elseif best and best.same == s.same and best.place.key == p.key
                             and (Chains.QUEST[s.type] or s.type == "Item") then
                             ids[s.id] = true
@@ -503,7 +555,9 @@ function R.Build(o)
                 end
             end
             -- Nothing fits the quest log any more. Go on anyway: the player is told how many quests are too many.
-            if not best and noRoom and not force then force = true
+            -- The next pickup does not fit: make room before anything else.
+            if not clearing and due and best and priority >= 2 and due < first then clearing = true
+            elseif not best and noRoom and not force then force = true
             elseif not best then route.stranded = far; break
             else
             force = false

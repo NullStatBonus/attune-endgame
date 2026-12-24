@@ -183,12 +183,46 @@ function W.For(stop, step)
     return out
 end
 
--- The warning for a session that needs more quests than the log holds, or nil.
+-- Room in the quest log: one sentence for the tracker, one for the route window. nil while there is enough.
 function W.Full(route)
     local stop, log = route.over, route.log
-    if stop then
+    if route.clearing and not (stop and stop.number == 1) then
+        return L["Making room in your quest log: %d of %d."]:format(log.have, log.max), L["Making room first, until %d places are free."]:format(ns.Route.ROOM)
+    elseif stop and stop.number == 1 and log.have >= log.max then
+        local n = stop.load - log.max
+        local text = n == 1 and L["Your quest log is full. Drop or hand in 1 quest first."] or L["Your quest log is full. Drop or hand in %d quests first."]:format(n)
+        return #W.Spare() > 0 and text .. " " .. L["The Route tab shows which ones are not on your route."] or text,
+            n == 1 and L["The next quest does not fit. Drop or hand in 1 quest to go on."] or L["The next quests do not fit. Drop or hand in %d quests to go on."]:format(n)
+    elseif stop then
         return L["Stop %d brings your quest log to %d quests. It holds %d. Drop or hand in %d first."]:format(stop.number, stop.load, log.max, stop.load - log.max)
     end
+end
+
+-- The quests in the log that the route does not need: { id, name, ready, why }. Those ready to hand in come first.
+-- Kept until the next plan: a quest taken or dropped leads to one.
+local spare = {}
+function W.Spare()
+    local E, mine, off, out = ns.Engine, {}, {}, {}
+    if spare.route == E.route then return spare.list end
+    local function mark(goals, set)
+        for _, g in ipairs(goals or {}) do
+            local want = not ns.Chains.Complete(g, E.done) and ns.Chains.Wanted(g, E.done) or {}
+            for _, s in ipairs(g.order) do if s.ref and ns.Chains.QUEST[s.type] and want[s.id] then set[s.ref] = set[s.ref] or g end end
+        end
+    end
+    mark(E.active, mine)
+    local shut = {}
+    for _, g in ipairs(E.goals or {}) do if g.entry.open ~= false and not E.Enabled(g.entry) then shut[#shut + 1] = g end end
+    mark(shut, off)
+    for i, q in ipairs(A.questsHeld()) do
+        if not mine[q.id] then
+            q.at, q.why = i, q.ready and L["Ready to hand in"] or off[q.id] and L["For %s, which is turned off"]:format(W.Goal(off[q.id].entry)) or L["Not on your route"]
+            out[#out + 1] = q
+        end
+    end
+    table.sort(out, function(a, b) if a.ready ~= b.ready then return a.ready end return a.at < b.at end)
+    spare.route, spare.list = E.route, out
+    return out
 end
 
 function W.Title(stop)
@@ -374,10 +408,10 @@ function W.Ready(route, stop)
         else missed = missed + 1 end
     end
     local lack = #W.Lack(sheet)
-    if left == 0 and lack > 0 then return L["Get %d more items before you enter"]:format(lack), false, got end
-    if left > 0 then return L["Collect %d more quests before you enter"]:format(left), false, got end
-    if missed > 0 then return L["%d quests for this run would be missed"]:format(missed), false, got end
-    if log > 0 then return L["Ready to enter: %d quests in your log"]:format(log), true, got end
+    if left == 0 and lack > 0 then return lack == 1 and L["Get 1 more item before you enter"] or L["Get %d more items before you enter"]:format(lack), false, got end
+    if left > 0 then return left == 1 and L["Collect 1 more quest before you enter"] or L["Collect %d more quests before you enter"]:format(left), false, got end
+    if missed > 0 then return missed == 1 and L["1 quest for this run would be missed"] or L["%d quests for this run would be missed"]:format(missed), false, got end
+    if log > 0 then return log == 1 and L["Ready to enter: 1 quest in your log"] or L["Ready to enter: %d quests in your log"]:format(log), true, got end
     return L["Ready to enter: nothing to collect first"], true, got
 end
 

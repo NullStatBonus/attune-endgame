@@ -812,8 +812,55 @@ ct.test("a full quest log is announced in both windows", { failOnError = true },
     local ns = stage(ctx)
     ns.Adapter.questLog = function() return { have = 20, max = 20 } end
     ns.Engine.Refresh("test"); ctx.advance(3); ns.UI.Open("route")
-    ctx.ok(ns.UI.hud.note:GetText():find("It holds 20", 1, true), ns.UI.hud.note:GetText())
-    ctx.ok(ns.UI.sum:GetText():find("It holds 20", 1, true), ns.UI.sum:GetText())
+    ctx.ok(ns.UI.hud.note:GetText():find("Your quest log is full. Drop or hand in", 1, true), ns.UI.hud.note:GetText())
+    ctx.ok(ns.UI.room.frame:IsShown() and ns.UI.room.message:GetText():find("Quest log full: 20 of 20", 1, true), ns.UI.room.message:GetText())
+end)
+
+ct.test("the quests in the log that the route does not need are named", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local A, E, U = ns.Adapter, ns.Engine, ns.UI
+    -- As the game lists them: a heading, a quest of the route, two others and one of a goal that is off.
+    local log = { { "Ironforge", true }, { "On the route", false, 1001 }, { "Wolves", false, 7001 }, { "Letters", false, 7002 }, { "Winter", false, 1003 } }
+    local function title(i) local q = log[i]; if q then return q[1], 60, nil, q[2], false, nil, 1, q[3] or 0 end end
+    GetNumQuestLogEntries = function() return #log, #log - 1 end
+    GetQuestLogTitle = title
+    if C_QuestLog then
+        C_QuestLog.GetNumQuestLogEntries = GetNumQuestLogEntries
+        if C_QuestLog.GetInfo then C_QuestLog.GetInfo = function(i) local q = log[i]; return q and { title = q[1], isHeader = q[2], questID = q[3] or 0, isHidden = false } end end
+    end
+    A.questReady = function(id) return id == 7002 end
+    A.questLog = function() return { have = 40, max = 40 } end
+    E.SetEnabled("lbrs", false)
+    E.Refresh("test"); ctx.advance(3); U.Open("route"); ctx.advance(0.2)
+    local held = {}
+    for i, q in ipairs(ns.Words.Spare()) do held[i] = q.name .. ": " .. q.why end
+    ctx.eq(table.concat(held, " | "), "Letters: Ready to hand in | Wolves: Not on your route | Winter: For Lower Blackrock Spire, which is turned off")
+    ctx.eq(U.room.button.title:GetText(), "Show 3 quests not on your route")
+    ctx.ok(not shown(U.lists.route.items):find("Wolves", 1, true), "closed at first")
+    U.room.button:Click(); ctx.advance(0.2)
+    local text = shown(U.lists.route.items)
+    ctx.ok(text:find("Letters.*Wolves.*Winter.*never drops a quest.*1%. ") and not text:find("On the route", 1, true), text)
+    ctx.eq(U.room.button.title:GetText(), "Hide quests")
+    A.questLog = function() return { have = 3, max = 40 } end
+    E.Refresh("test"); ctx.advance(3)
+    ctx.ok(not U.room.frame:IsShown() and not shown(U.lists.route.items):find("Wolves", 1, true), "gone when there is room")
+end)
+
+ct.test("making room is announced with the numbers of the game", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, route = ns.UI, ns.Engine.route
+    local spare = ns.Words.Spare
+    ns.Words.Spare = function() return { { id = 7001, name = "Wolves", why = "Not on your route" } } end
+    route.log, route.clearing, route.over = { have = 40, max = 40 }, nil, nil
+    U.Refresh(); U.Open("route"); ctx.advance(0.2)
+    ctx.ok(U.room.message:GetText():find("it can be shorter", 1, true) and not U.hud.note:IsShown(), "full, but the next stops need no place")
+    ns.Words.Spare = spare; U.window.Refresh()
+    ctx.ok(not U.room.frame:IsShown(), "full of quests of the route: nothing to say")
+    U.window.Close()
+    route.log, route.clearing, route.over = { have = 39, max = 40 }, true, nil
+    U.Refresh(); U.Open("route"); ctx.advance(0.2)
+    ctx.ok(U.hud.note:GetText():find("Making room in your quest log: 39 of 40.", 1, true), U.hud.note:GetText())
+    ctx.ok(U.room.message:GetText():find("Quest log: 39 of 40", 1, true) and U.room.message:GetText():find("until 2 places are free", 1, true), U.room.message:GetText())
 end)
 
 ct.test("the quest log warning counts as the game does, and goes away", { failOnError = true }, function(ctx)
@@ -848,7 +895,8 @@ ct.test("the quest log warning counts as the game does, and goes away", { failOn
         local first, note = count(E.route), U.hud.note:IsShown() and U.hud.note:GetText() or ""
         if first then
             warned = warned + 1
-            local text = ("Stop %d brings your quest log to %d quests. It holds %d. Drop or hand in %d first."):format(first[1], first[2], max, first[2] - max)
+            local text = first[1] == 1 and n >= max and "Your quest log is full. Drop or hand in " .. first[2] - max
+                or ("Stop %d brings your quest log to %d quests. It holds %d. Drop or hand in %d first."):format(first[1], first[2], max, first[2] - max)
             ctx.ok(note:find(text, 1, true), n .. " quests: " .. note .. " / expected: " .. text)
         else
             quiet = quiet + 1
