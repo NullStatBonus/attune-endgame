@@ -14,25 +14,25 @@ Attune Endgame is currently released for **WoW Forever**. Classic Era support is
 
 ## What it does
 
-- **One route for all enabled goals.** Steps that share a location are grouped into one numbered stop. The route respects each chain's prerequisites and updates as you move, finish steps, or change goals.
-- **The right order, your choice.** **Shortest route** moves every goal forward with much less travel. **Attunements first** gets you into raids sooner. The route knows where a quest is taken, done and handed in, and mixes steps of many quests to save travel.
 - **Made for how you play.** A short intro sets up the route for a Completionist, Raider, Dungeon Runner, Trailblazer or Set Collector, and shows you around.
-- **Filters and warnings.** Show only attunements, dungeon quests or raid quests, inside or outside dungeons. The addon warns before your quest log gets too full, and names the level, reputation or gold a quest waits for.
-- **Come prepared.** Items to craft or buy get a stop at the auction house before the trip that needs them.
+- **The right order, your choice.** **Shortest route** moves every goal forward with much less travel. **Attunements first** gets you into raids sooner. The route knows where a quest is taken, done and handed in, and mixes steps of many quests to save travel.
+- **One route for all enabled goals.** Steps that share a location are grouped into one numbered stop. The route respects each chain's prerequisites and updates as you move, finish steps, or change goals.
 - **Travel-aware ordering.** Travel times account for your mount speed, discovered flight points, boats, zeppelins, the Deeprun Tram, and teleports with their real cooldowns. A teleport on cooldown is used only when waiting is still faster than travelling.
 - **Tracker and route window.** A movable on-screen tracker shows your current stop, coordinates when exact, which goals the stop serves, the steps you finished, the current one, and what comes next. Click the key icon on the tracker or type `/aeg` to open the full route window.
-- **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. It lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns if quests would be missed.
 - **Waypoints.** The addon points to the next place you must walk to using TomTom, WaypointUI, or the game's own map waypoint. Your own map pin is restored when the route no longer needs it.
+- **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. It lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns if quests would be missed.
+- **Come prepared.** Items to craft or buy get a stop at the auction house before the trip that needs them.
 - **Shopping list.** Every item and all the gold your route needs, with what is in your bags and your bank, and the stop that needs it.
 - **Route control.** Turn individual dungeons, raids, keys, and optional chains on or off. Snooze stops, put one goal first, or set a travel limit for your session.
+- **Filters and warnings.** Show only attunements, dungeon quests or raid quests, inside or outside dungeons. The addon warns before your quest log gets too full, and names the level, reputation or gold a quest waits for.
 - **Party needs.** In a group, the addon shares only which dungeons and raids you still need and shows on the dungeon checklist how many group members need the same place.
 
 ## See it
 
 | | |
 |---|---|
-| ![Route window with numbered stops, next to the tracker](docs/images/route.jpg) **Your route and the tracker** | ![Choice between the shortest route, attunements first, or one goal first](docs/images/what-first.jpg) **Choose what comes first** |
-| ![Blackrock Depths checklist with every quest collected](docs/images/dungeon-checklist.jpg) **Dungeon checklist** | ![Intro with five kinds of player](docs/images/personas.jpg) **Made for how you play** |
+| ![Intro with five kinds of player](docs/images/personas.jpg) **1. Pick who you are** | ![Choice between the shortest route, attunements first, or one goal first](docs/images/what-first.jpg) **2. Choose what comes first** |
+| ![Route window with numbered stops, next to the tracker](docs/images/route.jpg) **3. Follow the route and tracker** | ![Blackrock Depths checklist with every quest collected](docs/images/dungeon-checklist.jpg) **4. Be ready before you enter** |
 
 ## Quick start
 
