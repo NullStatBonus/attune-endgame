@@ -2,7 +2,7 @@
 
 ## 0.10.0
 
-- Fixed: **Quests are planned where the work is.** More than 40 quests used the zone of the person who gives them. Shards of the Felvine now leads to Dire Maul, Eye of the Emberseer to Upper Blackrock Spire, and the towers of Andorhal to Andorhal.
+- Fixed: **Quests are planned where the work is.** The data for more than 40 quests named only a zone, often that of the person who gives them. The Smoldering Ruins of Thaurissan was planned in Ironforge and now leads to the Burning Steppes, Screecher Spirits leads to Feralas instead of Tanaris, and Taelan's Hammer to the Undercroft instead of the middle of the zone.
 - Fixed: **No made-up stops for deliveries.** Carrying a letter or an item to someone no longer adds a stop in the middle of a zone.
 - Fixed: People and creatures that had only a zone now have their known place, and someone who also gives you a quest is one stop, not two.
 - Fixed: The Prophecy of Mosh'aru says that its tablets are in Zul'Farrak.
