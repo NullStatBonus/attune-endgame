@@ -263,6 +263,7 @@ function C.Read(o)
             offers = {}
         end
         C.Provide(goal, quests, o.market)
+        C.Pass(goal)
         table.sort(goal.order, function(a, b)
             if a.order ~= b.order then return a.order < b.order end
             return a.id < b.id
@@ -381,6 +382,28 @@ function C.Provide(goal, quests, market)
         end
         for _, id in ipairs(step.needs) do back(id) end
     end
+end
+
+-- A level, a reputation or gold is a state, not a deed. It opens the next step and says nothing about the quests before it,
+-- so whoever needs it needs those quests too. Otherwise a chain with a level in the middle would hide its first half at level 60.
+function C.Pass(goal)
+    local kept = {}
+    local function state(step) return step and (GATE[step.type] or step.type == "Gold") and not step.any and #step.needs > 0 end
+    for _, step in ipairs(goal.order) do
+        for _, list in ipairs({ step.needs, step.also }) do
+            local has, i = {}, 1
+            for _, id in ipairs(list) do has[id] = true end
+            while list[i] do
+                local gate = goal.steps[list[i]]
+                if state(gate) then
+                    if step.any and list == step.needs then kept[gate] = true
+                    else for _, id in ipairs(gate.needs) do if not has[id] and id ~= step.id then has[id] = true; list[#list + 1] = id end end end
+                end
+                i = i + 1
+            end
+        end
+    end
+    for _, step in ipairs(goal.order) do if state(step) and not kept[step] then step.needs = {} end end
 end
 
 -- Marks steps for the inside and outside filter.

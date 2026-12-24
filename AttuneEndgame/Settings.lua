@@ -4,7 +4,7 @@ local L, E = ns.L, ns.Engine
 local S = {}
 ns.Settings = S
 
-ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true, show = { true, true, true }, where = "both", theme = "black", windows = {},
+ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true, show = { true, true, true }, where = "both", order = "short", theme = "black", windows = {},
     minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 80, text = 100, locked = false } } }
 
 local function p() return ns.db.profile end
@@ -37,12 +37,13 @@ S.KEYS = {
     ["minimap-button"] = { "minimap", "bool" }, waypoint = { "waypoint", "bool", "route" }, teleports = { "teleports", "bool", "route" },
     boats = { "boats", "bool", "route" }, navigation = { "navigation", "nav", "route" }, theme = { "theme", "theme" },
     ["show.attunements"] = { 1, "bool", "route" }, ["show.dungeon-quests"] = { 2, "bool", "route" }, ["show.raid-quests"] = { 3, "bool", "route" },
-    ["show.where"] = { "where", "where", "route" },
+    ["show.where"] = { "where", "where", "route" }, order = { "order", "order", "route" },
     ["tracker.scale"] = { "scale", "number", nil, 50, 200 }, ["tracker.background-opacity"] = { "background", "number", nil, 0, 100 },
     ["tracker.text-opacity"] = { "text", "number", nil, 20, 100 }, ["tracker.locked"] = { "locked", "bool" },
 }
 local function home(key) return key:match("^tracker%.") and p().hud or key:match("^show%.") and key ~= "show.where" and p().show or p() end
 local WHERE = { both = true, outside = true, inside = true }
+local ORDER = { short = true, attunements = true }
 
 function S.Get(key)
     local goal = key:match("^goal%.(%w+)$")
@@ -64,6 +65,7 @@ function S.Set(key, value)
             for _, c in ipairs(ns.Themes() and ns.Themes().choices or {}) do if c.id == text then value = text end end
         end
         if k[2] == "where" then value = WHERE[text] and text end
+        if k[2] == "order" then value = ORDER[text] and text end
     end
     if k[2] == "bool" and type(value) ~= "boolean" then return false, L["Use on or off."] end
     if k[2] == "theme" then
@@ -76,10 +78,12 @@ function S.Set(key, value)
         return true
     end
     if k[2] == "where" and not value then return false, L["Use both, outside or inside."] end
+    if k[2] == "order" and not value then return false, L["Use short or attunements."] end
     if k[2] == "nav" and not value then return false, L["Use auto, tomtom, waypointui or native."] end
     if k[2] == "number" and not (type(value) == "number" and value >= k[4] and value <= k[5]) then
         return false, L["Use a number from %d to %d."]:format(k[4], k[5])
     end
+    if key == "order" then ns.db.char.pin = nil end -- the order is for all goals, so none stays first
     if goal then E.SetEnabled(goal, value) else home(key)[k[1]] = value; apply(k[3]) end
     ns.Log("setting %s = %s", key, tostring(value))
     return true
@@ -125,7 +129,7 @@ local function personaNow()
     if not who then return L["None chosen. A persona sets up your route for how you play."] end
     return ns.Personas.Kept() and who.name or L["%s, changed by you"]:format(who.name)
 end
-function S.Status() return personaNow() .. goalsNow() .. flightsNow() end
+function S.Status() return personaNow() .. goalsNow() .. flightsNow() .. ns.db.profile.order .. (ns.db.char.pin or "") end
 local function live(text)
     return { create = function(parent)
         local f = CreateFrame("Frame", nil, parent)
@@ -153,6 +157,12 @@ local function pages(l)
             { heading = L["Persona"], rule = true },
             live(personaNow),
             { actions = { { title = L["Choose a persona..."], run = function() ns.Intro.Open() end } } },
+            { heading = L["What comes first"], rule = true },
+            live(function() return ns.db.char.pin and L["Now: %s"]:format(ns.UI.First() and L["%s first"]:format(ns.Words.Goal(ns.UI.First().entry)) or ns.Words.Order()) or L["The order of your route."] end),
+            { create = function(parent)
+                local cards = assert(ns.LTTProvider(17, "NewChoiceCards").NewChoiceCards(parent, ns.Words.ORDERS, ns.UI.Ordered, ns.UI.Order, false, { action = true }))
+                return { frame = cards.frame, Refresh = cards.Refresh }
+            end },
             { heading = L["Your route"], rule = true },
             check("tracker", L["Show the tracker"], L["Keeps the current step on screen."]),
             check("login-window", L["Open the route window at login"], L["Shows your numbered steps when you enter the game."]),

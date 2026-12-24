@@ -17,6 +17,10 @@ R.STOPS, R.WINDOW, R.STICKY = 60, 9, 300
 -- KEEP: the same for keeping the whole order.
 -- HERE: seconds within which the player is at a stop. NEAR: a current stop this close is not left for another.
 R.HERE, R.NEAR, R.KEEP = 10, 60, 900
+-- A prepared order leads until HOLES steps are done out of turn and a share of LEAD is done. Then what is near counts more:
+-- a place in the order is worth PACE seconds, and one second from a share of LATE on.
+R.HOLES, R.LEAD, R.LATE, R.PACE = 30, 0.55, 0.65, 5
+R.FREE = 8 -- free places in the quest log from which on a quest at hand is always taken
 local Chains = ns.Chains
 
 -- What each goal has open, kept with the done table it was worked out for.
@@ -66,8 +70,20 @@ function R.Time(route, travel, start, budget)
     R.Fit(route, budget)
 end
 
+-- A prepared order of Data/Orders.lua as a list of step.same. The last one is kept.
+local KINDS = { P = "Pick Up", T = "Turn In", W = "Work", Q = "Quest", I = "Item", K = "Kill", A = "Interact" }
+local packed, unpacked
+function R.Order(text)
+    if text and text ~= packed then
+        packed, unpacked = text, {}
+        for kind, ref in text:gmatch("(%u)(%d+)") do unpacked[#unpacked + 1] = KINDS[kind] .. ":" .. ref .. ":" end
+    end
+    return text and unpacked
+end
+
 -- o: goals (enabled only), done, travel, start, skip = { [step.same] = true }, pin = goal key, before = { stop keys in the order the player saw }, budget = seconds,
 --    log = { have, max } quests in the log now and at most, onQuest = function(quest) true when it is in the log, hide = function(step) true for a step the player filtered out
+--    order = the prepared order: a list of step.same, from Orders.lua. Without it the live planner decides alone.
 --    pause = function called between units of work (a coroutine yield keeps the game smooth)
 function R.Build(o)
     local pause = o.pause or function() end
@@ -123,7 +139,7 @@ function R.Build(o)
     local room = o.log and o.log.max
     local function full(load, stop) return room and stop.peak > 0 and load + stop.peak > room end
     local function skipped(step) return skip[step.same] or step.old and skip[step.old] end
-    local function open(done)
+    local function open(done, only)
         local stops, list, gates = {}, {}, {}
         local known = seen[done]
         if not known then known = {}; seen[done] = known end
@@ -136,7 +152,7 @@ function R.Build(o)
                         if (goal.class or Chains.Class(goal.entry)) == 1 then held[goal.key] = goal end
                     elseif Chains.GATE[step.type] or step.type == "Attune" or step.shut or not step.place or not step.place.at or skipped(step) then
                         gates[#gates + 1] = { goal = goal, step = step, skipped = skipped(step) }
-                    else
+                    elseif not only or only[step.id] then
                         local key = step.place.key
                         local stop = stops[key]
                         if not stop then
@@ -240,7 +256,12 @@ function R.Build(o)
     local function merge(last, stop)
         last.peak = math.max(last.peak, last.net + stop.peak)
         for _, id in ipairs(stop.ids) do last.ids[#last.ids + 1] = id end
-        for _, step in ipairs(stop.steps) do last.steps[#last.steps + 1] = step; last.serves[step.same] = stop.serves[step.same] end
+        for _, step in ipairs(stop.steps) do 
+            last.steps[#last.steps + 1] = step
+            local serves = last.serves[step.same] or {}
+            for key in pairs(stop.serves[step.same]) do serves[key] = true end
+            last.serves[step.same] = serves
+        end
         for key in pairs(stop.goals) do if not last.goals[key] then last.goals[key] = true; last.goalCount = last.goalCount + 1 end end
         last.work = last.place.instance and math.max(last.work, stop.work) or last.work + stop.work
         last.talk, last.runs = last.talk and stop.talk, last.runs or stop.runs
@@ -252,6 +273,287 @@ function R.Build(o)
     local function pinned(list)
         for _, stop in ipairs(list) do if o.pin and stop.goals[o.pin] then return true end end
         return false
+    end
+
+    -- The saved order is a preference among actions that are open now.
+    -- Rebuild keys from current goals. Never import completion or locations.
+    -- early_ids: open quests at hand that are taken before their turn. The first look finds them, the second plans with them.
+    local function prepared(keys, early_ids)
+        taken, hidden, held, all = {}, {}, {}, {}
+        local slots, rank, count, shared, together, spots = {}, {}, 0, {}, {}, {}
+        for i, key in ipairs(keys) do
+            local a = slots[key] or {}
+            slots[key], a[#a + 1] = a, i
+        end
+        local repeated = {}
+        local function lookup(step)
+            local p = step.place
+            if not p or not p.at then return end
+            local once = Chains.QUEST[step.type] or step.goods
+            local a = slots[step.same]
+            if a then
+                -- A quest and a bought item are done once for every goal. A kill or a talk counts for each.
+                local i = a[1]
+                if not once then
+                    a.count = (a.count or 0) + 1
+                    i = a[math.min(a.count, #a)] -- one visit can serve several goals, so the order may name it less often
+                    if #a > 1 then
+                        repeated[step.id] = a
+                        a.next = (a.next or 1) + (o.done[step.id] and 1 or 0)
+                    end
+                end
+                if i then
+                    rank[step.id] = i
+                    spots[i] = { p.at, i }
+                    if not o.done[step.id] then count = count + 1 end
+                    if once then
+                        local group = shared[i] or {}
+                        shared[i], group[#group + 1], together[step.id] = group, step, group
+                    end
+                end
+            end
+        end
+        for _, g in ipairs(o.goals) do for _, s in ipairs(g.order) do lookup(s) end end
+        if count == 0 then return end
+        -- A step the order does not know goes where the route passes nearest to it, after what it needs and before what needs it.
+        for _, g in ipairs(o.goals) do
+            local before, after = {}, {}
+            for i = #g.order, 1, -1 do
+                local s = g.order[i]
+                local t = rank[s.id] or before[s.id]
+                for _, list in ipairs(t and { s.needs, s.also or {} } or {}) do
+                    for _, id in ipairs(list) do before[id] = math.min(before[id] or math.huge, t) end
+                end
+            end
+            for _, s in ipairs(g.order) do
+                local t, low = rank[s.id], 0
+                for _, list in ipairs({ s.needs, s.also or {} }) do for _, id in ipairs(list) do low = math.max(low, after[id] or 0) end end
+                if not t and s.place and s.place.at then
+                    local near
+                    for _, other in pairs(spots) do
+                        local yards = other[2] >= low and other[2] <= (before[s.id] or math.huge) and ns.Travel.Distance(other[1], s.place.at)
+                        if yards and (not near or yards < near or yards == near and other[2] < t) then near, t = yards, other[2] end
+                    end
+                    if t and t == before[s.id] then t = t - 0.25 else t = t and t + 0.25 or before[s.id] and before[s.id] - 0.5 or #keys + 0.25 end
+                    rank[s.id] = t
+                end
+                after[s.id] = t or low
+            end
+            pause()
+        end
+
+        local done = copy(o.done)
+        for id, g in pairs(owner) do
+            local s = g.steps[id]
+            if not done[id] and s.type == "Pick Up" and s.ref and onQuest(s.ref) then
+                done[id], seen[done][owner[id].key] = true, nil
+            end
+        end
+        -- A hole in the completed prefix means the original legs no longer fit.
+        -- A few quests taken early are no hole. Steps that nobody waits for any more do not count.
+        local list, _, blocked = open(done)
+        local firstOpen, early_done = #keys, 0
+        for _, stop in ipairs(list) do for _, id in ipairs(stop.ids) do firstOpen = math.min(firstOpen, rank[id] or #keys) end end
+        local finished, known_steps = 0, 0
+        for id, i in pairs(rank) do
+            known_steps = known_steps + 1
+            if o.done[id] then finished = finished + 1; if i > firstOpen + R.WINDOW then early_done = early_done + 1 end end
+        end
+        local share = finished / known_steps
+        local partial = early_done >= R.HOLES and share >= R.LEAD
+        local pace = share < R.LATE and R.PACE or 1
+        local route = { stops = {}, blocked = blocked, pinned = pinned(list), log = o.log, held = held, prepared = true }
+        local state, from = o.travel.State(), o.start
+        local load, current = o.log and o.log.have or 0, o.before and o.before[1]
+        -- With less room than the prepared walk, reserve slots for the next
+        -- run. A later pickup must not crowd out its prerequisites.
+        local spare, heldQuest = room and room - load or 15, {}
+        if spare < 15 then
+            for _, g in ipairs(o.goals) do for _, s in ipairs(g.order) do
+                if rank[s.id] and s.type == "Turn In" and not heldQuest[s.ref] and onQuest(s.ref) then
+                    heldQuest[s.ref], spare = true, spare + 1
+                end
+            end end
+        end
+        -- Reduce overlapping quest lifetimes without splitting visits. Move
+        -- outside pickups later or returns earlier within dependency bounds.
+        if spare < 15 then
+            local a, lo, hi, use, moves, last = {}, {}, {}, {}, {}, {}
+            for id, i in pairs(rank) do
+                local g = owner[id]
+                a[i], last[g] = g.steps[id], math.max(last[g] or 0, i)
+            end
+            -- Keep side branches before the step that closes a goal.
+            for _, i in pairs(last) do lo[i] = i - 1 end
+            local function link(g, id, i)
+                local j = rank[id]
+                if j and j < i then
+                    lo[i], hi[j] = math.max(lo[i] or 0, j), math.min(hi[j] or #keys + 1, i)
+                elseif not j then
+                    local s = g.steps[id]
+                    if s and (s.type == "Spacer" or s.type == "End") then
+                        for _, k in ipairs(s.needs) do link(g, k, i) end
+                    end
+                end
+            end
+            for id, i in pairs(rank) do
+                local g = owner[id]
+                for _, k in ipairs(g.steps[id].needs) do link(g, k, i) end
+                for _, k in ipairs(g.steps[id].also or {}) do link(g, k, i) end
+            end
+            local function cost(i, j)
+                if not a[i] or not a[j] then return 0 end
+                return o.travel.Cost(a[i].place.at, a[j].place.at, state)
+            end
+            local n = 0
+            for i = 1, #keys do
+                local s = a[i]
+                local d = s and (s.type == "Pick Up" and 1 or s.type == "Turn In" and -1) or 0
+                n = n + d
+                use[i] = n + (s and s.type == "Quest" and 1 or 0)
+                if d ~= 0 and not s.place.instance then
+                    local limit = d == 1 and (hi[i] or i + 1) - 1 or (lo[i] or i - 1) + 1
+                    local saved = cost(i - 1, i) + cost(i, i + 1) - cost(i - 1, i + 1)
+                    for j = i + d, limit, d do
+                        local l, r = d == 1 and j or j - 1, d == 1 and j + 1 or j
+                        if a[j] and not (a[l] and a[r] and a[l].place.instance and a[l].place.key == a[r].place.key) then
+                            local extra = cost(l, i) + cost(i, r) - cost(l, r) - saved
+                            moves[#moves + 1] = { i, j, d, extra, math.min(i, j), math.max(i, j) - 1 }
+                        end
+                    end
+                    pause()
+                end
+            end
+            -- Leave one slot for a short quest, preferring fewer detours.
+            local moved, sum = {}, { [0] = 0 }
+            while true do
+                for i = 1, #keys do sum[i] = sum[i - 1] + (use[i] > spare - 1 and 1 or 0) end
+                if sum[#keys] == 0 then break end
+                local best, low
+                for _, v in ipairs(moves) do
+                    local gain = sum[v[6]] - sum[v[5] - 1]
+                    if not moved[v[1]] and gain > 0 then
+                        local price = (math.max(0, v[4]) + R.DETOUR) / gain
+                        if not low or price < low then best, low = v, price end
+                    end
+                end
+                if not best then break end
+                moved[best[1]] = best[2] + best[3] * 0.4
+                for k = best[5], best[6] do use[k] = use[k] - 1 end
+                pause()
+            end
+            for id, i in pairs(rank) do rank[id] = moved[i] or i end
+        end
+        -- Whoever stands at an open stop does it first, unless the current one is close by too.
+        local settled, free = false, not room or room - load >= R.FREE
+        for _, stop in ipairs(list) do if stop.key == current and o.travel.Cost(from, stop.place.at, state) < R.NEAR then settled = true end end
+        local out, force = route.stops, false
+        while true do
+            local best, priority, first, ids, noRoom, far, byPlace
+            -- Cache readiness per goal until one of its steps is served.
+            for _, g in ipairs(o.goals) do
+                local known = seen[done]
+                if not known[g.key] then known[g.key] = ready(g, done) end
+                for _, s in ipairs(known[g.key]) do
+                    local p, r = s.place, rank[s.id]
+                    local a = repeated[s.id]
+                    if a then r = a[math.min(a.next, #a)] end
+                    if p and p.at and not s.shut and s.type ~= "Attune" and not Chains.GATE[s.type]
+                        and not skipped(s) and not (o.hide and o.hide(s)) then
+                        local need = (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref)
+                        local tier = o.pin and g.key == o.pin and 0 or #out == 0 and current == p.key and 1 or 2
+                        if tier == 2 and #out == 0 and not settled and not p.instance and (not need or early_ids and early_ids[s.id])
+                            and o.travel.Cost(from, p.at, state) < R.HERE then tier = 0.5 end
+                        local index = r or #keys + 1
+                        if partial and spare >= 15 and tier == 2 then
+                            -- With gaps, favor nearby work and let an early run
+                            -- wait. Each saved position is worth some seconds.
+                            if out[#out] and out[#out].key == p.key then index = index - #keys
+                            else
+                                local cost = o.travel.Cost(from, p.at, state)
+                                if p.instance then
+                                    if not byPlace then local _, stops = open(done); byPlace = stops end
+                                    local visit = byPlace[p.key]
+                                    if visit.wait == nil then visit.wait = early(done, visit) end
+                                    if visit.wait then cost = cost + R.WAIT end
+                                end
+                                index = index + cost / pace
+                            end
+                        end
+                        local group = together[s.id]
+                        if group and #group > 1 and tier == 2 then
+                            for _, other in ipairs(group) do
+                                local goal = owner[other.id]
+                                if not done[other.id] and not Chains.Ready(goal, other, done)
+                                    and not Chains.Complete(goal, done) and Chains.Wanted(goal, done)[other.id] then tier = 3 end
+                            end
+                        end
+                        if need and room and load >= room and not force then
+                            noRoom = true
+                        elseif best and best.same == s.same and best.place.key == p.key
+                            and (Chains.QUEST[s.type] or s.type == "Item") then
+                            ids[s.id] = true
+                            priority = math.min(priority, tier)
+                        elseif not best or tier < priority or tier == priority and index < first then
+                            if o.travel.Cost(from, p.at, state) < math.huge then
+                                best, priority, first, ids = s, tier, index, { [s.id] = true }
+                            else far = true end
+                        end
+                    end
+                end
+            end
+            -- Nothing fits the quest log any more. Go on anyway: the player is told how many quests are too many.
+            if not best and noRoom and not force then force = true
+            elseif not best then route.stranded = far; break
+            else
+            force = false
+            local last = out[#out]
+            if #out >= R.STOPS and best.place.key ~= last.key then route.more = true; break end
+            local stop = open(done, ids)[1]
+            local q, kind = best.ref, best.type
+            local take = kind == "Pick Up" and not onQuest(q)
+            local give = (kind == "Turn In" or kind == "Quest") and onQuest(q)
+            stop.net = take and 1 or give and -1 or 0
+            stop.peak = math.max(0, stop.net + stop.quick)
+            if q and (take or give) then taken[q] = take end
+            load = load + stop.net
+            local a = repeated[best.id]
+            if a then a.next = a.next + 1 end
+            finish(done, stop)
+            if last and last.key == stop.key then merge(last, stop)
+            else
+                o.travel.Go(from, stop.place.at, state)
+                from, stop.seen = stop.place.at, nil
+                out[#out + 1] = stop
+            end
+            state.clock = state.clock + stop.work -- cooldowns run on
+            pause()
+            end
+        end
+        if not early_ids and not settled and out[2] then
+            -- A quest at hand is taken now while the log is far from full, or when it has room for it until its turn.
+            -- Otherwise it would push out one that is due sooner. One with its turn after the last planned stop waits:
+            -- taking those too made whole routes 2 to 4 hours longer.
+            local have, most, now = o.log and o.log.have or 0, 0, {}
+            for _, stop in ipairs(list) do if not stop.place.instance and o.travel.Cost(o.start, stop.place.at, o.travel.State()) < R.HERE then for _, id in ipairs(stop.ids) do now[id] = true end end end
+            for i, stop in ipairs(out) do
+                for _, id in ipairs(i > 1 and stop.ids or {}) do
+                    local kind = now[id] and owner[id].steps[id].type
+                    if (kind == "Pick Up" or kind == "Quest") and (free or most + 1 < room) then early_ids = early_ids or {}; early_ids[id] = true end
+                end
+                most = math.max(most, have + stop.peak)
+                have = have + stop.net
+            end
+            if early_ids then return prepared(keys, early_ids) end
+        end
+        route.hidden = 0
+        for _ in pairs(hidden) do route.hidden = route.hidden + 1 end
+        R.Time(route, o.travel, o.start, o.budget)
+        return route
+    end
+    if type(o.order) == "table" and #o.order > 0 then
+        local route = prepared(o.order)
+        if route then return route end
     end
 
     -- first: this stop comes first. follow: the stops the player already saw keep their order; only new ones are placed.

@@ -28,7 +28,7 @@ end
 local function go(step)
     I.step = step
     -- The last step says that all is set up, so it is by then.
-    if step == 3 then P.Choose(I.who.id); U.Choose(I.first) end
+    if step == 3 then P.Choose(I.who.id); ns.Settings.Set("order", I.order); U.Choose(I.first) end
     I.window.Refresh()
     I.window.scroll:SetVerticalScroll(0)
 end
@@ -63,6 +63,11 @@ local function build(body, l)
         I.window.Refresh()
     end, false, { action = true }))
     I.decks = {}
+    I.orders = assert(l.NewChoiceCards(body, W.ORDERS, function(id) return not I.first and I.order == id end, function(id)
+        I.order, I.first = id, nil
+        I.window.Refresh()
+    end, false, { action = true }))
+    I.orGoal = text("GameFontNormalSmall", 0.85, 0.7, 0.35)
     I.later = button(L["Not now"], 90, function() I.window.Close() end)
     I.back = button(L["Back"], 80, function() go(I.step - 1) end)
     I.next = button(L["Next"], 90, function() go(I.step + 1) end, true)
@@ -75,8 +80,8 @@ local function deck(body, l, entries)
     local d = I.decks[#entries]
     if not d then
         d = { entries = entries }
-        d.cards = assert(l.NewChoiceCards(body, d.entries, function(id) return (I.first or "best") == id end, function(id)
-            I.first = id ~= "best" and id or nil
+        d.cards = assert(l.NewChoiceCards(body, d.entries, function(id) return I.first == id end, function(id)
+            I.first = id
             I.window.Refresh()
         end, false, { action = true }))
         I.decks[#entries] = d
@@ -139,14 +144,17 @@ local STEPS = {
         local kept = not there and not E.route and I.first and I.Entry(I.first)
         kept = kept and kept.open ~= false and P.Wants(I.who, kept) and kept
         if kept then entries[1] = { id = kept.key, title = W.Goal(kept), description = KIND[kept.kind] } elseif not there then I.first = nil end
-        table.insert(entries, 1, { id = "best", title = L["Best route"], description = L["Recommended. Let the addon choose the order."] })
+        I.orders.frame:ClearAllPoints(); I.orders.frame:SetPoint("TOPLEFT", 0, -y); I.orders.frame:Show()
+        y = y + I.orders.Refresh(width) + 12
+        if #entries == 0 then return y end
+        y = put(I.orGoal, 0, y, width, L["Or one goal before all others"], 6)
         local cards = deck(body, l, entries)
         cards.frame:ClearAllPoints(); cards.frame:SetPoint("TOPLEFT", 0, -y); cards.frame:Show()
         return y + cards.Refresh(width)
     end,
     function(_, _, width, y)
         local bottom = picture(1, y + 1, 200)
-        local first = I.first and L["%s first"]:format(W.Goal(I.Entry(I.first))) or L["Best route"]
+        local first = I.first and L["%s first"]:format(W.Goal(I.Entry(I.first))) or W.Order(I.order)
         local at = put(I.name, 216, y, width - 216, first)
         at = math.max(bottom, put(I.lines, 216, at, width - 216, lines(I.who))) + 14
         for i, note in ipairs(I.Notes()) do
@@ -165,11 +173,11 @@ local BUTTONS = {
 local function render(body, width, _, height)
     local l = ns.LTTProvider(17, "NewControl", "NewChoiceCards")
     if not I.cards then build(body, l) end
-    for _, s in ipairs({ I.edge, I.picture, I.name, I.quote, I.text, I.lines, I.cards.frame, I.later.frame, I.back.frame, I.next.frame, I.start.frame, I.show.frame }) do s:Hide() end
+    for _, s in ipairs({ I.edge, I.picture, I.name, I.quote, I.text, I.lines, I.orGoal, I.orders.frame, I.cards.frame, I.later.frame, I.back.frame, I.next.frame, I.start.frame, I.show.frame }) do s:Hide() end
     for i = 1, 3 do I.marks[i]:Hide(); I.notes[i]:Hide() end
     for _, d in pairs(I.decks) do d.cards.frame:Hide() end
     local titles = { { L["What brings you to level 60?"], L["This sets up your route. You can change it at any time."] },
-        { L["Is there one thing you want first?"], L["The route still plans the rest around it."] },
+        { L["What comes first?"], L["You can change this at any time: click the title above your route."] },
         { L["You are set, %s"]:format(I.who.name), L["Your route is planned from where you stand."] } }
     local y = put(I.head, 0, 0, width, titles[I.step][1], 4)
     y = put(I.sub, 0, y, width, titles[I.step][2], 12)
@@ -196,7 +204,7 @@ function I.Open()
     if I.Shown() then return end
     local l, why = ns.LTTProvider(17, "NewWindow", "NewControl", "NewChoiceCards")
     if not l then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
-    I.step, I.who, I.first = 1, P.Current() or P.LIST[1], ns.db.char.pin
+    I.step, I.who, I.first, I.order = 1, P.Current() or P.LIST[1], ns.db.char.pin, ns.db.profile.order
     if not I.window then
         I.window = assert(l.NewWindow(ns.Dress { title = L["Attune Endgame"], width = 660, height = 576, render = render,
             closed = function() if I.window then ns.db.global.intro = "seen" end end }))

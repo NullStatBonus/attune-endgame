@@ -16,7 +16,7 @@ The tracker SHALL show the numbered current stop, its place with coordinates whe
 The tracker SHALL have an icon that opens the Route tab.
 
 #### Scenario: Open the route
-- **WHEN** the player clicks the map icon
+- **WHEN** the player clicks the key icon
 - **THEN** the route window opens on the Route tab
 
 ### Requirement: Every state has a sentence

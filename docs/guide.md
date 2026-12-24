@@ -35,7 +35,7 @@ On a new installation the intro asks what brings you to level 60:
 | **Trailblazer** | Only what you can do outside dungeons and raids. Some targets there are elite and still need help. |
 | **Set Collector** | The Dungeon Set 2 (Tier 0.5) chain and keys. |
 
-Then choose the best route or one goal to put first. The last step shows what is set up, and **Show me around** points out the tracker and the main screens. **Not now** changes nothing.
+Then choose what comes first: **Shortest route**, **Attunements first**, or one goal before all others. The last step shows what is set up, and **Show me around** points out the tracker and the main screens. **Not now** changes nothing.
 
 A persona sets the same filters and goals that you can change yourself. Choosing one replaces the filters and goals you had. What you change afterwards wins: **Filters** then says *changed by you* and offers the way back. Choose another persona there, under **Settings > Home**, or with `/aeg intro`.
 
@@ -46,7 +46,8 @@ A persona sets the same filters and goals that you can change yourself. Choosing
 Attune Endgame reads your character's attunement chains, quest givers, and completion marks from Attune while the game runs. It checks the game first for completed quests, quests already in your log, carried items, character level, and reputation, and also honors completion marks stored in Attune.
 
 - **One combined route.** Open steps from all enabled goals that happen at the same place are grouped into one numbered stop.
-- **Priorities.** Attunements and keys come first, then dungeon quests, then raid quests and optional chains. What a quest is needed for decides, not where it ends: a quest inside Blackrock Depths counts as attunement when Onyxia's Lair needs it. A less important stop comes earlier only when it is a short detour.
+- **Shortest route.** The default. It follows an order that was worked out beforehand for your faction and for what you chose to do, from the known places, flights and boats. It moves all goals forward together, so an attunement can take longer to finish than with **Attunements first**. When you have done much of it in another order, nearby stops count more. The Dungeon Set 2 chain has no prepared order. Set Collector, and raid quests shown without dungeon quests, always use the planner below. The order is the best one found, not a proven shortest path.
+- **Attunements first.** Attunements and keys come first, then dungeon quests, then raid quests and optional chains. What a quest is needed for decides, not where it ends: a quest inside Blackrock Depths counts as attunement when Onyxia's Lair needs it. A less important stop comes earlier only when it is a short detour.
 - **Accept, do, hand in.** A quest can have three places. The route plans each part where it happens, and mixes the parts of different quests. When the place of an objective or a hand-in is not known, the step says so and your quest log has the answer. After you hand a quest in, the addon remembers the place for your other characters.
 - **Requirements.** Quests for the other faction are left out. Quests that need a level, a reputation or gold wait until you have it.
 - **Items to craft or buy.** When a quest asks for something a profession makes or the auction house sells, the route gets a stop at the auction house before the trip that needs it. The step says how many you need, how many are in your bags, and whether some are in your bank. Craft or gather them yourself if you like: the stop goes away once they are in your bags.
@@ -79,7 +80,7 @@ The planner compares walking or riding at your character's speed, discovered fli
 The on-screen tracker shows the current stop so you do not have to keep the full window open.
 
 - **What it shows.** It displays the numbered stop title, location (with coordinates when exact), which dungeons or raids the stop is for, estimated travel time (and your own run time for a dungeon, once three runs are measured), the steps you just finished with a tick, the current step on a gold band, the step after it, the step count, and the next stop.
-- **Quick icons.** Click the map icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
+- **Quick icons.** Click the key icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
 - **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your travel limit (with an **Add 1 hour** button).
 - **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.
 - **When a step is ticked.** As soon as you do it: opening the flight map ends the walk to the flight master, talking to the right person ends the walk to them, and a quest you take, finish or hand in is ticked at once.
@@ -89,7 +90,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 
 ## The route window
 
-Open the route window with `/aeg`, by clicking the minimap button, or by clicking the map icon on the tracker. The gear next to the close button opens the settings. It has five tabs, each with the same header: a title, a summary, and what you can change on that tab.
+Open the route window with `/aeg`, by clicking the minimap button, or by clicking the key icon on the tracker. The gear next to the close button opens the settings. It has five tabs, each with the same header: a title, a summary, and what you can change on that tab.
 
 ### Route
 
@@ -145,7 +146,7 @@ Lists every finished step grouped by goal, including steps finished before you i
 Use the buttons on the Route tab or slash commands to overrule the planner:
 
 - **Snooze...** Sets the open stop aside for 1, 4, 8 or 24 hours. It returns by itself, or earlier if you bring it back. **Undo** at the top of the list takes the last snooze back.
-- **Goal first.** The title in the header, **Best route** or the goal you chose, opens a table of your goals: quests done, quests in your log, travel left on the route, and what is next. Click a column to sort, and a row to put that goal first. The bar at the bottom of the header then shows the goal: gold is handed in, blue is in your log. **Clear** or **Best route** goes back to the best route.
+- **What comes first.** The title in the header names the order or the goal you chose. Click it to switch between **Shortest route** and **Attunements first**, or to pick one goal from the table of your goals: quests done, quests in your log, travel left on the route, and what is next. Click a column to sort, and a row to put that goal first. The bar at the bottom of the header then shows the goal: gold is handed in, blue is in your log. **Clear**, or one of the two orders, takes it back.
 - **Travel limit.** The limit counts travel only, so leave room for quests and dungeon runs. Use the dropdown on the Route tab (**No travel limit**, **1 hour**, **2 hours**, **3 hours**) or `/aeg time <minutes>` (`0` removes the limit). The summary shows immediately how many stops fit, even in combat. Stops that do not fit are placed under **Beyond your travel limit** rather than removed. The limit resets at login or `/reload` and does not count down as time passes.
 
 ---

@@ -50,3 +50,10 @@ When Attune's data is missing or has a changed shape, the addon SHALL say so wit
 #### Scenario: Changed data
 - **WHEN** an Attune update changes its tables
 - **THEN** the tracker asks the player to update both addons
+
+### Requirement: A state proves no quest
+A level, reputation or gold step SHALL count as done when the character meets it, and SHALL NOT count the quests before it as done.
+
+#### Scenario: Level step in the middle
+- **WHEN** a level 60 character has not done the quests before a level step
+- **THEN** those quests are on the route
