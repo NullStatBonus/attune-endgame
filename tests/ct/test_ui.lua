@@ -457,6 +457,7 @@ ct.test("the shopping list says what to buy, where it is, and what it is for", {
     ctx.eq(#W.Shopping(E.route).ready, 0); ctx.eq(W.Shopping(E.route).gold, nil)
     -- Either of two items will do. With one of them in the bags the other is not needed.
     local either = { id = "either", type = "Turn In", ref = 5001, same = "Turn In:5001:", any = true, needs = { "bar", "herb" } }
+    bags[8846], all[8846] = 0, 0
     E.active, E.done = { goal("c", brd, { item("bar", 12359, 2), item("herb", 8846, 4), either }) }, {}
     ctx.eq(#W.Shopping(E.route).ready, 1); ctx.eq(#W.Shopping(E.route).bank + #W.Shopping(E.route).buy, 1)
     ctx.ok(W.Use(W.Shopping(E.route).ready[1]):find("one of several ways", 1, true), "a choice")
