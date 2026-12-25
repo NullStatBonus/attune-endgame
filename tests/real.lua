@@ -22,6 +22,7 @@ for _, mode in ipairs(show and { "live" } or { "live", "prepared" }) do for _, s
                 local ok, err = xpcall(function()
                     local goals = {}
                     for _, g in ipairs(C.Read { data = real.data, lang = words, faction = side, class = class, entries = ns.Instances, zones = real.zones, places = ns.Places, quests = ns.Quests,
+                        shut = n == 1 and {} or { [5126] = true, [5127] = true, [5306] = true }, -- the first is a weaponsmith
                         market = { key = "market", at = T.ToWorld(ns.Markets[side][1][2], ns.Markets[side][1][3] / 100, ns.Markets[side][1][4] / 100), name = "auction house", market = true },
                         log = function(t, ...) if t:find("FAILED") then fail(who, t:format(...)) end end }) do
                         if extras or g.entry.open ~= false and not g.entry.optional then goals[#goals + 1] = g end

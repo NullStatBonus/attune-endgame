@@ -118,7 +118,7 @@ Shows what is missing before you enter a dungeon or raid. Click its name in the 
 - **Collected.** What you have already. Click it to see the list.
 - **Starts after this run.** Quests your route only reaches after this run, with their stop. Go there first, or come back later.
 - **Not on your route.** Quests for this run that you snoozed or that no stop covers.
-- **Quests for a trade.** A quest that only a crafter is offered is listed only when you have that trade.
+- **Quests for a trade.** A quest that only a crafter is offered is listed only when you have the skill and the specialization for it. It has a flag after its name, such as **Blacksmith** or **Weaponsmith**. A quest that is in your quest log already always counts.
 - **Your party.** When you are in a group and party sharing is on, shows how many group members also need the dungeon and how many do not share their needs.
 
 ### Shopping list

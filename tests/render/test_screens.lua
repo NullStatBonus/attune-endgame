@@ -31,6 +31,8 @@ ct.test("screens", {}, function(ctx)
     plan.stops = { stops[1], run }; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-group-next")
     local kill = { number = 1, key = "k", travel = 60, work = 60, ids = { "x" }, goals = { brd = true }, place = { key = "k", at = { 0, -4821, -1155 }, name = "Sample", map = 1455 },
         steps = { { id = "x", type = "Kill", ref = 1852, same = "Kill:1852:", count = 1, needs = {} } }, legs = {} }
+    ns.Trades[1001] = ns.Trades[5127]; plan.stops = stops; ns.UI.Open("route"); ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("trade-route")
+    ns.UI.Open("sheet"); ctx.advance(0.2); ctx.capture("trade-sheet"); ns.Trades[1001] = nil
     plan.stops = { kill, stops[1] }; ns.UI.Open("route"); ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("elite")
     plan.stops = stops; ns.UI.window.Close(); ns.UI.Refresh()
     for _, tab in ipairs({ "route", "sheet", "shop", "goals", "done" }) do ns.UI.Open(tab); ctx.advance(0.2); ctx.capture("window-" .. tab) end

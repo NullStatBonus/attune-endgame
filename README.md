@@ -25,6 +25,7 @@ Attune Endgame is made for **WoW Forever**. It is not published yet: the first r
 - **Shopping list.** Every item and all the gold your route needs, with what is in your bags and your bank, and the stop that needs it.
 - **Route control.** Turn individual dungeons, raids, keys, and optional chains on or off. Snooze stops, put one goal first, or set a travel limit for your session.
 - **Filters and warnings.** Show only attunements, dungeon quests or raid quests, inside or outside dungeons. The addon warns before your quest log gets too full, lists the quests in it that your route does not need, and names the level, reputation or gold a quest waits for.
+- **Quests for crafters.** Quests that only a Blacksmith or a Weaponsmith is offered are flagged, and planned only for them.
 - **Bring others in time.** Elite targets outside are marked, and the tracker says one stop ahead when you need a group.
 - **Party needs.** In a group, the addon shares only which dungeons and raids you still need and shows on the dungeon checklist how many group members need the same place.
 

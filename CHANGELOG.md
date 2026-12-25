@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+- New: **Quests for crafters.** A quest that only a Blacksmith or a Weaponsmith is offered carries that flag after its name. The addon checks your skill and your specialization, and plans the quest only when you are offered it.
+- New for blacksmiths with a skill of 285: **Lorax's Tale** and **The Demon Forge**, for Upper Blackrock Spire. Attune leaves them out.
+- **Snakestone of the Shadow Huntress** also needs a Blacksmithing skill of 250, and is left out once you have chosen swords, hammers or axes.
+
 ## 0.12.1
 
 - Fixed: **Snakestone of the Shadow Huntress** is only on your route when you are a Weaponsmith. Nobody else is offered it.

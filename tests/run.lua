@@ -213,7 +213,24 @@ test("a quest for a trade the player does not have is left out, with its kill an
     for _, id in ipairs { 10, 20, 30 } do eq(g.steps["345-" .. id], nil, id) end
     for _, id in ipairs { 60, 70, 80, 90 } do assert(g.steps["345-" .. id], id) end
     assert(goals({ lbrs = true }, nil, { data = data, quests = quests })[1].steps["345-30"], "a weaponsmith keeps it")
-    eq(ns.Trades[5306], 9787)
+end)
+test("a blacksmith gets the two quests Attune leaves out, and the chain waits for them", function()
+    local function row(id, kind, ref, follows) return { ID_ATTUNE = "365", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "Upper Blackrock Spire", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    local data = { attunes = { { ID = "365" } }, questGivers = {}, steps = { row(5, "Level", 55), row(60, "Pick Up", 5102, "5"), row(70, "Kill", 10363, "60"), row(80, "Turn In", 5102, "70"), row(90, "End", 0, "80") } }
+    local quests = { [5102] = {}, [5126] = ns.Quests[5126], [5127] = ns.Quests[5127] }
+    local function refs(shut)
+        local g, out = goals({ ubrs = true }, nil, { data = data, quests = quests, shut = shut })[1], {}
+        for _, s in ipairs(g.order) do if C.QUEST[s.type] then out[s.type .. s.ref] = s end end
+        return out, g
+    end
+    local got, g = refs {}
+    assert(got.Quest5126 or got["Turn In5126"], "Lorax's Tale"); assert(got["Pick Up5127"] and got["Turn In5127"], "The Demon Forge")
+    eq(got.Work5127.place.instance.key, "ubrs"); eq(got["Pick Up5127"].place.map, 1452, "Lorax is in Winterspring")
+    local function done(but) return C.Finished({ g }, function(s) return s.ref ~= but end) end
+    assert(not C.Complete(g, done(5127)), "not done without it"); assert(C.Complete(g, done()))
+    got, g = refs { [5126] = true, [5127] = true }
+    for k in pairs(got) do assert(not k:find("512[67]"), k) end
+    assert(C.Complete(g, C.Finished({ g }, function() return true end)))
 end)
 test("of two versions of a quest only the one that was taken is wanted", function()
     local function row(id, kind, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "Stormwind City", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
