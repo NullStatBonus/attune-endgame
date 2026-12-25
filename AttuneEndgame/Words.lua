@@ -237,7 +237,14 @@ end
 function W.Full(route)
     local stop, log = route.over, route.log
     if route.clearing and not (stop and stop.number == 1) then
-        return L["Making room in your quest log: %d of %d."]:format(log.have, log.max), L["Making room first, until %d places are free."]:format(ns.Route.ROOM)
+        local for_, lack = route.clearing.name, (route.clearing.free or 0) - (log.max - log.have)
+        if for_ and lack > 0 and #W.Spare() >= lack then
+            local more = L["Making room first, until %d places are free for the quests in %s."]:format(route.clearing.free, for_)
+            return L["Making room in your quest log: %d of %d."]:format(log.have, log.max), more .. " "
+                .. (lack == 1 and L["Dropping 1 quest that is not on your route makes the room at once."] or L["Dropping %d quests that are not on your route makes the room at once."]:format(lack))
+        end
+        return L["Making room in your quest log: %d of %d."]:format(log.have, log.max), route.clearing.name and L["Making room first, until %d places are free for the quests in %s."]:format(route.clearing.free, route.clearing.name)
+                or L["Making room first, until %d places are free."]:format(route.clearing.free or ns.Route.ROOM)
     elseif stop and stop.number == 1 and log.have >= log.max then
         local n = stop.load - log.max
         local text = n == 1 and L["Your quest log is full. Drop or hand in 1 quest first."] or L["Your quest log is full. Drop or hand in %d quests first."]:format(n)

@@ -55,6 +55,10 @@ function T.Region(p)
     if p[1] == 1 then
         if p[2] > 8350 and p[3] > 300 then return "teldrassil" end
         if p[2] < -3900 and p[2] > -4900 and p[3] > 2900 then return "sardor" end
+        -- Mountains close Mount Hyjal off. The only road leads through Darkwhisper Gorge.
+        if p[2] > 4000 and p[2] < 5750 and p[3] < -1750 and p[3] > (p[2] < 5200 and -3950 or -4200) then return "hyjal" end
+        -- Winterspring: on foot only through the tunnel of Timbermaw Hold.
+        if p[2] > (p[3] > -5000 and 4200 or 5400) and p[3] < (p[2] > 7100 and -3400 or -2240) then return "winterspring" end
     end
     -- The east of Riverglades, with its port and both keeps. Hills close it off: see T.GATES.
     if p[1] == 0 and p[2] > -9700 and p[2] < -6467 and p[3] < -4600 then return "riverglades" end
@@ -69,6 +73,8 @@ end
 -- The roads of Riverglades to Redridge and to the Badlands, and the mouths of Blackrock Mountain.
 T.GATES = {
     { 2548, 0.157, 0.692, "riverglades", "south" }, { 2548, 0.321, 0.299, "riverglades", 0 },
+    { 1452, 0.510, 0.840, "hyjal", "winterspring" }, -- Darkwhisper Gorge
+    { 1452, 0.275, 0.345, "winterspring", 1 }, -- Timbermaw Hold
     { 1427, 0.349, 0.839, "blackrock", 0 }, { 1428, 0.291, 0.380, "blackrock", "south" },
 }
 

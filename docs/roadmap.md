@@ -6,6 +6,9 @@
 
 The intro with personas and the flight map reminder are done (#34), and so are preparing for any dungeon (#56) and the notes on when to bring others (#58).
 
+## In progress
+- **Best next run (#73).** Room before the door is built. Next: compare all possible next dungeons, say why one comes first, and offer one or two others.
+
 ## Deferred
 - **Naxxramas materials and gold.** Waits until Naxxramas is available in WoW Forever (#48).
 - **Classic Era release.** WoW Forever comes first. Needs an Attune version for Era, Era travel data and a test in the live game (#6).

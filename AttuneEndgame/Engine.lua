@@ -393,7 +393,7 @@ local function plan(why)
     E.fresh = nil
     local route = ns.Route.Build({ goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
         budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(),
-        travel = network(), runs = E.Runs(), log = A.questLog(), clearing = E.route and E.route.clearing or nil, onQuest = A.onQuest, hide = hide(),
+        travel = network(), runs = E.Runs(), log = A.questLog(), clearing = not fresh and E.route and E.route.clearing or nil, onQuest = A.onQuest, inside = A.instance(), hide = hide(),
         pause = pause })
     -- Steps of whole types that are switched off count as hidden too, unless a shown goal has them.
     local counted = {}

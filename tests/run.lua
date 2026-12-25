@@ -280,6 +280,19 @@ test("the only way on foot between north and south is through Blackrock Mountain
     -- The dungeons inside can be reached from both sides.
     for _, from in ipairs { thorium, vigil } do assert(foot.Cost(from, { 0, -7523, -1233 }, foot.State()) < math.huge) end
 end)
+test("nobody rides over the mountains around Mount Hyjal and Winterspring", function()
+    local n, foothills, everlook = ns.TravelData.nodes, 3242, 52
+    eq(T.Region(n[559]), "hyjal"); eq(T.Region(n[foothills]), "hyjal"); eq(T.Region(n[everlook]), "winterspring")
+    eq(T.Region(n[65]), 1, "Felwood"); eq(T.Region(n[49]), 1, "Moonglade"); eq(T.Region(n[44]), 1, "Azshara")
+    -- The player stands near the flight master of the foothills and wants to go to the Eastern Kingdoms.
+    local fly = T.New { faction = "Alliance", known = { [foothills] = true, [everlook] = true, [65] = true, [26] = true, [27] = true } }
+    local legs = fly.Legs({ 1, 4700, -2900 }, n[6], "there", fly.State())
+    assert(legs[1].name:find("Tainted Foothills", 1, true), "the flight master in Hyjal, not the one in Felwood: " .. legs[1].name); eq(legs[2].kind, "fly")
+    -- On foot the way out is the gorge and then the tunnel.
+    local foot = T.New { faction = "Alliance", known = {} }
+    local out = foot.Cost(n[foothills], n[65], foot.State())
+    assert(out < math.huge and out > 2 * T.Distance(n[foothills], n[65]) * T.WIND / 11.2, "through Winterspring")
+end)
 test("a kill that more goals need than the order names is still done on the same visit", function()
     local function row(id, kind, where, ref) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = "0", STAGE = tostring(id) } end
     local data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = { row(10, "Kill", "Blackrock Depths", 9001), row(20, "Kill", "Blackrock Depths", 9001), row(30, "Kill", "Blackrock Depths", 9001),
@@ -493,7 +506,7 @@ test("a full quest log is cleared first, until two places are free", function()
         local o = { start = SW, order = order, log = { have = have, max = 40 }, onQuest = function(id) return id == 1001 end }
         for k, v in pairs(more or {}) do o[k] = v end
         local r = build(g, { ["Pick Up1001"] = true, Kill9001 = true }, o)
-        return r.stops[1].steps[1].type .. r.stops[1].steps[1].ref, r.clearing, r
+        return r.stops[1].steps[1].type .. r.stops[1].steps[1].ref, r.clearing and true, r
     end
     local first, clearing = go(20); eq(first, "Pick Up1002"); eq(clearing, nil, "room enough")
     first, clearing = go(40); eq(first, "Turn In1001"); eq(clearing, true, "the next quest does not fit")
@@ -505,6 +518,35 @@ test("a full quest log is cleared first, until two places are free", function()
     eq(first, "Quest1003", "a quest with one step in Attune frees a place too"); eq(clearing, true)
     local r = select(3, go(40, { onQuest = function() return false end }))
     assert(r.over, "nothing to hand in: the player is told")
+end)
+test("a dungeon is entered with room for every quest that starts inside", function()
+    local function row(id, kind, where, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    local function go(have, chained, more)
+        local rows = { row(10, "Pick Up", "Blackrock Depths", 2001), row(15, "Turn In", "Blackrock Depths", 2001, "10"),
+            row(20, "Pick Up", "Blackrock Depths", 2002, chained and "15" or nil), row(30, "Pick Up", "Blackrock Depths", 2003, chained and "15" or nil),
+            row(40, "Pick Up", "Burning Steppes", 1001), row(50, "Turn In", "Burning Steppes", 1001, "40"),
+            { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "15&20&30&50", STAGE = "60" } }
+        local g = goals({ brd = true }, nil, { data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = rows } })
+        local o = { start = SW, order = R.Order("P2001 T2001 P2002 P2003 T1001"), log = { have = have, max = 40 }, onQuest = function(id) return id == 1001 end }
+        for k, v in pairs(more or {}) do o[k] = v end
+        return build(g, { ["Pick Up1001"] = true }, o)
+    end
+    local r = go(37); eq(r.stops[1].place.instance and r.stops[1].place.instance.key, "brd", "three places for three quests"); eq(r.clearing, nil)
+    r = go(38); eq(r.stops[1].steps[1].type .. r.stops[1].steps[1].ref, "Turn In1001", "a hand-in first"); eq(r.clearing.free, 3); eq(r.clearing.name, "Blackrock Depths"); eq(r.over, nil)
+    eq(r.stops[2].place.instance.key, "brd", "then the dungeon")
+    r = go(38, true); eq(r.stops[1].place.instance and r.stops[1].place.instance.key, "brd", "a quest that waits for the hand-in inside takes its place")
+    -- Nothing can be handed in: the dungeon stays, and the player is told.
+    r = go(38, false, { onQuest = function() return false end, done = { ["390-40"] = true, ["390-50"] = true } })
+    eq(r.stops[1].place.instance.key, "brd"); eq(r.over, r.stops[1]); eq(r.over.load, 41)
+    -- The next plan still knows what the room is for, and stops when it is there.
+    r = go(38, false, { clearing = { free = 3, key = "in:brd", name = "Blackrock Depths" } }); eq(r.clearing.free, 3); eq(r.stops[1].steps[1].type, "Turn In")
+    r = go(37, false, { clearing = { free = 3, key = "in:brd", name = "Blackrock Depths" } }); eq(r.clearing, nil); eq(r.stops[1].place.instance.key, "brd")
+    r = go(38, false, { inside = 230, clearing = { free = 3, key = "in:brd", name = "Blackrock Depths" }, before = { r.stops[2].key } })
+    eq(r.stops[1].place.instance and r.stops[1].place.instance.key, "brd", "inside, although the last plan led to a hand-in")
+    r = go(38, false, { inside = 230, pin = "brd", clearing = { free = 3, key = "in:brd", name = "Blackrock Depths" } })
+    eq(r.stops[1].place.instance and r.stops[1].place.instance.key, "brd", "inside, with the goal put first")
+    -- Whoever is inside already is not sent out again.
+    r = go(38, false, { inside = 230, start = r.stops[1].place.at }); eq(r.stops[1].place.instance and r.stops[1].place.instance.key, "brd")
 end)
 test("outside only and inside only", function()
     local g = goals({ ony = true, lbrs = true, brd = true }, fix.quests)

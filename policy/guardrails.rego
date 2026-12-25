@@ -122,6 +122,8 @@ lessons := {
 	"#53 almost there means stay": "a new stop near the way does not push out one that is almost reached",
 	"#53 one version of a quest": "of two versions of a quest only the one that was taken is wanted",
 	"#32 one person is one stop": "talking to someone who also gives the quest is one stop",
+	"#73 room before the door": "a dungeon is entered with room for every quest that starts inside",
+	"#74 nobody rides over mountains": "nobody rides over the mountains around Mount Hyjal and Winterspring",
 	"#42 a full log is cleared first": "a full quest log is cleared first, until two places are free",
 	"#42 the quests to drop are named": "the quests in the log that the route does not need are named",
 	"#42 the limit comes from the game": "making room is announced with the numbers of the game",
