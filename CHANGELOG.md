@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0
+
+- The tracker always shows the progress bar. Without a goal put first, it is for the next dungeon or raid on your route: **Next: Blackrock Depths**.
+
 ## 0.16.0
 
 - New: **a close button on the tracker.** It stays closed until you click **Show tracker** in the route window or turn on **Show the tracker** in the settings.

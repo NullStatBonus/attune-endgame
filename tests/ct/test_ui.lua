@@ -131,7 +131,8 @@ ct.test("the goal table sorts, filters, and puts a goal first", { failOnError = 
     ctx.ok(U.hud.first:IsShown() and U.hud.first:GetText():find("First: Blackrock Depths", 1, true), tostring(U.hud.first:GetText()))
     U.clear.buttons[1]:Click(); ctx.advance(3)
     ctx.eq(ns.db.char.pin, nil)
-    ctx.ok(not U.bar:IsShown() and not U.hud.first:IsShown(), "cleared")
+    ctx.ok(not U.bar:IsShown() and not U.hud.clear.frame:IsShown(), "cleared")
+    ctx.ok(U.hud.bar:IsShown() and U.hud.first:GetText():find("Next: ", 1, true), "the tracker goes on with the next dungeon")
 end)
 
 ct.test("a dungeon says ready to enter once its quests are collected", { failOnError = true }, function(ctx)
@@ -259,6 +260,31 @@ ct.test("tracker and route name the place and the dungeon, and Route opens the r
     ctx.ok(ns.UI.window.frame:IsVisible(), "opened")
     local first = ns.UI.lists.route.items[1]
     ctx.ok(first.detail:find("(40, 50)", 1, true) and first.detail:find("Dungeon quests: Blackrock Depths", 1, true), first.detail)
+end)
+
+ct.test("the tracker always shows how far the next dungeon is", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E = ns.UI, ns.Engine
+    local h, run = U.hud, nil
+    for _, s in ipairs(E.route.stops) do if s.place.instance and not run then run = s end end
+    ctx.eq(ns.db.char.pin, nil)
+    local goal, p, first = U.Ahead()
+    ctx.eq(goal.entry, run.place.instance, "the dungeon itself, not another goal of that run"); ctx.eq(first, false)
+    ctx.ok(h.bar:IsShown() and h.first:IsShown() and not h.clear.frame:IsShown(), "nothing to clear")
+    ctx.ok(h.first:GetText():find("Next: " .. ns.Words.Goal(goal.entry), 1, true), h.first:GetText())
+    ctx.ok(h.first:GetText():find(("%d done · %d in your log · %d in all"):format(p.done, p.log, p.all), 1, true), h.first:GetText())
+    -- No dungeon left: what the route is for.
+    local stops, left = E.route.stops, {}
+    for _, s in ipairs(stops) do if not s.place.instance then left[#left + 1] = s end end
+    E.route.stops = left; U.Refresh()
+    ctx.ok(U.Ahead() and h.bar:IsShown(), "still there")
+    E.route.stops = stops
+    -- A goal that the player put first wins.
+    U.Choose("ony"); ctx.advance(3)
+    ctx.ok(h.first:GetText():find("First: ", 1, true) and h.clear.frame:IsShown(), h.first:GetText())
+    -- Nothing to show it for.
+    U.Demo(); ctx.ok(not h.bar:IsShown(), "not in the sample"); ctx.advance(16)
+    E.route = nil; E.failed = "x"; U.Refresh(); ctx.ok(not h.bar:IsShown(), "not next to a message")
 end)
 
 ct.test("the tracker closes with its button, stays closed, and comes back from the route window", { failOnError = true }, function(ctx)
@@ -925,7 +951,7 @@ ct.test("the tracker keeps the stop, its steps and what comes next apart", { fai
     E.trip = { key = stop.key, now = 3, since = 0, steps = stop.steps, legs = { leg("walk", "Here", "fly"), leg("fly", "There"), leg("walk", stop.place.name) } }
     U.Refresh()
     ctx.ok(h.was:GetText():find("2 steps done", 1, true) and not h.was:GetText():find("\n", 1, true), "finished steps are one line: " .. h.was:GetText())
-    ctx.ok(not h.dividers[1]:IsShown() and h.dividers[2]:IsShown() and h.dividers[3]:IsShown(), "no line above the stop without a goal")
+    ctx.ok(h.dividers[1]:IsShown() and h.dividers[2]:IsShown() and h.dividers[3]:IsShown(), "a line between all parts")
     ctx.ok(top(h.whom) > top(h.dividers[2]) and top(h.dividers[2]) > top(h.was), "between the stop and its steps")
     ctx.ok(top(h.next) > top(h.dividers[3]) and top(h.dividers[3]) > top(h.after), "between the steps and what comes next")
     ctx.ok(left(h.where) > left(h.title), "the place belongs to the stop")

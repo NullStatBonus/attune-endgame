@@ -78,6 +78,7 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#68 the tracker always shows progress": "the tracker always shows how far the next dungeon is",
 	"#66 a closed tracker stays closed and can come back": "the tracker closes with its button, stays closed, and comes back from the route window",
 	"#64 the parts of the tracker stay apart": "the tracker keeps the stop, its steps and what comes next apart",
 	"#15 a reputation is only earned when asked for": "a reputation the player wants to earn is a stop of its own, and opens what waits for it",
