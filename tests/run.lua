@@ -204,6 +204,17 @@ test("a quest that only serves a raid that is not open is left out, with all tha
     bwl.open = false
     assert(again.steps["365-40"])
 end)
+test("a quest for a trade the player does not have is left out, with its kill and its item", function()
+    local function row(id, kind, ref, follows) return { ID_ATTUNE = "345", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "Lower Blackrock Spire", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    local data = { attunes = { { ID = "345" } }, questGivers = {}, steps = { row(5, "Level", 55), row(10, "Pick Up", 5306, "5"), row(20, "Kill", 9236, "10"), row(30, "Turn In", 5306, "20"),
+        row(60, "Pick Up", 4866, "5"), row(70, "Kill", 10596, "60"), row(80, "Turn In", 4866, "70"), row(90, "End", 0, "30&80") } }
+    local quests = { [5306] = ns.Quests[5306], [4866] = {} }
+    local g = goals({ lbrs = true }, nil, { data = data, quests = quests, shut = { [5306] = true } })[1]
+    for _, id in ipairs { 10, 20, 30 } do eq(g.steps["345-" .. id], nil, id) end
+    for _, id in ipairs { 60, 70, 80, 90 } do assert(g.steps["345-" .. id], id) end
+    assert(goals({ lbrs = true }, nil, { data = data, quests = quests })[1].steps["345-30"], "a weaponsmith keeps it")
+    eq(ns.Trades[5306], 9787)
+end)
 test("of two versions of a quest only the one that was taken is wanted", function()
     local function row(id, kind, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "Stormwind City", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
     local data = { attunes = { { ID = "390" } }, questGivers = {}, steps = { row(10, "Quest", 6403), row(20, "Quest", 99435), row(30, "Quest", 6501, "10|20"),

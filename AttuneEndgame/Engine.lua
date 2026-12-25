@@ -362,12 +362,14 @@ local function plan(why)
     if faction ~= "Alliance" and faction ~= "Horde" then return end
     -- Work on locals and publish at the end: the windows can be opened between two slices.
     local known = E.goals
-    if not known or E.data ~= data or E.stale then
+    local shut, trades = E.Shut()
+    E.looked = trades
+    if not known or E.data ~= data or E.stale or E.trades ~= trades then
         E.zones = E.zones or A.zones()
         E.stale = nil -- first, so an entrance learned meanwhile counts for the next plan
         known = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
-            zones = E.zones, places = ns.Places, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = market(), log = log, pause = pause })
-        E.data = data
+            zones = E.zones, places = ns.Places, shut = shut, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = market(), log = log, pause = pause })
+        E.data, E.trades = data, trades
     end
     E.gold = {} -- which sums this plan finds in the purse
     E.ticks = {}
@@ -454,6 +456,19 @@ function E.Refresh(why)
         end
         step()
     end)
+end
+
+-- Quests for a trade the player does not have. One in the quest log was offered, whatever the game says about the trade.
+function E.Shut()
+    local shut, trades = {}, ""
+    for ref, spell in pairs(ns.Trades) do
+        if not A.knows(spell) and not A.onQuest(ref) then shut[ref] = true; trades = trades .. " " .. ref end
+    end
+    return shut, trades
+end
+-- Spells change often, and can come after the login. Only a trade that opens or closes a quest matters, also to a plan that is running.
+local function trade()
+    if E.looked and select(2, E.Shut()) ~= E.looked then E.Refresh("trade") end
 end
 
 function E.Step(id)
@@ -676,6 +691,7 @@ end
 E.events = {
     PLAYER_ENTERING_WORLD = E.Entered, ZONE_CHANGED_NEW_AREA = E.Entered, TAXIMAP_OPENED = function() E.Flights(); E.Arrive("fly") end, HEARTHSTONE_BOUND = E.Bound,
     PLAYER_CONTROL_LOST = E.Air, PLAYER_CONTROL_GAINED = E.Air,
+    SPELLS_CHANGED = trade, SKILL_LINES_CHANGED = trade,
     UI_SCALE_CHANGED = function() ns.UI.Rescaled() end, DISPLAY_SIZE_CHANGED = function() ns.UI.Rescaled() end,
     QUEST_ACCEPTED = function() E.Soon(); E.Refresh("quest accepted") end, QUEST_TURNED_IN = function(_, quest) E.Soon(); E.HandedIn(quest) end,
     QUEST_REMOVED = function() E.Refresh("quest removed") end, UNIT_QUEST_LOG_CHANGED = function(_, unit) if unit == "player" then E.Soon() end end,

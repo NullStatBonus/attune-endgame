@@ -52,11 +52,15 @@ The tracker SHALL number the instructions of the current stop once and follow th
 - **THEN** the finished one stays with a tick and the other one stands out
 
 ### Requirement: Stops that need others say so
-An outdoor stop with an elite target SHALL say "Elite: bring help" on the tracker and the Route tab. When the next stop is a dungeon, a raid or such a target, the tracker SHALL say so one stop ahead. Both notes SHALL share one place at the bottom of the tracker, and SHALL NOT show while the player is in a group. Only the rank of the target SHALL decide. Without a known rank there SHALL be no note, and the addon SHALL never say that a step can be done alone.
+A dungeon or raid stop SHALL say "Needs a group", and an outdoor stop with an elite target "Elite: bring help", on the tracker and the Route tab. When the next stop is a dungeon, a raid or such a target, the tracker SHALL say so one stop ahead. The tracker SHALL show these notes at one place at its bottom, and not while the player is in a group. Only the known rank of a target SHALL make it elite. The addon SHALL never say that a step can be done alone.
 
 #### Scenario: Dungeon ahead
 - **WHEN** the next stop is Blackrock Depths and the player is alone
 - **THEN** the tracker says "Next stop needs a group: Blackrock Depths"
+
+#### Scenario: On the way to a dungeon
+- **WHEN** the current stop is a dungeon and the player is alone
+- **THEN** the tracker says "Needs a group"
 
 #### Scenario: Group found
 - **WHEN** the player joins a group

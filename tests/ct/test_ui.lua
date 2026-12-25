@@ -196,6 +196,21 @@ ct.test("the checklist skips ways not taken and finds quests that goals share", 
     again.needs = {}
     route.blocked = { { goal = late, step = again, skipped = true } }
     ctx.eq(ns.Words.Sheet(route, run).missed, 1)
+    ns.Engine.done = { a1 = true } -- a new plan
+    ctx.eq((ns.Words.Ready(route, run)), "Without Quest 5: it is not on your route")
+    -- Planned after this run: say which quest and where, in the tracker and on the checklist.
+    route.blocked, route.stops[3] = {}, { number = 3, key = "a", place = spot, steps = {}, ids = { "c2" }, goals = { late = true }, travel = 1, work = 1 }
+    ns.Engine.done = {}
+    ctx.eq((ns.Words.Ready(route, run)), "Too early for Quest 5: it starts at stop 3")
+    ctx.eq((ns.Words.Prep(route, run)), "Too early for Quest 5: it starts at stop 3")
+    ctx.eq((select(2, ns.Words.Prep(route, run))), "1 quest not in time")
+    local plan = ns.Engine.route
+    ns.Engine.route = route; route.seconds = 1; ns.UI.Open("sheet"); ns.UI.window.Refresh()
+    local rows = shown(ns.UI.lists.sheet.items)
+    ctx.ok(rows:find("Starts after this run: go there first, or come back later\nAccept Quest 5", 1, true) and not rows:find("Collect first", 1, true), rows)
+    ctx.ok(ns.UI.sum:GetText():find("Needs a group", 1, true), ns.UI.sum:GetText())
+    ns.UI.window.Close(); ns.Engine.route, ns.Engine.done, route.stops[3] = plan, { a1 = true }, nil
+    route.blocked = { { goal = late, step = again, skipped = true } }
     ctx.eq((ns.Words.Status(late, route, ns.Words.Progress(late, route))), "Snoozed")
     -- Beyond the end of a long route: the time says so, and the goal can still be chosen.
     route.blocked, route.more, run.goals.late = {}, true, true
@@ -446,8 +461,9 @@ ct.test("a stop that needs others says so, one stop ahead, and not in a group", 
     size = 5; ctx.fire("GROUP_ROSTER_UPDATE")
     ctx.ok(not (U.hud.note:IsShown() and U.hud.note:GetText():find("group", 1, true)), "gone as soon as there is a group")
     size = 0; ctx.fire("GROUP_ROSTER_UPDATE"); ctx.ok(note():find("needs a group", 1, true), "back")
-    -- At the dungeon nothing more is said.
-    E.route.stops = { dungeon, first }; ctx.eq(note(), "")
+    -- The dungeon is the current stop: the player is still on the way there.
+    E.route.stops = { dungeon, first }; ctx.eq(note(), "|cffffb347Needs a group|r")
+    size = 5; ctx.eq(note(), ""); size = 0
     -- An elite outside: the note is at the same place, and the Route tab has it too.
     local kill = { number = 1, key = "k", travel = 60, work = 60, ids = { "x" }, goals = { brd = true }, place = { key = "k", at = { 0, -4821, -1155 }, name = "Araj", map = 1455 },
         steps = { { id = "x", type = "Kill", ref = 1852, same = "Kill:1852:", count = 1, needs = {} } }, legs = {} }
@@ -484,6 +500,26 @@ ct.test("a stop that needs others says so, one stop ahead, and not in a group", 
         ctx.eq(W.Help(kill) or false, case[3], case[1] .. case[2])
     end
     ctx.ok(not ns.Quests[1448].elite, "a delivery that the source calls elite")
+end)
+
+ct.test("a quest for a trade is there only for those who have it", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local A, E, has = ns.Adapter, ns.Engine, false
+    local function listed()
+        E.Refresh("test"); ctx.advance(3)
+        for _, g in ipairs(E.goals) do for _, s in ipairs(g.order) do if s.type == "Pick Up" and s.ref == 1001 then return true end end end
+        return false
+    end
+    A.knows = function(spell) return has and spell == 9787 end
+    ns.Trades[1001] = 9787
+    ctx.eq(listed(), false, "not a weaponsmith")
+    has = true; ctx.fire("SPELLS_CHANGED"); ctx.advance(12)
+    local back
+    for _, g in ipairs(E.goals) do for _, s in ipairs(g.order) do back = back or s.type == "Pick Up" and s.ref == 1001 end end
+    ctx.ok(back, "learned it: the route is planned again by itself")
+    has = false; A.onQuest = function(id) return id == 1001 end
+    ctx.eq(listed(), true, "in the quest log, so it was offered")
+    ns.Trades[1001] = nil
 end)
 
 ct.test("one way of an either-or and only the next visit are asked for", { failOnError = true }, function(ctx)

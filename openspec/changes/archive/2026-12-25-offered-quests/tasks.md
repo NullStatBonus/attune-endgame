@@ -1,0 +1,4 @@
+- [x] Leave out quests for a trade the player does not have
+- [x] Name the quests a run is too early for
+- [x] Group note on the current dungeon
+- [x] Tests and guardrails

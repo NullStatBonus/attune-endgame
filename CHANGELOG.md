@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1
+
+- Fixed: **Snakestone of the Shadow Huntress** is only on your route when you are a Weaponsmith. Nobody else is offered it.
+- A dungeon as your current stop now says **Needs a group** too: on the tracker, the Route tab and the checklist.
+- When a run comes too early for a quest, the checklist lists it apart, with the stop where it starts. When nothing else is missing, the tracker names it too, instead of "1 quest would be missed".
+
 ## 0.12.0
 
 - New: **Know when to bring others.** Outdoor stops with an elite target say **Elite: bring help**. When the next stop is a dungeon, a raid or such a target, the tracker says so one stop ahead, so you have time to find a group. The tracker leaves it out while you are in a group.

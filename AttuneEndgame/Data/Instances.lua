@@ -54,6 +54,9 @@ ns.CityParts = {
     ["Trade District"] = "Stormwind", ["The Gilded Rose"] = "Stormwind", ["The Commons"] = "Ironforge", ["The Stonefire Tavern"] = "Ironforge",
     ["Craftsmen's Terrace"] = "Darnassus", ["Valley of Strength"] = "Orgrimmar", ["The Trade Quarter"] = "Undercity" }
 
+-- Quests that only some crafters are offered, though Attune lists them for everyone: the spell of the trade. 9787 is Weaponsmith.
+ns.Trades = { [5306] = 9787 }
+
 -- What the player gets before the trip: "craft" is made by a profession, "gather" is found or disenchanted. The auction house has both.
 ns.Goods = {
     [12359] = "craft", [8846] = "gather", [16006] = "craft", [16203] = "gather", [13423] = "craft", [11371] = "craft", [12810] = "craft",
