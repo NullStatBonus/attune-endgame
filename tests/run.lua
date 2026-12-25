@@ -343,6 +343,42 @@ test("a reputation gate blocks its followers and is reported", function()
     eq(r.blocked[1].step.type, "Rep")
     assert(index(keys(build(goals { lbrs = true }, { Rep9000 = true })), "1452:60.0:38.0"))
 end)
+test("a reputation the player wants to earn is a stop of its own, and opens what waits for it", function()
+    local function row(id, kind, ref, follows, where) return { ID_ATTUNE = "405", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where or "Azshara", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    local data = { attunes = { { ID = "405" } }, questGivers = {}, steps = { row(5, "Level", 45), row(10, "Rep", 0, "5", "576"), row(20, "Pick Up", 92066, "10"), row(30, "Turn In", 92066, "20"), row(40, "End", 0, "30") } }
+    local quests = { [92066] = { take = { 1447, 60, 30, "Lorekeeper Nok" }, give = { 1447, 60, 30, "Lorekeeper Nok" } }, [8460] = ns.Quests[8460] }
+    local function plan(earn, met)
+        local g = goals({ blackmaw = true }, nil, { data = data, quests = quests, earn = earn })
+        return build(g, nil, { done = C.Finished(g, function(s) return s.type == "Level" or (met or {})[s.type .. s.ref] == true end) }), g[1]
+    end
+    local r = plan(); eq(#r.stops, 0, "nobody asked for it"); eq(r.blocked[1].step.type, "Rep")
+    local g; r, g = plan { [576] = true }
+    eq(#r.stops, 2); eq(r.stops[1].place.map, 1448, "Felwood")
+    local said = {}
+    for i, s in ipairs(r.stops[1].steps) do said[i] = s.type end
+    eq(table.concat(said, " "), "Pick Up Work Turn In Earn", "the quest first: it gives some of it")
+    eq(r.stops[2].steps[1].ref, 92066)
+    -- The reputation is there: neither the quest nor the camp is needed.
+    r = plan({ [576] = true }, { Earn0 = true }); eq(#r.stops, 1); eq(r.stops[1].steps[1].ref, 92066)
+    -- Too low for the quest that helps: it waits, and says so.
+    g = goals({ blackmaw = true }, nil, { data = data, quests = quests, earn = { [576] = true } })
+    r = build(g, nil, { done = C.Finished(g, function() return false end) })
+    eq(#r.stops, 0, "not offered yet"); eq(r.blocked[1].step.type, "Level"); eq(r.blocked[1].step.ref, 45)
+    -- Two goals need the same standing: it is earned once, also on a prepared route.
+    data.attunes[2] = { ID = "345" }
+    for _, s in ipairs { row(110, "Rep", 0, "0", "576"), row(120, "Pick Up", 1002, "110", "Burning Steppes"), row(130, "End", 0, "120") } do s.ID_ATTUNE = "345"; data.steps[#data.steps + 1] = s end
+    quests[1002] = { take = { 1428, 84, 69, "Steppes Giver" } }
+    for _, order in ipairs { false, R.Order("P8460 W8460 T8460 P92066 P1002") } do
+        g = goals({ blackmaw = true, lbrs = true }, nil, { data = data, quests = quests, earn = { [576] = true } }); eq(#g, 2)
+        r = build(g, nil, { order = order or nil })
+        local n = 0
+        for _, stop in ipairs(r.stops) do for _, s in ipairs(stop.steps) do if s.type == "Earn" then n = n + 1 end end end
+        eq(n, 1, order and "prepared" or "live")
+    end
+    data.attunes[2] = nil; for _ = 1, 3 do table.remove(data.steps) end
+    -- The quest was done before.
+    r = plan({ [576] = true }, { ["Pick Up8460"] = true, Work8460 = true, ["Turn In8460"] = true }); eq(#r.stops[1].steps, 1); eq(r.stops[1].steps[1].type, "Earn")
+end)
 test("a skipped step leaves the route with everything after it", function()
     local r = build(goals { brd = true }, nil, { skip = { ["Pick Up:1001:"] = true } })
     for _, s in ipairs(r.stops) do for _, st in ipairs(s.steps) do assert(st.ref ~= 1001 and st.ref ~= 9001) end end

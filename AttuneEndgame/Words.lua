@@ -65,6 +65,43 @@ end
 
 -- The flag of a quest that only some crafters are offered.
 local TRADE = { Blacksmith = L["Blacksmith"], Weaponsmith = L["Weaponsmith"] }
+-- Who gives a reputation when defeated, by faction id: see ns.Earn.
+local FOES = { [576] = L["Deadwood furbolgs"] }
+local STANDING = { [0] = L["Neutral"], [3000] = L["Friendly"], [9000] = L["Honored"], [21000] = L["Revered"], [42000] = L["Exalted"] }
+function W.Standing(points) return STANDING[points or 0] or tostring(points) end
+function W.Faction(step) return A.factionName(tonumber(step.where)) or L["a faction"] end
+-- The reputation still missing, or nil when the game does not say what the player has.
+function W.Missing(step)
+    local have = A.reputation(tonumber(step.where))
+    return have and math.max(0, (step.ref or 0) - have)
+end
+-- What helps to earn a reputation: { title, detail, stop }. The first one can go on the route. Nil when the addon knows none.
+function W.Ways(step, route)
+    local id = tonumber(step.where)
+    local way = ns.Earn[id]
+    if not way then return end
+    local take, out, foes = ns.Quests[way.quest].take, {}, FOES[id] or L["its enemies"]
+    local quest = A.questDone(way.quest) ~= true and A.questName(way.quest)
+    out[1] = { title = quest and L["Defeat %s, and do %s for %s"]:format(foes, quest, take[4]) or L["Defeat %s"]:format(foes),
+        detail = L["%s (%d, %d)"]:format(A.mapName(take[1]) or "?", math.floor(take[2] + 0.5), math.floor(take[3] + 0.5)) }
+    for _, e in ipairs(ns.Instances) do
+        if e.key == way.run then
+            out[2] = { title = L["Run %s"]:format(W.Goal(e)), detail = L["Its furbolgs and bosses give reputation too"] }
+            for i, s in ipairs(route.stops) do if s.place.instance == e then out[2].stop = out[2].stop or i end end
+        end
+    end
+    return out
+end
+-- How many quests of a goal wait for a step.
+function W.Waiting(step, goal)
+    local n, seen = 0, {}
+    for _, s in ipairs(goal.order) do
+        local hit = false
+        for _, list in ipairs { s.needs, s.also or {} } do for _, id in ipairs(list) do hit = hit or goal.steps[id] and goal.steps[id].same == step.same end end
+        if hit and ns.Chains.QUEST[s.type] and not s.shut and not seen[s.ref] and not ns.Engine.done[s.id] then seen[s.ref] = true; n = n + 1 end
+    end
+    return n == 1 and L["1 quest for %s waits for it"]:format(W.Goal(goal.entry)) or n > 1 and L["%d quests for %s wait for it"]:format(n, W.Goal(goal.entry)) or W.Goal(goal.entry)
+end
 -- plain: without its color, inside a sentence that has one.
 function W.Quest(ref, plain)
     local quest, trade = ref and A.questName(ref), ref and ns.Trades[ref]
@@ -103,6 +140,11 @@ function W.Step(step)
     if kind == "Interact" then return L["Speak with %s"]:format(ref and npc(ref) or L["the contact"]) end
     if kind == "Click" then return L["Use %s"]:format(step.text ~= "" and step.text or L["the object"]) end
     if kind == "Attune" then return L["Finish the part before this one"] end
+    if kind == "Earn" then
+        local left, foes = W.Missing(step), FOES[tonumber(step.where)] or L["its enemies"]
+        if left == 0 then return L["Reach %s with %s"]:format(W.Standing(step.ref), W.Faction(step)) end
+        return left and L["Defeat %s nearby until %s: %d reputation to go"]:format(foes, W.Standing(step.ref), left) or L["Defeat %s nearby until %s"]:format(foes, W.Standing(step.ref))
+    end
     return step.text ~= "" and step.text or kind
 end
 
@@ -113,9 +155,9 @@ function W.Gate(step, goal)
     local text
     if step.type == "Level" then text = L["Level %d. You are level %d."]:format(step.ref or 0, A.level() or 0)
     elseif step.type == "Rep" then
-        local id = tonumber(step.where)
-        local have, name = A.reputation(id), step.text ~= "" and step.text or A.factionName(id) or L["a faction"]
-        text = have and L["%s: %d of %d reputation"]:format(name, have, step.ref or 0) or L["%s: your reputation is not known"]:format(name)
+        local left = W.Missing(step)
+        text = left and L["%s: %d more reputation to %s"]:format(W.Faction(step), left, W.Standing(step.ref)) or L["%s: your reputation is not known"]:format(W.Faction(step))
+        if goal == nil then return text end
     elseif step.type == "Gold" then text = L["%d gold. You have %d."]:format(math.ceil((step.ref or 0) / 10000), math.floor((A.money() or 0) / 10000))
     else return W.Step(step) end
     local quest = step.quest
@@ -241,6 +283,10 @@ function W.Title(stop)
         if not text or not said[text] then steps[#steps + 1] = s end
         if text then said[text] = true end
     end
+    for _, s in ipairs(steps) do
+        local left = s.type == "Earn" and W.Missing(s)
+        if left then return L["Earn %d reputation with %s"]:format(left, W.Faction(s)) end
+    end
     if #steps == 1 then return W.Step(steps[1]) end
     if stop.place.market then return L["Get %d items before you go on"]:format(#steps) end
     local take, give = 0, 0
@@ -281,7 +327,7 @@ function W.Lines(stop, brief)
         out[#out + 1] = brief and s.goods and W.Buy(s) or W.Step(s)
         -- Every step names its own person and place, whatever the line above leads to.
         local own = { place = s.place }
-        if not brief and s.place and not s.place.instance and not s.goods and (s.type ~= "Work" or s.place.name) and not doubt(s) and s.place.name ~= W.Place(own) then
+        if not brief and s.place and not s.place.instance and not s.goods and s.type ~= "Earn" and (s.type ~= "Work" or s.place.name) and not doubt(s) and s.place.name ~= W.Place(own) then
             out[#out] = (s.type == "Interact" or s.type == "Kill" or not s.place.name) and L["%s in %s"]:format(out[#out], W.Where(own))
                 or L["%s: %s in %s"]:format(out[#out], s.place.name, W.Where(own))
         end
@@ -335,7 +381,7 @@ function W.Progress(goal, route)
     local want, slept = wanted(goal), {}
     for _, b in ipairs(route.blocked or {}) do if b.skipped then slept[b.step.same] = true end end
     for _, s in ipairs(goal.order) do
-        if C.QUEST[s.type] and s.ref then
+        if C.QUEST[s.type] and s.ref and not s.extra then
             local q = quests[s.ref]
             if not q then q = { ref = s.ref }; quests[s.ref] = q; order[#order + 1] = q end
             local done = E.done[s.id]
@@ -670,7 +716,7 @@ function W.Sheet(route, stop)
                 for _, id in ipairs(ways) do
                     local need = goal.steps[id]
                     -- When one way of an either-or is done, the other ways are not needed.
-                    if need and not walked[id] and (want[id] or E.done[id]) then
+                    if need and not walked[id] and need.type ~= "Earn" and (want[id] or E.done[id]) then
                         walked[id] = true
                         local outside = not (need.place and need.place.key == stop.key)
                         if outside and (need.type == "Pick Up" or not missing and need.type == "Item") then

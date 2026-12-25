@@ -19,6 +19,7 @@ local function gold(text) return "|cffffd100" .. text .. "|r" end
 local function amber(text) return "|cffffb347" .. text .. "|r" end
 local function green(text) return "|cff7fd48b" .. text .. "|r" end
 local function blue(text) return "|cff8fc4ee" .. text .. "|r" end
+local function link(text) return "|cff8fc7e8" .. text .. "|r" end
 local function dim(text) return "|cff808080" .. text .. "|r" end
 local function label(parent, font, r, g, b)
     local s = parent:CreateFontString(nil, "OVERLAY", font)
@@ -352,6 +353,9 @@ local function routeRows()
                 if i == 1 and not U.demo then text = j < at and TICK .. dim(text) or j == at and gold(text) or text end
                 rows[#rows + 1] = { id = ("s%d.%d"):format(i, j), title = text, detail = for_[j], indent = 22 }
             end
+            for _, s in ipairs(U.demo and {} or stop.steps) do
+                if s.type == "Earn" then rows[#rows + 1] = { id = "unearn:" .. s.where, title = dim(L["You added this stop"]), trailing = link(L["Take it off my route"]), indent = 22 } end
+            end
         end
     end
     -- Why something is missing: attunements the filter cuts off, then everything that waits on a level or a reputation.
@@ -369,9 +373,26 @@ local function routeRows()
         local told = {}
         for class = 1, 3 do
             for _, b in ipairs(route.blocked) do
-                if b.goal.class == class and not b.skipped and not told[b.step.same] then
-                    told[b.step.same] = true
-                    waits("gate:" .. b.goal.key .. b.step.id, W.Gate(b.step, b.goal), W.Goal(b.goal.entry))
+                local first = told[b.step.same]
+                if b.goal.class == class and not b.skipped and first and b.step.type == "Rep" and not first[b.goal.key] then
+                    -- Another goal waits for the same reputation.
+                    first[b.goal.key] = true
+                    first.row.detail = L["%s · %s"]:format(first.row.detail, W.Waiting(b.step, b.goal))
+                elseif b.goal.class == class and not b.skipped and not first then
+                    first = { [b.goal.key] = true }
+                    told[b.step.same] = first
+                    local ways = b.step.type == "Rep" and W.Ways(b.step, route)
+                    if b.step.type == "Rep" then waits("gate:" .. b.goal.key .. b.step.id, W.Gate(b.step), W.Waiting(b.step, b.goal))
+                    else waits("gate:" .. b.goal.key .. b.step.id, W.Gate(b.step, b.goal), W.Goal(b.goal.entry)) end
+                    first.row = rows[#rows]
+                    if ways then
+                        rows[#rows].id = "helps:" .. b.step.where
+                        rows[#rows].trailing = link(U.helps == b.step.where and L["Hide"] or L["What helps?"])
+                        for n, way in ipairs(U.helps == b.step.where and ways or {}) do
+                            rows[#rows + 1] = { id = (n == 1 and "earn:" or "way:") .. b.step.where, title = way.title, detail = way.detail, indent = 22,
+                                trailing = n == 1 and link(L["Add to my route"]) or way.stop and L["stop %d"]:format(way.stop) or nil }
+                        end
+                    end
                 end
             end
         end
@@ -594,6 +615,9 @@ local SOURCE = { route = routeRows, sheet = sheetRows, shop = shopRows, done = d
 local function pick(id)
     id = tostring(id)
     if id:match("^back:") then U.snoozed = nil; E.Wake(id:sub(6)); return end
+    local what, faction = id:match("^(%a+):(%d+)$")
+    if what == "helps" then U.helps = U.helps ~= faction and faction or nil; U.window.Refresh(); return end
+    if what == "earn" or what == "unearn" then U.helps, U.open = nil, nil; E.Earn(tonumber(faction), what == "earn"); return end
     if id == "got" and U.tab == "sheet" then U.got = U.got ~= U.sheet and U.sheet or nil; U.window.Refresh(); return end
     local i, route = tonumber(id:match("^s(%d+)$")), U.Route()
     if U.tab ~= "route" or not i or not route or not route.stops[i] then return end

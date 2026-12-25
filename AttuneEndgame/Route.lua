@@ -4,7 +4,7 @@ local _, ns = ...
 local R = {}
 ns.Route = R
 
-R.WORK = { Quest = 60, Work = 480, ["Pick Up"] = 30, ["Turn In"] = 30, Interact = 30, Click = 30, Kill = 480, Item = 480 }
+R.WORK = { Quest = 60, Work = 480, ["Pick Up"] = 30, ["Turn In"] = 30, Interact = 30, Click = 30, Kill = 480, Item = 480, Earn = 480 }
 R.WAIT = 2700 -- the price of entering a dungeon while more of its quests can still be collected
 R.PIN = 100000
 R.CLASS = 50000 -- attunements first, then dungeon quests, then raid quests
@@ -546,7 +546,7 @@ function R.Build(o)
                             noRoom = true
                             if tier <= 2 and (not due or index < due) then due = index end
                         elseif best and best.same == s.same and best.place.key == p.key
-                            and (Chains.QUEST[s.type] or s.type == "Item") then
+                            and (Chains.QUEST[s.type] or s.type == "Item" or s.type == "Earn") then
                             ids[s.id] = true
                             priority = math.min(priority, tier)
                         elseif not best or tier < priority or tier == priority and index < first then

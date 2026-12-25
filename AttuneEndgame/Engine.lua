@@ -183,7 +183,7 @@ local function asker(db)
     local Chains = ns.Chains
     return function(step)
         if step.type == "Level" then return (A.level() or 0) >= (step.ref or 0) end
-        if step.type == "Rep" then
+        if step.type == "Rep" or step.type == "Earn" then
             local have = A.reputation(tonumber(step.where))
             return have ~= nil and have >= (step.ref or 0)
         end
@@ -368,7 +368,7 @@ local function plan(why)
         E.zones = E.zones or A.zones()
         E.stale = nil -- first, so an entrance learned meanwhile counts for the next plan
         known = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
-            zones = E.zones, places = ns.Places, shut = shut, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = market(), log = log, pause = pause })
+            zones = E.zones, places = ns.Places, shut = shut, earn = char().earn, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = market(), log = log, pause = pause })
         E.data, E.trades = data, trades
     end
     E.gold = {} -- which sums this plan finds in the purse
@@ -415,7 +415,7 @@ end
 -- A choice the player makes is planned afresh; anything else keeps the current stop unless another is clearly better.
 local NOISY = { bags = true, reputation = true, moved = true }
 E.QUIET = 5
-local CHOICE = { goals = true, pin = true, skip = true, settings = true, flight = true }
+local CHOICE = { goals = true, pin = true, skip = true, settings = true, flight = true, earn = true }
 function E.Refresh(why)
     E.again = why or "update"
     if CHOICE[why] then E.fresh = true end
@@ -464,6 +464,13 @@ local function offered(ref, trade)
     if (A.skill(trade.line, trade.book) or 0) < trade.rank or trade.spell and not A.knows(trade.spell) then return false end
     for _, spell in ipairs(trade.never or {}) do if A.knows(spell) then return false end end
     return true
+end
+-- Puts earning a reputation on the route, or takes it off again.
+function E.Earn(faction, on)
+    char().earn = char().earn or {}
+    char().earn[faction] = on or nil
+    E.stale = true
+    E.Refresh("earn")
 end
 -- The quests for a trade that this player is not offered, and the same as text, to see a change.
 function E.Shut()

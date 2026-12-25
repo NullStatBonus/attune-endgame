@@ -49,7 +49,7 @@ end
 
 -- o: data, lang, faction, class, entries, zones = { [localized zone name] = uiMapID }, places, entrances = { [instance map] = point },
 --    market = the place of an auction house, for crafted and bought items,
---    shut = { [quest] = true } that this character is not offered,
+--    shut = { [quest] = true } that this character is not offered, earn = { [faction id] = true } to earn on the route,
 --    quests = ns.Quests, handins = { [quest] = point } learned from the player's own hand-ins
 -- Returns goals = { { key, entry, steps = { id = step }, order = { step, ... } } } with every step placed.
 function C.Read(o)
@@ -312,6 +312,31 @@ function C.Read(o)
         end
         C.Provide(goal, quests, o.market)
         C.Pass(goal)
+        -- A reputation the player wants to earn is a deed at a place, and no longer a gate: the quest for it first, then the rest.
+        for i = 1, #goal.order do
+            local step = goal.order[i]
+            local way = step.type == "Rep" and (o.earn or {})[tonumber(step.where)] and ns.Earn[tonumber(step.where)]
+            local at = way and quests[way.quest] and known(quests[way.quest].take)
+            if at then
+                local camp = {}
+                for k, v in pairs(at) do if k ~= "name" then camp[k] = v end end
+                local last, level = step.needs, quests[way.quest].level
+                if level then
+                    local new = { id = step.id .. "~e0", attune = step.attune, type = "Level", text = "", needs = {}, any = false, ref = level, count = 1, extra = true,
+                        quest = way.quest, order = step.order - 0.4, same = "Level:" .. level .. ":nil" }
+                    goal.steps[new.id] = new; goal.order[#goal.order + 1] = new
+                    last = { new.id }
+                end
+                for n, kind in ipairs { "Pick Up", "Work", "Turn In" } do
+                    local new = { id = step.id .. "~e" .. n, attune = step.attune, type = kind, text = "", needs = last, any = false, ref = way.quest, count = 1, extra = true,
+                        order = step.order - 0.4 + n / 10, place = kind == "Work" and camp or at, same = kind .. ":" .. way.quest .. ":" }
+                    goal.steps[new.id] = new; goal.order[#goal.order + 1] = new
+                    last = { new.id }
+                end
+                -- Loose: the reputation can be there without the quest.
+                step.type, step.needs, step.any, step.loose, step.place, step.same = "Earn", last, false, true, camp, "Earn:" .. step.where .. ":" .. step.ref
+            end
+        end
         table.sort(goal.order, function(a, b)
             if a.order ~= b.order then return a.order < b.order end
             return a.id < b.id

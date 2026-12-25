@@ -31,6 +31,11 @@ ct.test("screens", {}, function(ctx)
     plan.stops = { stops[1], run }; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-group-next")
     local kill = { number = 1, key = "k", travel = 60, work = 60, ids = { "x" }, goals = { brd = true }, place = { key = "k", at = { 0, -4821, -1155 }, name = "Sample", map = 1455 },
         steps = { { id = "x", type = "Kill", ref = 1852, same = "Kill:1852:", count = 1, needs = {} } }, legs = {} }
+    ns.Earn[529] = { quest = 8460, run = "brd" }; ns.Engine.Refresh("test"); ctx.advance(3); ns.UI.Open("route"); ns.UI.Pick("helps:529"); ctx.advance(0.2); ns.UI.lists.route.scroll:SetVerticalScroll(200); ctx.advance(0.2); ns.UI.window.Refresh(); ctx.advance(0.2); ctx.capture("rep-helps")
+    ns.UI.Pick("earn:529"); ctx.advance(3)
+    for i, s in ipairs(ns.Engine.route.stops) do for _, step in ipairs(s.steps) do if step.type == "Earn" then ns.UI.Pick("s" .. i) end end end
+    ctx.advance(0.2); ns.UI.lists.route.scroll:SetVerticalScroll(250); ctx.advance(0.2); ns.UI.window.Refresh(); ctx.advance(0.2); ctx.capture("rep-stop"); ns.UI.lists.route.scroll:SetVerticalScroll(0); ns.UI.Pick("unearn:529"); ctx.advance(3); ns.Earn[529] = nil
+    plan, stops = ns.Engine.route, ns.Engine.route.stops
     ns.Trades[1001] = ns.Trades[5127]; plan.stops = stops; ns.UI.Open("route"); ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("trade-route")
     ns.UI.Open("sheet"); ctx.advance(0.2); ctx.capture("trade-sheet"); ns.Trades[1001] = nil
     plan.stops = { kill, stops[1] }; ns.UI.Open("route"); ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("elite")

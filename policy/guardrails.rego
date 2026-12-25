@@ -78,6 +78,8 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#15 a reputation is only earned when asked for": "a reputation the player wants to earn is a stop of its own, and opens what waits for it",
+	"#15 the number is the game's own": "a missing reputation says what helps, and becomes a stop when the player wants it",
 	"#61 a specialization is not the whole trade": "a blacksmith gets the two quests Attune leaves out, and the chain waits for them",
 	"#61 the skill comes from the game": "the skill in a profession is read from the game",
 	"#60 not everyone is offered every quest": "a quest for a trade the player does not have is left out, with its kill and its item",

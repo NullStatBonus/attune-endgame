@@ -103,7 +103,7 @@ Lists every numbered stop with its location, coordinates when exact, the goals i
 - **Outside dungeons and raids only.** Only quests you can finish without entering a dungeon or raid.
 - **Inside dungeons and raids only.** Dungeon and raid runs, and every step they need.
 
-When you turned a filter on yourself, a line above the list says what is hidden, and **Show all** removes the filters. **Waiting on** at the end of the list names attunements that need hidden steps, and quests that wait for a level or a reputation.
+When you turned a filter on yourself, a line above the list says what is hidden, and **Show all** removes the filters. When a quest waits for a reputation, **Waiting on** says how much is missing. For Timbermaw Hold, click it to see what helps, and click **Add to my route** to make it a stop. The stop counts down until the reputation is reached. Open its steps and click **Take it off my route** to remove it. **Waiting on** at the end of the list also names attunements that need hidden steps, and quests that wait for a level or a reputation.
 
 A dungeon stop says **Ready to enter** when you have every quest you can collect before it, or how many are still missing. Snoozed stops appear at the bottom under **Snoozed**; click one to bring it back.
 

@@ -56,7 +56,7 @@ sections:
     action:
       kind: manual
       text: Check the installed version.
-    expect: Attune Endgame is 0.13.0 or newer.
+    expect: Attune Endgame is 0.14.0 or newer.
     verify: [assertions]
     call: { addon: AttuneEndgame, entry: version }
     timeout: 30
@@ -66,8 +66,8 @@ sections:
       addon: AttuneEndgame
       key: entry.version
       op: ge
-      value: 1300
-      label: Attune Endgame is 0.13.0 or newer
+      value: 1400
+      label: Attune Endgame is 0.14.0 or newer
   - id: aeg.s1.2
     title: Turn on Lua errors and the debug log, then reload
     auto: true

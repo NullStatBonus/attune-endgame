@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0
+
+- New: **Earn a missing reputation.** When a quest waits for a reputation, **Waiting on** says how much is missing and how many quests wait for it. For Timbermaw Hold, **What helps?** shows how to earn it, and **Add to my route** makes it a stop that counts down with the game's own number. It is never added by itself, and **Take it off my route** removes it.
+
 ## 0.13.0
 
 - New: **Quests for crafters.** A quest that only a Blacksmith or a Weaponsmith is offered carries that flag after its name. The addon checks your skill and your specialization, and plans the quest only when you are offered it.

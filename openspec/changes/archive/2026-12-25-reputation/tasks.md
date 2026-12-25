@@ -1,0 +1,4 @@
+- [x] Mockup approved
+- [x] Stop that counts down
+- [x] Add and take off
+- [x] Tests and guardrails

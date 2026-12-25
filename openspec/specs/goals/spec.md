@@ -35,4 +35,4 @@ Goals SHALL list each requirement that the route cannot walk to, such as a level
 
 #### Scenario: Reputation needed
 - **WHEN** a chain needs more reputation than the character has
-- **THEN** Goals shows the current and the needed reputation
+- **THEN** Goals shows how much is missing, and to which standing
