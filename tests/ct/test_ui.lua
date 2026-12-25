@@ -890,6 +890,33 @@ ct.test("the tracker does not flip between the walk and the task", { failOnError
     ctx.eq(now(30), far); ctx.eq(now(6), far)
 end)
 
+ct.test("the tracker keeps the stop, its steps and what comes next apart", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local E, U = ns.Engine, ns.UI
+    local h = U.hud
+    local function top(s) return (select(5, s:GetPoint(1))) end
+    local function left(s) return (select(4, s:GetPoint(1))) end
+    local stop = E.route.stops[1]
+    local function leg(kind, name, to) return { kind = kind, name = name, secs = 60, to = to, at = { 0, -4821, -1155 } } end
+    E.trip = { key = stop.key, now = 3, since = 0, steps = stop.steps, legs = { leg("walk", "Here", "fly"), leg("fly", "There"), leg("walk", stop.place.name) } }
+    U.Refresh()
+    ctx.ok(h.was:GetText():find("2 steps done", 1, true) and not h.was:GetText():find("\n", 1, true), "finished steps are one line: " .. h.was:GetText())
+    ctx.ok(not h.dividers[1]:IsShown() and h.dividers[2]:IsShown() and h.dividers[3]:IsShown(), "no line above the stop without a goal")
+    ctx.ok(top(h.whom) > top(h.dividers[2]) and top(h.dividers[2]) > top(h.was), "between the stop and its steps")
+    ctx.ok(top(h.next) > top(h.dividers[3]) and top(h.dividers[3]) > top(h.after), "between the steps and what comes next")
+    ctx.ok(left(h.where) > left(h.title), "the place belongs to the stop")
+    ctx.eq(left(h.now), left(h.next)); ctx.eq(left(h.now), left(h.was))
+    U.Choose("brd"); ctx.advance(3)
+    ctx.ok(h.dividers[1]:IsShown() and top(h.dividers[1]) > top(h.title), "the goal stands apart too")
+    -- The lines have the color of the LibThatThat theme.
+    local edge = ns.Dress({}).style.edge
+    local color, set = nil, h.dividers[1].SetColorTexture
+    h.dividers[1].SetColorTexture = function(self, r, g, b, a) color = r; return set(self, r, g, b, a) end
+    U.Look(); ctx.eq(color, edge and edge[1] or 0.35)
+    -- A message has nothing to keep apart.
+    E.failed = "x"; E.route = nil; U.Refresh()
+    ctx.ok(h.title:IsShown() and not h.dividers[1]:IsShown() and not h.dividers[2]:IsShown() and not h.dividers[3]:IsShown() and not h.band:IsShown(), "one sentence")
+end)
 ct.test("nothing is planned from the air, and the tracker shows which step is done and which is next", { failOnError = true }, function(ctx)
     local ns, world = stage(ctx)
     local E, U, A = ns.Engine, ns.UI, ns.Adapter
@@ -910,7 +937,7 @@ ct.test("nothing is planned from the air, and the tracker shows which step is do
     E.events.ZONE_CHANGED_NEW_AREA(); ctx.advance(20)
     ctx.eq(E.planned, planned)
     ctx.ok(U.hud.now:GetText():find("2. Fly to There", 1, true), "the flight is the current step: " .. U.hud.now:GetText())
-    ctx.ok(U.hud.was:GetText():find("Go to the flight master at Here", 1, true), "the walk is ticked")
+    ctx.ok(U.hud.was:GetText():find("1 step done", 1, true), "the walk is ticked")
     ctx.ok(U.hud.after:GetText():find("Step 2 of", 1, true), U.hud.after:GetText())
     -- Goals off and on again in flight: the flight stays the way there.
     local goals = E.Enabled
@@ -947,7 +974,7 @@ ct.test("the right flight is ticked at takeoff", { failOnError = true }, functio
     local E, U, planned = ns.Engine, ns.UI, ns.Engine.planned
     fly(2)
     ctx.eq(E.trip.now, 3); ctx.eq(E.planned, planned, "nothing new to plan")
-    ctx.ok(U.hud.was:GetText():find("Fly to", 1, true), "ticked: " .. tostring(U.hud.was:GetText()))
+    ctx.ok(U.hud.was:GetText():find("2 steps done", 1, true), "ticked: " .. tostring(U.hud.was:GetText()))
     ctx.ok(U.hud.now:GetText():find("3. ", 1, true), "the next one is current: " .. U.hud.now:GetText())
     ctx.advance(30); ctx.eq(E.trip.now, 3, "it stays so in the air")
     land(71)
@@ -961,7 +988,7 @@ ct.test("another flight than the planned one leads on from where it lands", { fa
     fly(3); ctx.advance(3)
     ctx.eq(E.planned[2], n[2], "planned from Stormwind while in the air")
     ctx.eq(E.trip.legs[1].name, n[5]); ctx.eq(E.trip.now, 2)
-    ctx.ok(U.hud.was:GetText():find("Fly to", 1, true), tostring(U.hud.was:GetText()))
+    ctx.ok(U.hud.was:GetText():find("1 step done", 1, true), tostring(U.hud.was:GetText()))
     E.Budget(60); ctx.eq(E.timed[2], n[2], "a time limit in the air counts from there too"); E.Budget(nil)
     local first = E.route.stops[1].key
     land(2); ctx.advance(3)

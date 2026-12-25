@@ -136,6 +136,9 @@ function U.Tracker()
     h.edge:SetPoint("TOPLEFT", h.band); h.edge:SetPoint("BOTTOMLEFT", h.band)
     h.was = label(h, "GameFontHighlightSmall", 0.55, 0.55, 0.55)
     h.next = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
+    -- Thin lines between the goal, the stop, its steps and what comes next.
+    h.dividers = {}
+    for i = 1, 3 do h.dividers[i] = h:CreateTexture(nil, "ARTWORK"); h.dividers[i]:SetSize(280, 1) end
     h.note = label(h, "GameFontHighlightSmall", 1, 0.7, 0.28)
     h.gear = assert(l.NewControl(h, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = function() ns.OpenSettings("home") end }))
     h.gear.frame:SetPoint("TOPRIGHT", -4, -4); h.gear.Refresh(24)
@@ -186,6 +189,9 @@ function U.Look()
         for _, s in ipairs({ U.hud.name, U.hud.title }) do paint(s, style.heading, 1, 0.82, 0) end
         for _, s in ipairs({ U.hud.where, U.hud.whom, U.hud.after, U.hud.was, U.hud.next }) do paint(s, style.muted, 0.67, 0.67, 0.67) end
         paint(U.hud.now, style.text, 1, 1, 1); paint(U.hud.note, style.warning, 1, 0.7, 0.28)
+        -- LibThatThat has no line of its own for this: these take the line color of its theme.
+        local c = style.edge or { 0.35, 0.35, 0.35 }
+        for _, line in ipairs(U.hud.dividers) do line:SetColorTexture(c[1], c[2], c[3], 1) end
         U.hud:SetScale(t.scale / 100)
         l.ApplySurface(U.surface, t.background / 100, 1, 1)
     end
@@ -253,7 +259,7 @@ function U.DrawTracker()
             if stop.place.instance and W.Run(stop) then where = L["%s · %s"]:format(where, W.Run(stop)) end
             step = at
             now = lines[at] and L["%d. %s"]:format(at, lines[at])
-            for i = math.max(1, at - 3), at - 1 do was = (was and was .. "\n" or "") .. TICK .. lines[i] end
+            if at > 1 then was = TICK .. (at == 2 and L["1 step done"] or L["%d steps done"]:format(at - 1)) end
             coming = lines[at + 1] and L["%d. %s"]:format(at + 1, lines[at + 1])
             after = L["Step %d of %d"]:format(math.min(at, #lines), #lines)
             if next then after = L["%s · Then: %s"]:format(after, W.Title(next)) end
@@ -276,16 +282,27 @@ function U.DrawTracker()
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p)
         y = y - 14
     end
-    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.ready, ready }, { h.whom, whom }, { h.was, was }, { h.now, now }, { h.next, coming }, { h.after, after }, { h.note, U.TrackerNote(here, ahead) } }) do
-        local s, text = pair[1], pair[2]
+    -- { label, text, which group it is in, whether it belongs to the line above the group }. A status message has no groups.
+    local group = goal and 0 or 1
+    for _, line in ipairs(h.dividers) do line:Hide() end
+    for _, row in ipairs({ { h.title, title, 1 }, { h.where, where, 1, true }, { h.ready, ready, 1, true }, { h.whom, whom, 1, true },
+        { h.was, was, 2, true }, { h.now, now, 2 }, { h.next, coming, 2, true }, { h.after, after, 3 }, { h.note, not waiting and U.TrackerNote(here, ahead) or nil, 3 } }) do
+        local s, text = row[1], row[2]
         s:SetShown(text ~= nil)
         if text then
+            if row[3] > group and step then
+                local line = h.dividers[row[3]]
+                line:ClearAllPoints(); line:SetPoint("TOPLEFT", 10, y - 4); line:Show()
+                y = y - 13
+            end
+            group = math.max(group, row[3])
             local band = s == h.now and step ~= nil
+            local inset = step and (row[4] or band) and 22 or 10
             if band then y = y - 4 end
-            s:ClearAllPoints(); s:SetPoint("TOPLEFT", band and 16 or 10, y); s:SetWidth(band and 270 or 280); s:SetText(text)
+            s:ClearAllPoints(); s:SetPoint("TOPLEFT", inset, y); s:SetWidth(290 - inset); s:SetText(text)
             local tall = s:GetStringHeight()
             if band then h.band:ClearAllPoints(); h.band:SetPoint("TOPLEFT", 6, y + 4); h.band:SetSize(288, tall + 8); y = y - 4 end
-            y = y - tall - 5
+            y = y - tall - (step and 3 or 5)
         end
     end
     h.band:SetShown(step ~= nil and now ~= nil); h.edge:SetShown(step ~= nil and now ~= nil)
@@ -293,7 +310,7 @@ function U.DrawTracker()
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
     h:SetHeight(waiting and 110 or -y + 5)
     U.Look()
-    for _, s in ipairs({ h.name, h.first, h.bar, h.ready, h.title, h.where, h.whom, h.was, h.now, h.next, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.first, h.bar, h.ready, h.title, h.where, h.whom, h.was, h.now, h.next, h.after, h.note, h.dividers[1], h.dividers[2], h.dividers[3] }) do s:SetAlpha(t.text / 100) end
     if not U.dragged then place() end
     h:Show()
     U.Cover("tracker", h, waiting)

@@ -1,0 +1,3 @@
+- [x] Mockup approved
+- [x] Groups, indent and one line for finished steps
+- [x] Tests and guardrail

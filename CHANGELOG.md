@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+
+- The tracker is easier to read. Thin lines keep the stop, its steps and what comes next apart, details are indented, and finished steps are one line: **3 steps done**. The Route tab still names each finished step.
+
 ## 0.14.0
 
 - New: **Earn a missing reputation.** When a quest waits for a reputation, **Waiting on** says how much is missing and how many quests wait for it. For Timbermaw Hold, **What helps?** shows how to earn it, and **Add to my route** makes it a stop that counts down with the game's own number. It is never added by itself, and **Take it off my route** removes it.
