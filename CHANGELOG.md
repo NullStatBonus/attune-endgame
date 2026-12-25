@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1
+
+- A window can no longer grow larger than the screen. One that did, and could not be made smaller, fits again when it opens.
+
 ## 0.19.0
 
 - New: **best next dungeon.** With **Shortest route** the addon plays the rest of your route once for every dungeon that can come next. The Route tab names the best one and says why, for example that it saves a third visit to a dungeon. **Other choices** shows what the others cost and how often each dungeon is still needed. Choose one and the route leads there, until you leave it.

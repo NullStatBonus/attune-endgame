@@ -177,18 +177,32 @@ local function views() return { route = U.window, settings = ns.window, intro = 
 local function store(id, view)
     local l = ns.LTTProvider(15, "CapturePosition")
     local at = l and l.CapturePosition(view.frame, UIParent, "TOPLEFT")
-    if at and profile().windows then at.width, at.height = view.frame:GetSize(); profile().windows[id] = at end
+    if at and profile().windows then
+        at.width, at.height = view.frame:GetSize()
+        -- A size that only the screen's limit made is not the player's choice.
+        local old, limit = profile().windows[id], U.kept and U.kept[id] and U.kept[id].limit
+        if old and old.width and old.height and limit and math.abs(at.width - limit[1]) < 1 and math.abs(at.height - limit[2]) < 1 then at.width, at.height = old.width, old.height end
+        profile().windows[id] = at
+    end
 end
+U.EDGE = 32 -- what stays free of the screen, as LibThatThat does for a new window
 function U.Settle(id, view)
     if not U.kept then U.kept = {} end
     if not U.kept[id] then
-        U.kept[id] = true
+        U.kept[id] = { view.frame:GetResizeBounds() } -- the smallest size it was made with
         view.frame:HookScript("OnHide", function() store(id, view) end)
         view.frame:HookScript("OnDragStop", function() store(id, view) end)
     end
     local saved, l = profile().windows[id], ns.LTTProvider(15, "FitPosition")
+    -- Never larger than the screen: the corner that changes the size would be out of reach.
+    local f = view.frame
+    local wide, high = UIParent:GetWidth() / f:GetScale() - U.EDGE, UIParent:GetHeight() / f:GetScale() - U.EDGE
+    local low, short = U.kept[id][1], U.kept[id][2]
+    f:SetResizeBounds(math.min(low, wide), math.min(short, high), wide, high)
+    local w, h = saved and saved.width or f:GetWidth(), saved and saved.height or f:GetHeight()
+    U.kept[id].limit = (w > wide or h > high) and { math.min(w, wide), math.min(h, high) } or nil
+    f:SetSize(math.min(w, wide), math.min(h, high))
     if not saved or not l then return end
-    if saved.width and saved.height then view.frame:SetSize(saved.width, saved.height) end
     local at = l.FitPosition(view.frame, UIParent, { point = saved.point, x = saved.x, y = saved.y })
     if at then view.frame:ClearAllPoints(); view.frame:SetPoint(at.point, UIParent, at.point, at.x, at.y) end
 end

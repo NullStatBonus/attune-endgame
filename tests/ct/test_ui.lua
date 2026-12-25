@@ -1244,6 +1244,26 @@ ct.test("a loading cover shows until the first route is ready", { failOnError = 
     ctx.ok(not U.hud:IsShown(), "no tracker before the game is ready")
 end)
 
+ct.test("a window never grows larger than the screen", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U = ns.UI
+    U.Open("route"); ctx.advance(0.1)
+    local f = U.window.frame
+    local function fits(what)
+        local w, h = f:GetSize()
+        ctx.ok(w * f:GetScale() <= UIParent:GetWidth() and h * f:GetScale() <= UIParent:GetHeight(), ("%s: %d x %d at %.2f"):format(what, w, h, f:GetScale()))
+    end
+    local _, _, wide, high = f:GetResizeBounds()
+    ctx.ok(wide > 0 and wide <= UIParent:GetWidth() and high > 0 and high <= UIParent:GetHeight(), "dragging the corner stops at the screen")
+    f:SetSize(600, 700); ns.Settings.Set("tracker.scale", 200); ctx.advance(0.2); fits("doubled")
+    ns.Settings.Set("tracker.scale", 100); ctx.advance(0.2)
+    ctx.ok(math.abs(f:GetWidth() - 600) < 1 and math.abs(f:GetHeight() - 700) < 1, "the player's own size comes back: " .. f:GetWidth() .. " x " .. f:GetHeight())
+    -- A size saved before there was a limit.
+    f:SetSize(5000, 4000); U.window.Close(); U.Open("route"); ctx.advance(0.1); fits("opened again")
+    ns.Settings.Set("tracker.scale", 200); ctx.advance(0.2); fits("at double size")
+    ns.Settings.Set("tracker.scale", 100); ctx.advance(0.2); fits("back again")
+end)
+
 ct.test("windows come back where they were after a reload", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ns.UI.Open("route"); ns.OpenSettings("home")
