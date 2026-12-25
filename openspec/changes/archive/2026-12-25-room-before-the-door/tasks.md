@@ -1,0 +1,5 @@
+- [x] Count the places a visit needs
+- [x] Make room before entering
+- [x] Closed zones
+- [x] A benchmark with a tight log
+- [x] Tests and guardrails

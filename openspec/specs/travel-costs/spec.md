@@ -16,6 +16,13 @@ Travel time SHALL consider distance at the character's own speed, discovered fli
 - **WHEN** boats and zeppelins are off in settings
 - **THEN** no step uses one
 
+### Requirement: Closed zones are left by their road
+Mount Hyjal SHALL be reached on foot only through Darkwhisper Gorge, and Winterspring only through Timbermaw Hold.
+
+#### Scenario: Out of Mount Hyjal
+- **WHEN** the player is in Mount Hyjal, knows the flight point of Tainted Foothills and the next stop is in the Eastern Kingdoms
+- **THEN** the route starts at that flight master, not at the one in Felwood
+
 ### Requirement: Known flight points are used
 The addon SHALL learn the character's flight points of a continent when a flight map opens there. At level 60 it SHALL count the points of a continent without a recorded one as known. Below level 60 it SHALL use only recorded points, and SHALL say how to fix it when there are none.
 

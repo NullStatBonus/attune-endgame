@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0
+
+- New: **room before the door.** With **Shortest route** a dungeon comes next only when your quest log has a free place for every quest that starts inside. Otherwise the route makes room first, and another dungeon that finishes quests you carry can be the way to do it. The Route tab says how many places are missing, and how many quests off your route you could drop instead.
+- In Mount Hyjal the route uses the flight master there. It no longer leads over the mountains to Felwood, and no longer rides from Winterspring straight to Azshara.
+
 ## 0.17.2
 
 - A flight that is not the planned one no longer counts as a finished step. The tracker shows the way on from where it lands.

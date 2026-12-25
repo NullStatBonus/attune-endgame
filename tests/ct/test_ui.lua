@@ -1320,10 +1320,18 @@ ct.test("making room is announced with the numbers of the game", { failOnError =
     ns.Words.Spare = spare; U.window.Refresh()
     ctx.ok(not U.room.frame:IsShown(), "full of quests of the route: nothing to say")
     U.window.Close()
-    route.log, route.clearing, route.over = { have = 39, max = 40 }, true, nil
+    route.log, route.clearing, route.over = { have = 39, max = 40 }, { free = 2 }, nil
     U.Refresh(); U.Open("route"); ctx.advance(0.2)
     ctx.ok(U.hud.note:GetText():find("Making room in your quest log: 39 of 40.", 1, true), U.hud.note:GetText())
     ctx.ok(U.room.message:GetText():find("Quest log: 39 of 40", 1, true) and U.room.message:GetText():find("until 2 places are free", 1, true), U.room.message:GetText())
+    -- For a dungeon: how many places, for which one, and what dropping quests would do.
+    route.clearing = { free = 4, name = "Lower Blackrock Spire" }
+    ns.Words.Spare = function() return { {}, {}, {} } end
+    U.window.Refresh()
+    ctx.ok(U.room.message:GetText():find("until 4 places are free for the quests in Lower Blackrock Spire. Dropping 3 quests that are not on your route", 1, true), U.room.message:GetText())
+    ns.Words.Spare = function() return { {}, {} } end; U.window.Refresh()
+    ctx.ok(not U.room.message:GetText():find("Dropping", 1, true), "too few to drop: " .. U.room.message:GetText())
+    ns.Words.Spare = spare
 end)
 
 ct.test("the quest log warning counts as the game does, and goes away", { failOnError = true }, function(ctx)
