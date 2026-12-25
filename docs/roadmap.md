@@ -6,11 +6,9 @@
 
 The intro with personas and the flight map reminder are done (#34), and so are preparing for any dungeon (#56) and the notes on when to bring others (#58).
 
-## Backlog
-- **Classic Era release.** Needs an Attune version for Era, Era travel data and a test in the live game (#6).
-
-## Known gap
-- Skycutters to Zephras Isle are not routed until each faction's access is confirmed in game.
+## Deferred
+- **Naxxramas materials and gold.** Waits until Naxxramas is available in WoW Forever (#48).
+- **Classic Era release.** WoW Forever comes first. Needs an Attune version for Era, Era travel data and a test in the live game (#6).
 
 ## Ideas, not planned
 - Quest times: no good source is known (#10).

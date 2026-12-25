@@ -29,7 +29,7 @@ NAMES = {(293, 0): "Rut'theran Village", (293, 1): "Auberdine", (301, 0): "Grom'
          (303, 0): "Feathermoon Stronghold", (303, 1): "The Forgotten Coast",
          (11167, 0): "Menethil Harbor", (11167, 1): "Southshore", (11167, 2): "Auberdine"}
 # 295 is the old Menethil route and 436 is not a player transport. 11398 (Dalaran) and 11457 (Mulgore) are the
-# skycutters to Zephras Isle: who may board them is not confirmed in game yet.
+# skycutters to Zephras Isle, a starting zone: left out on purpose (#5).
 KNOWN_UNUSED = {295, 436, 11398, 11457}
 
 

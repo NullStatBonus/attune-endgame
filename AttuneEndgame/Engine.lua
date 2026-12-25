@@ -225,10 +225,12 @@ local function follow()
     if A.onTaxi() then
         if not E.flying then return end
         -- A trip that began in the air is made anew: its way on may come from a plan older than the flight.
-        if stop and old and old.key == stop.key and old.legs[1] ~= E.flying then trip = old
+        if stop and old and old.key == stop.key and old.legs[1] ~= E.flying and old.air ~= E.flying then trip = old
         elseif stop and stop.legs then
             -- Another stop was chosen in flight. The flight itself does not change.
-            trip = { key = stop.key, legs = { E.flying }, now = char().flight and 2 or 1, since = A.now() }
+            -- One that is not of the trip is no step of it: nothing is ticked, and the way begins where it lands.
+            local other = E.flying.other
+            trip = { key = stop.key, legs = { not other and E.flying or nil }, now = not other and char().flight and 2 or 1, since = A.now(), air = E.flying }
             for _, leg in ipairs(stop.legs) do trip.legs[#trip.legs + 1] = leg end
         end
     else trip = stop and stop.legs and ns.Travel.Follow(old, stop.key, stop.legs, A.now(), E.last) or nil end
@@ -267,13 +269,14 @@ local function takeOff()
             local leg = trip.legs[i]
             if leg.kind == "fly" and leg.name == n[5] then
                 E.flying, trip.now, trip.since, trip.met = leg, i + 1, A.now(), nil
+                chosen.planned = true -- a reload in the air forgets the trip
                 log("flight: as planned")
                 measure(); E.Aim(); changed()
                 if E.running then E.Refresh("flight") end -- that plan still starts from the ground
                 return
             elseif leg.kind ~= "walk" then break end
         end
-        E.flying, E.trip = { kind = "fly", name = n[5], at = n, secs = 0 }, nil
+        E.flying, E.trip = { kind = "fly", name = n[5], at = n, secs = 0, other = not chosen.planned }, nil
         log("flight: another one, planning from where it lands")
         E.Refresh("flight")
         return

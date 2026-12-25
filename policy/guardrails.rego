@@ -96,6 +96,8 @@ lessons := {
 	"#56 not attuned is not ready": "an attunement holds the player up, a key that one in the group can have does not",
 	"#54 the right flight is done at takeoff": "the right flight is ticked at takeoff",
 	"#54 another flight changes the directions": "another flight than the planned one leads on from where it lands",
+	"#71 a reload keeps the planned flight": "the planned flight stays ticked after a reload in the air",
+	"#71 a wrong flight is no finished step": "another flight than the planned one leads on from where it lands",
 	"#54 an older plan does not win": "a plan from before the takeoff does not give the way on",
 	"#54 a reload in the air forgets nothing": "a flight is followed after a reload, and an unknown or missed one says nothing",
 	"#3 known times are not measured again": "flights and ships take as long as others clocked them",

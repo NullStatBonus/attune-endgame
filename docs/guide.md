@@ -57,7 +57,7 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 - **Estimates, not proofs.** The route order is a good estimate, not a proven shortest path. Totals are travel time only. How long quests take is not known, so the addon shows no time for them.
 - **Quests in the right order.** The route knows which quest must be handed in before another is offered, also where Attune leaves it out, and adds missing ones. A quest that only points you to another is mentioned in the step.
 - **Automatic updates.** The route plans again when you change zone, complete or pick up quests, change items, level up, gain reputation, learn flight points, bind your hearthstone, or move far enough from where it was planned. Short moves refresh only the travel times without reordering stops.
-- **In flight.** The planned flight is checked off when you take off, and the tracker shows what to do after landing. When you fly somewhere else, the route is worked out again from where that flight lands. At a dock or at sea, the boat stays the current step.
+- **In flight.** The planned flight is checked off when you take off, and the tracker shows what to do after landing. When you fly somewhere else, nothing is checked off, and the route is worked out again from where that flight lands. At a dock or at sea, the boat stays the current step.
 - **Stable and combat-safe.** To avoid flickering, the current stop stays first after automatic updates unless another order is clearly better. Planning runs in small slices across frames and waits during combat unless you make a direct change yourself.
 
 ---

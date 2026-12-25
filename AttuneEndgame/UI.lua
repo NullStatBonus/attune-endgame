@@ -358,11 +358,11 @@ local function opened()
     return route.stops[1], 1
 end
 
--- Whether the quest log needs room now or at a later stop, or is full of quests the route does not need.
+-- Whether the quest log needs room now or at a later stop, or is nearly full and holds quests the route does not need.
 function U.Crowded()
     if U.demo or U.Message() or not E.route then return false end
     local log = E.route.log
-    return W.Full(E.route) ~= nil or log ~= nil and log.max ~= nil and log.have >= log.max and #W.Spare() > 0
+    return W.Full(E.route) ~= nil or log ~= nil and log.max ~= nil and log.max - log.have < ns.Route.ROOM and #W.Spare() > 0
 end
 
 local function routeRows()
