@@ -1,7 +1,7 @@
 -- luajit tests/run.lua: the plain Lua modules, no game needed.
 local dir = "AttuneEndgame/"
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", "Route", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", "Route", "Runs", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
 local fix = dofile("tests/fixture.lua")
 local T, C, R = ns.Travel, ns.Chains, ns.Route
 local passed, failed = 0, 0
@@ -280,6 +280,12 @@ test("the only way on foot between north and south is through Blackrock Mountain
     -- The dungeons inside can be reached from both sides.
     for _, from in ipairs { thorium, vigil } do assert(foot.Cost(from, { 0, -7523, -1233 }, foot.State()) < math.huge) end
 end)
+test("a portal leads from Rut'theran Village up to Darnassus", function()
+    local foot = T.New { faction = "Alliance", known = {} }
+    local village, enclave = ns.TravelData.nodes[27], T.ToWorld(1457, 0.354, 0.084)
+    local up = foot.Cost(village, enclave, foot.State())
+    assert(up < 0.5 * T.Distance(village, enclave) * T.WIND / 11.2, "not ridden: " .. up); eq(math.floor(foot.Cost(enclave, village, foot.State())), math.floor(up))
+end)
 test("nobody rides over the mountains around Mount Hyjal and Winterspring", function()
     local n, foothills, everlook = ns.TravelData.nodes, 3242, 52
     eq(T.Region(n[559]), "hyjal"); eq(T.Region(n[foothills]), "hyjal"); eq(T.Region(n[everlook]), "winterspring")
@@ -547,6 +553,58 @@ test("a dungeon is entered with room for every quest that starts inside", functi
     eq(r.stops[1].place.instance and r.stops[1].place.instance.key, "brd", "inside, with the goal put first")
     -- Whoever is inside already is not sent out again.
     r = go(38, false, { inside = 230, start = r.stops[1].place.at }); eq(r.stops[1].place.instance and r.stops[1].place.instance.key, "brd")
+end)
+test("the next dungeon is the one that saves a visit", function()
+    local function row(id, kind, where, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    -- One thing to do inside at once, another after a hand-in outside. The prepared order goes in twice.
+    local rows = { row(10, "Pick Up", "Blackrock Depths", 2001), row(20, "Pick Up", "Burning Steppes", 1001), row(30, "Turn In", "Burning Steppes", 1001, "20"),
+        row(40, "Pick Up", "Blackrock Depths", 2002, "30"), { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10&40", STAGE = "60" } }
+    local g = goals({ brd = true }, nil, { data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = rows } })
+    local travel = T.New { faction = "Alliance", known = all }
+    local o = { goals = g, done = {}, start = SW, travel = travel, order = R.Order("P2001 P1001 T1001 P2002"), log = { have = 0, max = 40 }, onQuest = function() return false end, before = { "in:brd" } }
+    local X = ns.Runs
+    local c = X.Compare(o)
+    eq(c.base.all, 2, "the usual route goes in twice"); eq(c.best.all, 1); eq(c.best.run.full, true); eq(c.best.key, "in:brd"); eq(c.best.stops, 2)
+    local where, n = X.More(c.base, c.best); eq(where, "Blackrock Depths"); eq(n, 2); eq(X.More(c.best, c.base), nil)
+    local visits = X.Visits(c.base, g); eq(visits[1].n, 2); eq(visits[1].after[2].ref, 1001); eq(visits[1].after[2].type, "Turn In")
+    -- The route follows it, and planning again on the way keeps it.
+    o.run, o.before = c.best.run, nil
+    local r = R.Build(o); eq(r.stops[1].place.instance, nil); eq(r.stops[3].place.instance.key, "brd"); eq(#r.stops, 3)
+    eq(X.Compare(o, c.best.run).best.run.full, true, "what leads stays")
+    -- A visit less is not worth any amount of travel.
+    local old = X.RUN; X.RUN = -1e6
+    eq(X.Compare(o).best.all, 2); X.RUN = old
+    -- A dungeon that is done with does not hold the route up.
+    o.run = { key = "in:none", full = true }; assert(#R.Build(o).stops > 0)
+    o.order = nil; eq(X.Compare(o), nil, "only with a prepared order")
+end)
+test("nobody leaves a dungeon with something open there", function()
+    local function row(id, kind, where, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    local rows = { row(10, "Pick Up", "Blackrock Depths", 2001), row(20, "Pick Up", "Burning Steppes", 1001), row(30, "Turn In", "Burning Steppes", 1001, "20"),
+        row(40, "Pick Up", "Blackrock Depths", 2002), { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10&30&40", STAGE = "60" } }
+    local g = goals({ brd = true }, nil, { data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = rows } })
+    local r = build(g, nil, { start = SW, order = R.Order("P2001 P1001 T1001 P2002"), log = { have = 0, max = 40 }, onQuest = function() return false end })
+    eq(r.stops[2].place.instance.key, "brd"); eq(#r.stops[2].steps, 2, "both quests at once"); eq(#r.stops, 3)
+end)
+test("a chosen dungeon does not lead out of the one the player is in", function()
+    local function row(attune, id, where, ref) return { ID_ATTUNE = attune, ID = tostring(id), TYPE = "Pick Up", STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = "0", STAGE = tostring(id) } end
+    local rows = {}
+    for i, d in ipairs { { "390", "Blackrock Depths", 2001 }, { "410", "Scholomance", 3001 } } do
+        rows[#rows + 1] = row(d[1], 10, d[2], d[3])
+        rows[#rows + 1] = { ID_ATTUNE = d[1], ID = "20", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10", STAGE = "20" }
+    end
+    local g = goals({ brd = true, scholo = true }, nil, { data = { attunes = { { ID = "390" }, { ID = "410" } }, questGivers = fix.data.questGivers, steps = rows } })
+    local o = { start = SW, order = R.Order("P3001 P2001"), run = { key = "in:brd" }, log = { have = 0, max = 40 }, onQuest = function() return false end }
+    eq(build(g, nil, o).stops[1].key, "in:brd", "the chosen one first")
+    local map; for _, e in ipairs(ns.Instances) do if e.key == "scholo" then map = e.map end end
+    o.inside = map; eq(build(g, nil, o).stops[1].key, "in:scholo", "inside another one: finish here")
+end)
+test("a comparison survives a teleport that comes in between", function()
+    local travel = T.New { faction = "Alliance", known = all }
+    local state = travel.State()
+    travel.teleports = { { item = 6948, cast = 10, cooldown = 3600, ready = 0, at = { 0, -4821, -1155 }, name = "x" } }
+    assert(travel.Cost({ 1, 1600, -4400 }, { 0, -4821, -1155 }, state) > 60, "a state keeps the teleports it began with")
+    travel.Go({ 1, 1600, -4400 }, { 0, -4821, -1155 }, state)
 end)
 test("outside only and inside only", function()
     local g = goals({ ony = true, lbrs = true, brd = true }, fix.quests)

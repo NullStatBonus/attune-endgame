@@ -1,0 +1,5 @@
+- [x] Compare every dungeon that can come next
+- [x] Finish a dungeon before leaving it
+- [x] The box on the Route tab, and the player's own choice
+- [x] The portal to Darnassus
+- [x] Tests, guardrails and the benchmark

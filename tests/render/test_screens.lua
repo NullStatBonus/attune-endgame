@@ -64,6 +64,14 @@ ct.test("screens", {}, function(ctx)
     ns.Settings.Set("show.raid-quests", false); ns.Settings.Set("tracker.background-opacity", 45); ns.UI.Open("route"); ctx.advance(3); ctx.capture("window-filtered")
     ns.Settings.Set("theme", "frostguard"); ctx.advance(2); ctx.capture("window-theme")
     ns.Settings.Set("theme", "black"); ns.Settings.Set("show.raid-quests", true); ns.Settings.Set("tracker.background-opacity", 80); ctx.advance(2)
+    -- The next dungeon, with invented numbers.
+    local function pick(key, name, all, secs, stops, quests, by) by = by or {}; return { key = key, name = name, all = all, secs = secs, stops = stops, quests = quests, by = by, names = { a = "Sample Depths" }, visits = { { key = "a", name = "Sample Depths", n = 2, after = { [2] = { type = "Turn In", ref = 1001, same = "x" } } }, { key = "b", name = "Sample Spire", n = 1, after = {} } } } end
+    local best, base = pick("in:a", "Sample Hall", 5, 9000, 5, 3, { a = 2 }), pick("in:b", "Sample Depths", 6, 8000, 0, 2, { a = 3 })
+    ns.Engine.next = { sign = "x", log = { have = 39, max = 40 }, best = best, base = base, now = best, list = { best, base, pick("in:c", "Sample Spire", 5, 12000, 1, 1, { a = 2 }) }, no = { { key = "in:d", name = "Sample Terrace", need = 4 } } }
+    ns.Engine.route.log = { have = 39, max = 40 }
+    ns.UI.Open("route"); ctx.advance(0.1); ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("next-closed")
+    ns.UI.choices = true; ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("next-open")
+    ns.Engine.next.now, ns.UI.choices = base, nil; ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("next-chosen"); ns.Engine.next = nil
     ns.UI.window.Close()
     for _, page in ipairs({ "home", "navigation", "appearance", "advanced", "profiles", "about" }) do ns.OpenSettings(page); ctx.advance(0.2); ctx.capture("settings-" .. page) end
 end)

@@ -233,6 +233,37 @@ function W.For(stop, step)
     return out
 end
 
+-- The next dungeon --------------------------------------------------------------------------------------------
+local SAVES = { [2] = L["Saves a second visit to %s."], [3] = L["Saves a third visit to %s."], [4] = L["Saves a fourth visit to %s."] }
+local NEEDS = { [2] = L["Needs a second visit to %s."], [3] = L["Needs a third visit to %s."], [4] = L["Needs a fourth visit to %s."] }
+-- Why a dungeon should come next, or what it costs to go there instead of the best one. Visits and travel are compared, never as times.
+function W.Why(v, all)
+    local best, base, out = all.best, all.base, {}
+    if v == best then
+        local fewest = true
+        for _, x in ipairs(all.list) do if x.all < v.all then fewest = false end end
+        local where, n = ns.Runs.More(base, v)
+        if v ~= base and where and v.all < base.all then out[1] = (SAVES[n] or L["Saves another visit to %s."]):format(where)
+        elseif not fewest then out[1] = L["Fewer dungeon visits would cost much more travel."]
+        else out[1] = L["No other choice needs fewer dungeon visits."] end
+    else
+        local where, n = ns.Runs.More(v, best)
+        if v.all > best.all and where then out[1] = (NEEDS[n] or L["Needs another visit to %s."]):format(where)
+        elseif v.all < best.all then out[1] = L["Fewer dungeon visits, but much more travel."]
+        else
+            local more = v.secs - best.secs
+            out[1] = L["As many dungeon visits."] .. " " .. (math.abs(more) < best.secs * ns.Runs.SAME and L["About the same travel."] or more > 0 and L["More travel."] or L["Less travel."])
+        end
+    end
+    out[#out + 1] = (v.lack or 0) > 0 and (v.lack == 1 and L["Drop 1 quest first."] or L["Drop %d quests first."]:format(v.lack)) or v.stops == 0 and L["You can go now."] or v.stops == 1 and L["1 stop first."] or L["%d stops first."]:format(v.stops)
+    if v.quests > 0 then out[#out + 1] = v.quests == 1 and L["Finishes 1 quest."] or L["Finishes %d quests."]:format(v.quests) end
+    return table.concat(out, " ")
+end
+function W.NotYet(no, log)
+    local free = math.max(0, log.max - log.have)
+    return L["Not yet: needs %d free places in your quest log, you have %d."]:format(no.need, free)
+end
+
 -- Room in the quest log: one sentence for the tracker, one for the route window. nil while there is enough.
 function W.Full(route)
     local stop, log = route.over, route.log

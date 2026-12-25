@@ -9,6 +9,7 @@ T.FLY, T.SAIL = 30, 30
 T.DOCK = 23 -- seconds a ship loses at each dock, slowing down and speeding up
 T.WIND = 1.25 -- roads are longer than a straight line
 T.TRAM = { { 0, -8346, 514, "Stormwind" }, { 0, -4840, -1330, "Ironforge" }, ride = 75, wait = 60 }
+T.TREE, T.PORTAL = 8900, { { 1, 8786, 967 }, { 1, 9945, 2617 } } -- what lies south of TREE is Rut'theran Village; both ends of its portal to Darnassus
 -- What a teleport must save: a twelfth of its cooldown, so that a small gain now does not cost a big one later.
 function T.Worth(cooldown) return cooldown > 0 and math.max(60, math.min(300, cooldown / 12)) or 0 end
 local INF = math.huge
@@ -186,7 +187,14 @@ function T.New(o)
     local function link(a, b, kind, secs) edges[a][#edges[a] + 1] = { b, secs, kind } end
     local function walk(a, b)
         local from, to = a.region or T.Region(a), b.region or T.Region(b)
-        if from == to then return T.Distance(a, b) * T.WIND / speed end
+        if from == to then
+            -- Rut'theran Village lies below the tree: a portal leads up to Darnassus.
+            if from == "teldrassil" and (a[2] < T.TREE) ~= (b[2] < T.TREE) then
+                local low, high = a[2] < T.TREE and a or b, a[2] < T.TREE and b or a
+                return (T.Distance(low, T.PORTAL[1]) + T.Distance(T.PORTAL[2], high)) * T.WIND / speed
+            end
+            return T.Distance(a, b) * T.WIND / speed
+        end
         if a[1] ~= b[1] then return INF end
         local best = INF
         for _, g in ipairs(gates) do
@@ -294,7 +302,7 @@ function T.New(o)
 
     -- state: { clock, ready = { [teleport] = clock time it can be used } }. Teleport cooldowns run down along the route.
     function self.State()
-        local s = { clock = 0, ready = {} }
+        local s = { clock = 0, ready = {}, teleports = self.teleports } -- its own list: a comparison goes on while the player's teleports change
         for i, t in ipairs(self.teleports) do s.ready[i] = t.ready or 0 end
         return s
     end
@@ -303,7 +311,7 @@ function T.New(o)
     function self.Cost(p, q, state)
         local best = ground(p, q)
         local use
-        for i, t in ipairs(self.teleports) do
+        for i, t in ipairs(state and state.teleports or self.teleports) do
             local wait = state and math.max(0, state.ready[i] - state.clock) or t.ready or 0
             local secs = wait + t.cast + (ground(t.at, q))
             if secs + T.Worth(t.cooldown) < best then best, use = secs, i end
@@ -315,7 +323,7 @@ function T.New(o)
     function self.Go(p, q, state)
         local secs, use = self.Cost(p, q, state)
         if use then
-            local t = self.teleports[use]
+            local t = state.teleports[use]
             state.ready[use] = math.max(state.clock, state.ready[use]) + t.cast + t.cooldown
         end
         state.clock = state.clock + secs
@@ -326,7 +334,7 @@ function T.New(o)
     function self.Legs(p, q, name, state)
         local _, use = self.Cost(p, q, state)
         if not use then return legs(p, q, name) end
-        local t, out = self.teleports[use], {}
+        local t, out = (state and state.teleports or self.teleports)[use], {}
         local wait = state and math.max(0, state.ready[use] - state.clock) or t.ready or 0
         if wait > 0 then out[1] = { kind = "wait", name = t.name, tool = t.tool, at = p, secs = wait, item = t.item, spell = t.spell } end
         out[#out + 1] = { kind = "teleport", name = t.name, tool = t.tool, at = t.at, secs = t.cast, item = t.item, spell = t.spell }

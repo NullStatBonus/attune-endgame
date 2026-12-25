@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.1
+
+- A window can no longer grow larger than the screen. One that did, and could not be made smaller, fits again when it opens.
+
+## 0.19.0
+
+- New: **best next dungeon.** With **Shortest route** the addon plays the rest of your route once for every dungeon that can come next. The Route tab names the best one and says why, for example that it saves a third visit to a dungeon. **Other choices** shows what the others cost and how often each dungeon is still needed. Choose one and the route leads there, until you leave it.
+- Everything that is open in a dungeon is planned in one visit. The route could leave with something still to do there.
+- The way to Darnassus uses the portal from Rut'theran Village. It was counted as a long ride.
+
 ## 0.18.0
 
 - New: **room before the door.** With **Shortest route** a dungeon comes next only when your quest log has a free place for every quest that starts inside. Otherwise the route makes room first, and another dungeon that finishes quests you carry can be the way to do it. The Route tab says how many places are missing, and how many quests off your route you could drop instead.

@@ -28,7 +28,7 @@ def toc(client):
 
 
 lua = {str(p.relative_to(ADDON)): p.read_text() for p in ADDON.rglob("*.lua") if "Libs" not in p.parts}
-PLANNER = ("Travel.lua", "Chains.lua", "Route.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Instances.lua", "Data/Orders.lua")
+PLANNER = ("Travel.lua", "Chains.lua", "Route.lua", "Runs.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Instances.lua", "Data/Orders.lua")
 planner_hash = hashlib.sha256("".join(lua[f] for f in PLANNER).encode()).hexdigest()
 if sys.argv[1:2] == ["stamp"]:
     print(json.dumps({"planner": planner_hash, "attune": intake.fingerprint(sys.argv[2])}))

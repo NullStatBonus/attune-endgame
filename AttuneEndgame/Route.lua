@@ -55,7 +55,7 @@ end
 
 -- Instructions and times for the stops in their order, from a place.
 -- stop.road and route.seconds are travel alone: how long quests and unknown runs take is a guess, good enough to choose an order and no more.
-function R.Time(route, travel, start, budget)
+function R.Time(route, travel, start, budget, pause)
     local state, at, road = travel.State(), start, 0
     for i, stop in ipairs(route.stops) do
         stop.number = i
@@ -68,6 +68,7 @@ function R.Time(route, travel, start, budget)
         road = road + stop.travel
         stop.road = road
         at = stop.place.at
+        if pause then pause() end
     end
     route.seconds = road
     R.Fit(route, budget)
@@ -502,6 +503,8 @@ function R.Build(o)
         local out, force, clearing = route.stops, false, o.clearing
         -- shut: dungeons that wait for free places. goal_room: how many places are cleared, and for which dungeon. let: entered all the same, as nothing can be handed in.
         local shut, goal_room, room_for, let = {}, R.ROOM, nil, {}
+        local run = o.run -- { key, full }: this dungeon comes first; full: after everything outside that leads into it
+        route.need = run and room and entry(done, run.key) or nil
         -- The dungeon the last plan made room for, when it still needs more than there is.
         local wait = room and type(clearing) == "table" and clearing.key
         if wait then
@@ -580,7 +583,7 @@ function R.Build(o)
                     local p, r = s.place, rank[s.id]
                     local a = repeated[s.id]
                     if a then r = a[math.min(a.next, #a)] end
-                    if p and p.at and not (shut[p.key] and not (o.inside and p.instance.map == o.inside)) and not s.shut and s.type ~= "Attune" and not Chains.GATE[s.type]
+                    if p and p.at and not (shut[p.key] and not (o.inside and p.instance.map == o.inside)) and not (run and p.instance and p.key ~= run.key and p.instance.map ~= o.inside and not (lead and lead.place.key == p.key)) and not s.shut and s.type ~= "Attune" and not Chains.GATE[s.type]
                         and not skipped(s) and not (o.hide and o.hide(s)) then
                         local need = (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref)
                         local tier = o.pin and g.key == o.pin and 0 or #out == 0 and current == p.key and 1 or 2
@@ -608,6 +611,12 @@ function R.Build(o)
                             -- Not while a dungeon waits for the room.
                             elseif out[#out] and out[#out].key == p.key and not (need and next(shut)) then tier = 1.4 end
                         end
+                        if run and tier == 2 then
+                            if p.key == run.key then tier = 1.8 -- also while there: run ends with the last open step
+                            elseif run.full and feeds[s.id] and feeds[s.id][run.key] then tier = 1.7 end
+                        end
+                        -- Nobody leaves a dungeon with something open there: that would be one more run.
+                        if p.instance and out[#out] and out[#out].key == p.key and not (need and next(shut)) then tier = tier == 0 and -0.5 or tier == 2 and 1.3 or tier end
                         -- Whoever is inside does what is to do there.
                         if #out == 0 and o.inside and p.instance and p.instance.map == o.inside and tier > 0.4 then tier = 0.4 end
                         -- A goal put first waits as well when its dungeon has no room.
@@ -647,12 +656,14 @@ function R.Build(o)
             elseif not best and next(shut) then
                 for k in pairs(shut) do let[k] = load end
                 shut, goal_room, room_for = {}, R.ROOM, nil
+            elseif not best and run then run = nil -- nothing leads into the chosen dungeon any more
             elseif not best and noRoom and not force then force = true
             elseif not best then route.stranded = far; break
             else
             force = false
             local last = out[#out]
-            if #out >= R.STOPS and best.place.key ~= last.key then route.more = true; break end
+            if #out >= (o.stops or R.STOPS) and best.place.key ~= last.key then route.more = true; break end
+            if run and best.place.key == run.key then run = nil end
             local stop = open(done, ids)[1]
             local q, kind = best.ref, best.type
             local take = kind == "Pick Up" and not onQuest(q)
@@ -708,6 +719,7 @@ function R.Build(o)
                 load = load + stop.net
                 secs = secs + o.travel.Go(at, stop.place.at, state)
                 state.clock, at = state.clock + stop.work, stop.place.at
+                if n % 16 == 0 then pause() end
             end
             return secs, over
         end
@@ -734,7 +746,7 @@ function R.Build(o)
         end
         route.hidden = 0
         for _ in pairs(hidden) do route.hidden = route.hidden + 1 end
-        R.Time(route, o.travel, o.start, o.budget)
+        R.Time(route, o.travel, o.start, o.budget, pause)
         return route
     end
     if type(o.order) == "table" and #o.order > 0 then
@@ -948,6 +960,6 @@ function R.Build(o)
     local count_hidden = 0
     for _ in pairs(hidden) do count_hidden = count_hidden + 1 end
     local route = { stops = order, blocked = blocked, stranded = stranded, more = more, pinned = pinned(list), log = o.log, hidden = count_hidden, held = held }
-    R.Time(route, o.travel, o.start, o.budget)
+    R.Time(route, o.travel, o.start, o.budget, pause)
     return route
 end
