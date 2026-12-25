@@ -80,7 +80,7 @@ The planner compares walking or riding at your character's speed, discovered fli
 The on-screen tracker shows the current stop so you do not have to keep the full window open.
 
 - **What it shows.** It displays the numbered stop title, location (with coordinates when exact), which dungeons or raids the stop is for, estimated travel time (and your own run time for a dungeon, once three runs are measured), how many steps are done, the current step on a gold band, the step after it, the step count, and the next stop. Thin lines keep the stop, its steps, and what comes next apart. The Route tab names each finished step.
-- **Quick icons.** Click the key icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
+- **Buttons.** Click **Route** or the tracker itself to open the full route window, the gear to open settings, or the close button to close the tracker. It stays closed until you click **Show tracker** at the bottom of the Route tab. Your route and waypoint go on meanwhile.
 - **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your travel limit (with an **Add 1 hour** button).
 - **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.
 - **When to bring others.** A stop outside with an elite target says **Elite: bring help**. A dungeon or raid says **Needs a group**, and the tracker says so one stop ahead too. The tracker leaves these notes out while you are in a group. No note does not mean that you can do a step alone: the rank of some targets is not known.
@@ -91,7 +91,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 
 ## The route window
 
-Open the route window with `/aeg`, by clicking the minimap button, or by clicking the key icon on the tracker. The gear next to the close button opens the settings. It has five tabs, each with the same header: a title, a summary, and what you can change on that tab.
+Open the route window with `/aeg`, by clicking the minimap button, or by clicking **Route** on the tracker. The gear next to the close button opens the settings. It has five tabs, each with the same header: a title, a summary, and what you can change on that tab.
 
 ### Route
 

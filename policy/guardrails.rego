@@ -78,6 +78,7 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#66 a closed tracker stays closed and can come back": "the tracker closes with its button, stays closed, and comes back from the route window",
 	"#64 the parts of the tracker stay apart": "the tracker keeps the stop, its steps and what comes next apart",
 	"#15 a reputation is only earned when asked for": "a reputation the player wants to earn is a stop of its own, and opens what waits for it",
 	"#15 the number is the game's own": "a missing reputation says what helps, and becomes a stop when the player wants it",
@@ -98,7 +99,7 @@ lessons := {
 	"#3 one odd run changes little": "own times replace the estimate after three runs, and one odd run changes little",
 	"#3 breaks are not play": "a run goes on after a death or a reload, and breaks do not count",
 	"#7 a new time limit shows at once": "a time limit shows at once, also in combat",
-	"#9 the tracker names place and dungeon": "tracker and route name the place and the dungeon, and the map icon opens the route",
+	"#9 the tracker names place and dungeon": "tracker and route name the place and the dungeon, and Route opens the route",
 	"#11 accept, objectives and hand-in are separate places": "a quest with one step in Attune is accepted, done and handed in at three places",
 	"#11 steps of many quests are mixed": "steps of different quests are mixed when that saves travel",
 	"#11 the need decides the priority, not the place": "an attunement step inside a dungeon still counts as attunement",

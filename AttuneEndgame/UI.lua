@@ -110,7 +110,7 @@ end
 
 function U.Tracker()
     if U.hud then return U.hud end
-    local l = lib(17, "NewPanel", "NewControl", "ApplySurface", "FitPosition", "CapturePosition")
+    local l = lib(17, "NewPanel", "NewControl", "NewCloseButton", "ApplySurface", "FitPosition", "CapturePosition")
     if not l then return end
     local dress = ns.Dress {}
     local h, surface = l.NewPanel(UIParent, dress.rgb, dress.style)
@@ -123,7 +123,7 @@ function U.Tracker()
     h.name = label(h, "GameFontNormalSmall", 1, 0.82, 0); h.name:SetPoint("TOPLEFT", 10, -8); h.name:SetText(L["Attune Endgame"])
     h.first = label(h, "GameFontHighlightSmall", 1, 0.81, 0.48)
     h.bar = newBar(h)
-    h.clear = assert(l.NewControl(h, { kind = "button", title = "x", tip = L["No goal comes before the others"], width = 24, minWidth = 24, emphasis = "quiet", run = function() U.Choose(nil) end }))
+    h.clear = assert(l.NewControl(h, { kind = "button", title = L["Clear"], tip = L["No goal comes before the others"], width = 48, minWidth = 24, emphasis = "quiet", run = function() U.Choose(nil) end }))
     h.ready = label(h, "GameFontHighlightSmall", 1, 1, 1)
     h.title = label(h, "GameFontNormal", 1, 0.82, 0)
     h.where = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
@@ -141,9 +141,11 @@ function U.Tracker()
     for i = 1, 3 do h.dividers[i] = h:CreateTexture(nil, "ARTWORK"); h.dividers[i]:SetSize(280, 1) end
     h.note = label(h, "GameFontHighlightSmall", 1, 0.7, 0.28)
     h.gear = assert(l.NewControl(h, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = function() ns.OpenSettings("home") end }))
-    h.gear.frame:SetPoint("TOPRIGHT", -4, -4); h.gear.Refresh(24)
-    h.list = assert(l.NewControl(h, { kind = "icon", icon = ICON, width = 24, tip = L["Open the full route"], run = function() U.Open("route") end }))
-    h.list.frame:SetPoint("TOPRIGHT", -30, -4); h.list.Refresh(24)
+    h.gear.frame:SetPoint("TOPRIGHT", -30, -4); h.gear.Refresh(24)
+    -- Closed is the setting, so it stays closed. The route window brings it back.
+    h.close = assert(l.NewCloseButton(h, { onClose = function() ns.Settings.Set("tracker", false) end }))
+    h.list = assert(l.NewControl(h, { kind = "button", title = L["Route"], width = 52, minWidth = 24, emphasis = "quiet", tip = L["Open the full route"], run = function() U.Open("route") end }))
+    h.list.frame:SetPoint("TOPRIGHT", -56, -4); h.list.Refresh(52)
     h.more = assert(l.NewControl(h, { kind = "button", title = L["Add 1 hour"], width = 110, run = function() E.Budget((E.budget or 0) / 60 + 60) end }))
     return h
 end
@@ -274,10 +276,12 @@ function U.DrawTracker()
     local goal, p = U.First()
     if waiting then goal = nil end
     h.first:SetShown(goal ~= nil); h.bar:SetShown(goal ~= nil); h.clear.frame:SetShown(goal ~= nil)
+    h.close:SetShown(not U.moving)
     if goal then
-        h.first:ClearAllPoints(); h.first:SetPoint("TOPLEFT", 10, y); h.first:SetWidth(252)
+        y = y - 4 -- LibThatThat's buttons are 28 high: Clear starts below Route
+        h.first:ClearAllPoints(); h.first:SetPoint("TOPLEFT", 10, y); h.first:SetWidth(228)
         h.first:SetText(L["First: %s"]:format(W.Goal(goal.entry)) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") .. "\n" .. L["%d done · %d in your log · %d in all"]:format(p.done, p.log, p.all) .. " · " .. state(goal, p))
-        h.clear.Refresh(24); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -4, y + 4)
+        h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -4, y)
         y = y - h.first:GetStringHeight() - 4
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p)
         y = y - 14
@@ -992,6 +996,7 @@ local function render(body, width, _, height)
         end
         U.goals = assert(l.NewForm(body, goalItems(), function() U.window.Refresh() end, { headings = "rule" }))
         U.snooze = assert(l.NewControl(body, { kind = "button", title = L["Snooze..."], width = 110, disabled = function() if not chosen() then return L["Open a stop on the Route tab."] end end, run = snooze }))
+        U.show = assert(l.NewControl(body, { kind = "button", title = L["Show tracker"], width = 130, run = function() ns.Settings.Set("tracker", true) end }))
     end
     local screen = U.tab == "route" and U.picking and not U.demo and not U.Message() and "table" or U.tab
     U.tabs.Refresh(width)
@@ -1006,13 +1011,14 @@ local function render(body, width, _, height)
     end
     U.goals.frame:SetShown(screen == "goals"); U.gates:SetShown(screen == "goals")
     U.snooze.frame:SetShown(screen == "route")
+    U.show.frame:SetShown(screen == "route" and not profile().tracker)
     if screen == "goals" then
         U.goals.frame:ClearAllPoints(); U.goals.frame:SetPoint("TOPLEFT", 0, -y)
         y = y + U.goals.Refresh(width) + 10
         U.gates:ClearAllPoints(); U.gates:SetPoint("TOPLEFT", 0, -y); U.gates:SetWidth(width); U.gates:SetText(gateText())
         return y + U.gates:GetStringHeight() + 8
     end
-    -- Only the route has something at the bottom: Snooze.
+    -- Only the route has something at the bottom: Snooze, and Show tracker while it is closed.
     local room = math.max(140, (height or 420) - y - (screen == "route" and 40 or 4))
     if screen == "table" then
         U.goalTable.frame:ClearAllPoints(); U.goalTable.frame:SetPoint("TOPLEFT", 0, -y)
@@ -1025,6 +1031,7 @@ local function render(body, width, _, height)
     y = y + room
     if screen == "route" then
         U.snooze.Refresh(110); U.snooze.frame:ClearAllPoints(); U.snooze.frame:SetPoint("TOPRIGHT", 0, -y - 6)
+        U.show.Refresh(130); U.show.frame:ClearAllPoints(); U.show.frame:SetPoint("TOPLEFT", 0, -y - 6)
         y = y + 36
     end
     return y

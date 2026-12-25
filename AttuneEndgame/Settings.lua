@@ -129,7 +129,7 @@ local function personaNow()
     if not who then return L["None chosen. A persona sets up your route for how you play."] end
     return ns.Personas.Kept() and who.name or L["%s, changed by you"]:format(who.name)
 end
-function S.Status() return personaNow() .. goalsNow() .. flightsNow() .. ns.db.profile.order .. (ns.db.char.pin or "") end
+function S.Status() return personaNow() .. goalsNow() .. flightsNow() .. ns.db.profile.order .. (ns.db.char.pin or "") .. tostring(p().tracker) end
 local function live(text)
     return { create = function(parent)
         local f = CreateFrame("Frame", nil, parent)

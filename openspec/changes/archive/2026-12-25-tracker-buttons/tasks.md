@@ -1,0 +1,4 @@
+- [x] Mockup approved
+- [x] Close button and Show tracker
+- [x] Route and Clear
+- [x] Tests and guardrail

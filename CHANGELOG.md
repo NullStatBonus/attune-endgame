@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.0
+
+- New: **a close button on the tracker.** It stays closed until you click **Show tracker** in the route window or turn on **Show the tracker** in the settings.
+- **Route** opens the full route from the tracker, in place of the picture, and **Clear** takes the first goal back, in place of the small x.
+
 ## 0.15.0
 
 - The tracker is easier to read. Thin lines keep the stop, its steps and what comes next apart, details are indented, and finished steps are one line: **3 steps done**. The Route tab still names each finished step.
