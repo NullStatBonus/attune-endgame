@@ -392,6 +392,27 @@ function W.Status(goal, route, p)
 end
 
 local function goalOf(key) for _, g in ipairs(ns.Engine.goals or {}) do if g.key == key and #g.order > 0 then return g end end end
+-- Whether the player should bring others: "group" for a dungeon or a raid, "elite" for an elite outside. Nil says nothing: the rank may not be known.
+function W.Help(stop)
+    if stop.place.instance then return "group" end
+    for _, s in ipairs(stop.steps) do
+        local quest = (s.type == "Work" or s.type == "Quest") and s.ref or s.type == "Item" and not s.goods and s.quest
+        -- With a second place for one of its items, that is where the elites are.
+        local fetch = quest and ns.Needs[quest] and ns.Needs[quest].fetch
+        local strong = quest and ns.Quests[quest] and ns.Quests[quest].elite and (not fetch or s.ref == fetch[1])
+        if not ns.Engine.done[s.id] and (s.type == "Kill" and ns.Elites[s.ref] or strong) then return "elite" end
+    end
+end
+-- The same for the tracker, one stop ahead. Someone in a group needs no telling.
+function W.HelpNote(stop, next)
+    if A.groupSize() > 1 or not stop then return end
+    local here, kind = W.Help(stop), next and W.Help(next)
+    if here == "group" then return L["Needs a group"] end -- the way there is the time to find one
+    local ahead = kind == "group" and L["Next stop needs a group: %s"]:format(next.place.name) or nil
+    if here == "elite" then return L["Elite: bring help"] .. (ahead and "\n" .. ahead or "") end
+    return ahead or kind == "elite" and L["Next stop is elite: bring help"] or nil
+end
+
 -- What lets the player into a dungeon or a raid: { title, detail, have, own }. own: each player needs it. Otherwise one in the group is enough.
 function W.Access(entry)
     local E, out = ns.Engine, {}
@@ -425,12 +446,16 @@ function W.Prep(route, stop)
     for _, a in ipairs(access) do if a.own and not a.have then return text, L["Not attuned"], "wait", sheet end end
     if not stop.number and #sheet.run == 0 and entry.kind ~= "raid" then return L["Nothing left to do here"], L["Done"], "done", sheet end
     if not stop.number and #sheet.run == 0 and not (access[1] and access[1].own) then return L["Attune has no quests or attunement for this raid."], L["No quests known"], "none", sheet end
-    local left, lack, parts = 0, #W.Lack(sheet), {}
+    local left, lack, late, parts = 0, #W.Lack(sheet), #W.Lates(sheet, stop), {}
     for _, n in ipairs(sheet.collect) do if not W.Have(n) then left = left + 1 end end
+    left = left - late
     if yes and left == 0 then return text, L["Ready"], "ready", sheet end
     if left > 0 then parts[1] = left == 1 and L["1 quest to collect"] or L["%d quests to collect"]:format(left) end
     if lack > 0 then parts[#parts + 1] = lack == 1 and L["1 item to get"] or L["%d items to get"]:format(lack) end
+    if late > 0 then parts[#parts + 1] = late == 1 and L["1 quest not in time"] or L["%d quests not in time"]:format(late) end
     local short = table.concat(parts, ", ")
+    -- Nothing is left to do on the way there: say which quest it is.
+    if late > 0 and left == 0 and lack == 0 then return text, short, "wait", sheet end
     return L["Not ready: %s"]:format(short), short, "wait", sheet
 end
 
@@ -450,23 +475,35 @@ function W.Lack(sheet)
     end
     return out
 end
+-- Quests for this dungeon that the route takes only after this run, or not at all.
+function W.Lates(sheet, stop)
+    local out = {}
+    for _, n in ipairs(stop.number and sheet.collect or {}) do
+        if not n.done and not W.Have(n) and (not n.stop or n.stop > stop.number) then out[#out + 1] = n end
+    end
+    return out
+end
+function W.Late(n)
+    local quest = A.questName(n.step.ref) or L["a quest"]
+    return n.stop and L["Too early for %s: it starts at stop %d"]:format(quest, n.stop) or L["Without %s: it is not on your route"]:format(quest)
+end
 function W.Ready(route, stop)
     if not stop.place.instance or stop.lines then return end
     for _, a in ipairs(W.Access(stop.place.instance)) do if a.own and not a.have then return L["Not ready: you are not attuned yet"], false, 0 end end
-    local was, left, log, missed, got = kept[stop], 0, 0, 0, 0
+    local was, left, log, got = kept[stop], 0, 0, 0
     if not was or was.done ~= ns.Engine.done then was = { done = ns.Engine.done, sheet = W.Sheet(route, stop) }; kept[stop] = was end
     local sheet = was.sheet
     for _, n in ipairs(sheet.collect) do
         if W.Have(n) then
             got = got + 1
             if A.onQuest(n.step.ref) then log = log + 1 end
-        elseif n.done or not stop.number or n.stop and n.stop < stop.number then left = left + 1
-        else missed = missed + 1 end
+        elseif n.done or not stop.number or n.stop and n.stop <= stop.number then left = left + 1 end
     end
-    local lack = #W.Lack(sheet)
+    local lack, late = #W.Lack(sheet), W.Lates(sheet, stop)
     if left == 0 and lack > 0 then return lack == 1 and L["Get 1 more item before you enter"] or L["Get %d more items before you enter"]:format(lack), false, got end
     if left > 0 then return left == 1 and L["Collect 1 more quest before you enter"] or L["Collect %d more quests before you enter"]:format(left), false, got end
-    if missed > 0 then return missed == 1 and L["1 quest for this run would be missed"] or L["%d quests for this run would be missed"]:format(missed), false, got end
+    if #late == 1 then return W.Late(late[1]), false, got end
+    if #late > 0 then return L["%d quests are not in time for this run. See the Dungeon checklist."]:format(#late), false, got end
     if log > 0 then return log == 1 and L["Ready to enter: 1 quest in your log"] or L["Ready to enter: %d quests in your log"]:format(log), true, got end
     return L["Ready to enter: nothing to collect first"], true, got
 end

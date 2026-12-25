@@ -83,6 +83,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 - **Quick icons.** Click the key icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
 - **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your travel limit (with an **Add 1 hour** button).
 - **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.
+- **When to bring others.** A stop outside with an elite target says **Elite: bring help**. A dungeon or raid says **Needs a group**, and the tracker says so one stop ahead too. The tracker leaves these notes out while you are in a group. No note does not mean that you can do a step alone: the rank of some targets is not known.
 - **When a step is ticked.** As soon as you do it: opening the flight map ends the walk to the flight master, taking off ends the flight step, talking to the right person ends the walk to them, and a quest you take, finish or hand in is ticked at once.
 - **Toast notifications.** When enabled under **Settings > Home**, a short toast names the new next stop whenever it changes. Toasts never appear in combat.
 
@@ -111,11 +112,13 @@ A dungeon stop says **Ready to enter** when you have every quest you can collect
 Shows what is missing before you enter a dungeon or raid. Click its name in the header to choose any open one, also when it is not on your route. The menu says how ready you are for each. **Put this first on my route** puts its steps before all others, without changing your filters. While **Where** is set to outside only, that means its steps outside.
 
 - **Access.** The attunement of a raid: without it you are not ready. Also the Shadowforge Key, the Scholomance Key, and the Seal of Ascension for Upper Blackrock Spire. One person in the group with the key is enough, so a missing key is shown but does not hold you up.
-- **Collect first.** Quests outside the dungeon that you still need, and which stop collects each, or that it is not on your route.
+- **Collect first.** Quests outside the dungeon that you still need, and which stop collects each.
 - **Bring.** Items needed from outside the dungeon, also those to craft or buy.
 - **Inside.** Tasks to do inside the dungeon.
 - **Collected.** What you have already. Click it to see the list.
-- **Missed quests.** Warns if any needed quest is missing from the route before the dungeon stop.
+- **Starts after this run.** Quests your route only reaches after this run, with their stop. Go there first, or come back later.
+- **Not on your route.** Quests for this run that you snoozed or that no stop covers.
+- **Quests for a trade.** A quest that only a crafter is offered is listed only when you have that trade.
 - **Your party.** When you are in a group and party sharing is on, shows how many group members also need the dungeon and how many do not share their needs.
 
 ### Shopping list

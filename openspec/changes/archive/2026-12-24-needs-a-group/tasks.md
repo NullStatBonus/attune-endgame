@@ -1,0 +1,4 @@
+- [x] Mockup approved, with both notes at one place
+- [x] Ranks in the quest data
+- [x] Notes on the tracker and the Route tab
+- [x] Tests and guardrails

@@ -42,12 +42,12 @@ function P.Heard(_, prefix, text, _, sender)
 end
 
 function P.Roster()
-    local size = A.groupSize()
+    local size, was = A.groupSize(), P.size or 0
     -- Someone left: forget everyone. Each addon in the group answers this same event again.
-    if size < (P.size or 0) then P.others = {} end
+    if size < was then P.others = {} end
     P.size = size
-    if size < 2 then P.others, P.sent = {}, nil; return end
-    P.Share(true)
+    if size < 2 then P.others, P.sent = {}, nil else P.Share(true) end
+    if ns.UI and size ~= was then ns.UI.Refresh() end -- last, so that it shows the group as it is now
 end
 
 -- How many group members need a place, how many answered, and how many others there are.

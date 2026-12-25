@@ -204,6 +204,17 @@ test("a quest that only serves a raid that is not open is left out, with all tha
     bwl.open = false
     assert(again.steps["365-40"])
 end)
+test("a quest for a trade the player does not have is left out, with its kill and its item", function()
+    local function row(id, kind, ref, follows) return { ID_ATTUNE = "345", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "Lower Blackrock Spire", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    local data = { attunes = { { ID = "345" } }, questGivers = {}, steps = { row(5, "Level", 55), row(10, "Pick Up", 5306, "5"), row(20, "Kill", 9236, "10"), row(30, "Turn In", 5306, "20"),
+        row(60, "Pick Up", 4866, "5"), row(70, "Kill", 10596, "60"), row(80, "Turn In", 4866, "70"), row(90, "End", 0, "30&80") } }
+    local quests = { [5306] = ns.Quests[5306], [4866] = {} }
+    local g = goals({ lbrs = true }, nil, { data = data, quests = quests, shut = { [5306] = true } })[1]
+    for _, id in ipairs { 10, 20, 30 } do eq(g.steps["345-" .. id], nil, id) end
+    for _, id in ipairs { 60, 70, 80, 90 } do assert(g.steps["345-" .. id], id) end
+    assert(goals({ lbrs = true }, nil, { data = data, quests = quests })[1].steps["345-30"], "a weaponsmith keeps it")
+    eq(ns.Trades[5306], 9787)
+end)
 test("of two versions of a quest only the one that was taken is wanted", function()
     local function row(id, kind, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = "Stormwind City", ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
     local data = { attunes = { { ID = "390" } }, questGivers = {}, steps = { row(10, "Quest", 6403), row(20, "Quest", 99435), row(30, "Quest", 6501, "10|20"),
@@ -603,6 +614,11 @@ test("a current stop within a minute is not left for a more important one furthe
     local near = T.ToWorld(1428, 0.79, 0.60)
     local first = build(two, nil, { start = near, before = { "1428:0.8:0.6", "1428:0.3:0.3" }, current = "1428:0.8:0.6" })
     eq(first.stops[1].key, "1428:0.8:0.6")
+end)
+test("only quests with an elite target outside are marked, not deliveries, materials or a place near an elite", function()
+    for _, id in ipairs { 3527, 3906, 4182, 4262, 5342, 5344, 5803, 5804, 6135, 6136, 6582, 6583, 6584, 6585 } do eq(ns.Quests[id].elite, true, id) end
+    for _, id in ipairs { 1448, 5097, 5098, 5542, 6805, 9121 } do eq(ns.Quests[id].elite, nil, id) end
+    eq(ns.Elites[1852], true)
 end)
 test("a new stop near the way does not push out one that is almost reached", function()
     local g = errands { { goal = "brd", spots = { { 1428, 0.80, 0.60 } } }, { goal = "lbrs", spots = { { 1428, 0.74, 0.60 } } }, { goal = "brd", spots = { { 1428, 0.95, 0.60 } } } }

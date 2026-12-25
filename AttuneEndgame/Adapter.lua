@@ -39,6 +39,9 @@ function A.attuneKeys()
 end
 
 function A.questDone(id) return call("IsQuestFlaggedCompleted", from(C_QuestLog, "IsQuestFlaggedCompleted") or IsQuestFlaggedCompleted, id) end
+function A.knows(spell)
+    return (call("IsPlayerSpell", IsPlayerSpell, spell) or call("IsSpellKnown", IsSpellKnown, spell)) == true
+end
 function A.onQuest(id) return call("IsOnQuest", from(C_QuestLog, "IsOnQuest"), id) end
 -- Everything the quest asks for is done.
 function A.questReady(id)

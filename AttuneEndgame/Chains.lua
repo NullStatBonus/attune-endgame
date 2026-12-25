@@ -49,6 +49,7 @@ end
 
 -- o: data, lang, faction, class, entries, zones = { [localized zone name] = uiMapID }, places, entrances = { [instance map] = point },
 --    market = the place of an auction house, for crafted and bought items,
+--    shut = { [quest] = true } that this character is not offered,
 --    quests = ns.Quests, handins = { [quest] = point } learned from the player's own hand-ins
 -- Returns goals = { { key, entry, steps = { id = step }, order = { step, ... } } } with every step placed.
 function C.Read(o)
@@ -164,7 +165,8 @@ function C.Read(o)
         end
     end
 
-    local closed = {} -- quests that only serve a raid this client's game has not opened
+    local closed = {} -- quests that only serve a raid this client's game has not opened, or that this character is not offered
+    for ref in pairs(o.shut or {}) do closed[ref] = true end
     for _, entry in ipairs(o.entries) do
         for _, ref in ipairs(entry.open == false and entry.only or {}) do closed[ref] = true end
     end

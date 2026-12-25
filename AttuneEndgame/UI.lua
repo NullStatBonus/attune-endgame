@@ -47,9 +47,15 @@ function U.FlightNote()
     if not U.demo and not ns.db.char.flights and (A.level() or 0) < ns.Travel.MAX then return L["Flight points unknown. Open any flight master's map once. Riding times are shown until then."] end
 end
 
--- What the tracker adds below the step: a full quest log first, then missing flight points, then active filters.
-function U.TrackerNote()
-    if not U.demo and E.route and W.Full(E.route) then return amber((W.Full(E.route))) end
+-- What the tracker adds below the step: a full quest log and a stop that needs others first, then missing flight points, then active filters.
+function U.TrackerNote(stop, next)
+    local notes = {}
+    if not U.demo then
+        notes[1] = E.route and W.Full(E.route) or nil
+        if E.failed then notes[#notes + 1] = U.FlightNote() end -- an old route must never go unsaid
+        notes[#notes + 1] = W.HelpNote(stop, next)
+    end
+    if #notes > 0 then return amber(table.concat(notes, "\n")) end
     return U.FlightNote() or not U.demo and E.Filtered() and not ns.Personas.Kept() and dim(L["Your filters hide some steps."]) or nil
 end
 
@@ -225,7 +231,7 @@ function U.DrawTracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
     local title, where, now, after = U.Message()
-    local late, whom, ready, was, coming, step
+    local late, whom, ready, was, coming, step, here, ahead
     if title then
         now, where = where, nil
     else
@@ -234,6 +240,7 @@ function U.DrawTracker()
             if not s.beyond then if not stop then stop = s elseif not next then next = s end end
         end
         if stop then
+            here, ahead = stop, next
             local lines, _, at = W.Lines(stop, true)
             title = L["%d. %s"]:format(stop.number, W.Title(stop))
             where = L["%s · about %s away"]:format(W.Where(stop), W.Time(stop.travel))
@@ -268,7 +275,7 @@ function U.DrawTracker()
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p)
         y = y - 14
     end
-    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.ready, ready }, { h.whom, whom }, { h.was, was }, { h.now, now }, { h.next, coming }, { h.after, after }, { h.note, U.TrackerNote() } }) do
+    for _, pair in ipairs({ { h.title, title }, { h.where, where }, { h.ready, ready }, { h.whom, whom }, { h.was, was }, { h.now, now }, { h.next, coming }, { h.after, after }, { h.note, U.TrackerNote(here, ahead) } }) do
         local s, text = pair[1], pair[2]
         s:SetShown(text ~= nil)
         if text then
@@ -333,6 +340,8 @@ local function routeRows()
         local where, ready, yes = W.Where(stop), nil, nil
         if not U.demo then ready, yes = W.Ready(route, stop) end
         if ready then where = yes and green(ready) or amber(ready) end
+        local help = not U.demo and W.Help(stop)
+        if help then where = L["%s · %s"]:format(amber(help == "group" and L["Needs a group"] or L["Elite: bring help"]), where) end
         rows[#rows + 1] = { id = "s" .. i, title = paint(L["%d. %s"]:format(i, W.Title(stop))), detail = W.For(stop) and L["%s · %s"]:format(where, W.For(stop)) or where,
             trailing = (i == 1 and L["%s away"] or L["then %s travel"]):format(W.Time(stop.travel)),
             expand = { title = L["Show the steps"], expanded = open == i } }
@@ -418,7 +427,6 @@ local function sheetRows()
     U.sheet = called
     local sheet = W.Sheet(route, chosen)
     local function head(id, text) rows[#rows + 1] = { id = id, title = text, separator = true } end
-    if sheet.missed > 0 then rows[#rows + 1] = { id = "missed", title = amber(sheet.missed == 1 and L["1 quest would be missed on this route."] or L["%d quests would be missed on this route."]:format(sheet.missed)) } end
     -- What is missing comes first. What is there folds away at the end.
     local got = {}
     local function need(id, list, title)
@@ -444,7 +452,13 @@ local function sheetRows()
             rows[#rows + 1] = row
         end
     end
-    need("c", sheet.collect, L["Collect first"])
+    -- What this run comes too early for is not to be collected first.
+    local late, is, first, after, never = W.Lates(sheet, chosen), {}, {}, {}, {}
+    for _, n in ipairs(late) do is[n] = true; local to = n.stop and after or never; to[#to + 1] = n end
+    for _, n in ipairs(sheet.collect) do if not is[n] then first[#first + 1] = n end end
+    need("c", first, L["Collect first"])
+    need("l", after, L["Starts after this run: go there first, or come back later"])
+    need("n", never, L["Not on your route: this run goes without it"])
     need("b", sheet.bring, L["Bring"])
     if #sheet.run > 0 then head("h2", L["Inside"]) end
     for i, s in ipairs(sheet.run) do rows[#rows + 1] = { id = "r" .. i, title = W.Step(s) } end
@@ -800,6 +814,7 @@ local function cardText(screen)
         for _, g in ipairs(E.goals or {}) do if g.key == entry.key and #g.order > 0 and not ns.Chains.Complete(g, E.done) then U.leads = g.key end end
         local line = dim(run.number and L["Stop %d on your route"]:format(run.number) or absent(run))
         if run.number and W.Run(run) then line = line .. dim(" · " .. W.Run(run)) end
+        if kind ~= "done" then line = line .. " · " .. amber(L["Needs a group"]) end
         -- One in the group is enough, so it does not hold the player up.
         for _, a in ipairs(kind ~= "done" and W.Access(entry) or {}) do if not a.own and not a.have then line = line .. " · " .. amber(L["%s missing"]:format(a.title)) end end
         return run.place.name, true, PREP[kind](text) .. "\n" .. line
