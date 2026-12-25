@@ -78,6 +78,8 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#61 a specialization is not the whole trade": "a blacksmith gets the two quests Attune leaves out, and the chain waits for them",
+	"#61 the skill comes from the game": "the skill in a profession is read from the game",
 	"#60 not everyone is offered every quest": "a quest for a trade the player does not have is left out, with its kill and its item",
 	"#60 a learned trade counts at once": "a quest for a trade is there only for those who have it",
 	"#58 only the rank of a target marks it": "only quests with an elite target outside are marked, not deliveries, materials or a place near an elite",

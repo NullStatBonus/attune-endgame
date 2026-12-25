@@ -1,0 +1,5 @@
+- [x] Mockup approved
+- [x] Rules for skill and specialization
+- [x] Quests that Attune leaves out
+- [x] Flag
+- [x] Tests and guardrails

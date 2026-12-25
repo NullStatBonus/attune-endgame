@@ -458,13 +458,21 @@ function E.Refresh(why)
     end)
 end
 
--- Quests for a trade the player does not have. One in the quest log was offered, whatever the game says about the trade.
+-- Whether the player is offered a quest for a trade. One in the quest log or done was offered, whatever the game says about the trade.
+local function offered(ref, trade)
+    if A.onQuest(ref) or A.questDone(ref) then return true end
+    if (A.skill(trade.line, trade.book) or 0) < trade.rank or trade.spell and not A.knows(trade.spell) then return false end
+    for _, spell in ipairs(trade.never or {}) do if A.knows(spell) then return false end end
+    return true
+end
+-- The quests for a trade that this player is not offered, and the same as text, to see a change.
 function E.Shut()
-    local shut, trades = {}, ""
-    for ref, spell in pairs(ns.Trades) do
-        if not A.knows(spell) and not A.onQuest(ref) then shut[ref] = true; trades = trades .. " " .. ref end
+    local shut, list = {}, {}
+    for ref, trade in pairs(ns.Trades) do
+        if not offered(ref, trade) then shut[ref] = true; list[#list + 1] = ref end
     end
-    return shut, trades
+    table.sort(list)
+    return shut, table.concat(list, " ")
 end
 -- Spells change often, and can come after the login. Only a trade that opens or closes a quest matters, also to a plan that is running.
 local function trade()

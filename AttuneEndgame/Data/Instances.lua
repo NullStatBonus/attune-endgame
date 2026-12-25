@@ -7,6 +7,7 @@
 --   minutes  a typical run, an estimate the player can see but the game cannot confirm
 --   open     false: this client's game has not opened it, so it is listed but never routed
 --   only     quests that serve nothing but this raid: while it is not open, no other goal asks for them
+--   more     quests Attune leaves out because only some crafters are offered them, see ns.Trades
 --   pass     what opens its doors, a goal or an item. One in the group is enough. An attunement of a raid is for each player.
 --   optional true: off until the player turns it on
 local _, ns = ...
@@ -14,7 +15,7 @@ ns.Instances = {
     { key = "st", kind = "dungeon", name = "The Temple of Atal'Hakkar", levels = "50-60", attune = { Alliance = "370", Horde = "380" }, map = 109, at = { 0, -10170, -3996 }, minutes = 75 },
     { key = "brd", kind = "dungeon", name = "Blackrock Depths", levels = "52-60", attune = { Alliance = "390", Horde = "400" }, map = 230, at = { 0, -7178, -929 }, minutes = 90, pass = { goal = "brdkey" } },
     { key = "lbrs", kind = "dungeon", name = "Lower Blackrock Spire", levels = "55-60", attune = { Alliance = "345", Horde = "346" }, map = 229, at = { 0, -7523, -1233 }, minutes = 75 },
-    { key = "ubrs", kind = "dungeon", name = "Upper Blackrock Spire", levels = "59-60", attune = { Alliance = "365", Horde = "366" }, map = 229, at = { 0, -7523, -1233 }, minutes = 60, pass = { item = 12344 } },
+    { key = "ubrs", kind = "dungeon", name = "Upper Blackrock Spire", levels = "59-60", attune = { Alliance = "365", Horde = "366" }, map = 229, at = { 0, -7523, -1233 }, minutes = 60, pass = { item = 12344 }, more = { 5127 } },
     { key = "dm", kind = "dungeon", name = "Dire Maul", levels = "55-60", attune = { Alliance = "340", Horde = "341" }, map = 429, at = { 1, -3908, 1130 }, minutes = 60 },
     { key = "scholo", kind = "dungeon", name = "Scholomance", levels = "58-60", attune = { Alliance = "410", Horde = "420" }, map = 289, at = { 0, 1275, -2553 }, minutes = 75, pass = { goal = "scholokey" } },
     { key = "strat", kind = "dungeon", name = "Stratholme", levels = "58-60", attune = { Alliance = "360", Horde = "361" }, map = 329, at = { 0, 3392, -3378 }, minutes = 60 },
@@ -54,8 +55,10 @@ ns.CityParts = {
     ["Trade District"] = "Stormwind", ["The Gilded Rose"] = "Stormwind", ["The Commons"] = "Ironforge", ["The Stonefire Tavern"] = "Ironforge",
     ["Craftsmen's Terrace"] = "Darnassus", ["Valley of Strength"] = "Orgrimmar", ["The Trade Quarter"] = "Undercity" }
 
--- Quests that only some crafters are offered, though Attune lists them for everyone: the spell of the trade. 9787 is Weaponsmith.
-ns.Trades = { [5306] = 9787 }
+-- Quests that only some crafters are offered. line, rank: the profession and the skill it takes. book: the profession's spell, for clients that only name it.
+-- spell: a specialization the player must have. never: specializations that close the quest. name: the flag after the quest, see W.Step.
+local SMITH, WEAPON = { name = "Blacksmith", line = 164, book = 2018, rank = 285 }, { name = "Weaponsmith", line = 164, book = 2018, rank = 250, spell = 9787, never = { 17039, 17040, 17041 } }
+ns.Trades = { [5126] = SMITH, [5127] = SMITH, [5306] = WEAPON }
 
 -- What the player gets before the trip: "craft" is made by a profession, "gather" is found or disenchanted. The auction house has both.
 ns.Goods = {

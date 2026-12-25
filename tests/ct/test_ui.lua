@@ -504,22 +504,54 @@ end)
 
 ct.test("a quest for a trade is there only for those who have it", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
-    local A, E, has = ns.Adapter, ns.Engine, false
-    local function listed()
-        E.Refresh("test"); ctx.advance(3)
+    local A, E, U, rank, spells = ns.Adapter, ns.Engine, ns.UI, nil, {}
+    A.skill = function(line) return line == 164 and rank or nil end
+    A.knows = function(spell) return spells[spell] == true end
+    local function there()
         for _, g in ipairs(E.goals) do for _, s in ipairs(g.order) do if s.type == "Pick Up" and s.ref == 1001 then return true end end end
         return false
     end
-    A.knows = function(spell) return has and spell == 9787 end
-    ns.Trades[1001] = 9787
-    ctx.eq(listed(), false, "not a weaponsmith")
-    has = true; ctx.fire("SPELLS_CHANGED"); ctx.advance(12)
-    local back
-    for _, g in ipairs(E.goals) do for _, s in ipairs(g.order) do back = back or s.type == "Pick Up" and s.ref == 1001 end end
-    ctx.ok(back, "learned it: the route is planned again by itself")
-    has = false; A.onQuest = function(id) return id == 1001 end
+    local function listed() E.Refresh("test"); ctx.advance(12); return there() end
+    ns.Trades[1001] = ns.Trades[5306]
+    ctx.eq(listed(), false, "no smith, or not loaded yet")
+    rank = 300; ctx.eq(listed(), false, "a smith without the specialization")
+    rank, spells[9787] = 249, true; ctx.eq(listed(), false, "a weaponsmith with too little skill")
+    rank = 250; ctx.fire("SKILL_LINES_CHANGED"); ctx.advance(12)
+    ctx.ok(there(), "learned it: the route is planned again by itself")
+    -- The flag stands after the name, on the tracker, the Route tab and the checklist.
+    local flag = "Accept Quest 1001 · |cff8fc7e8Weaponsmith|r"
+    for i, stop in ipairs(E.route.stops) do
+        for _, s in ipairs(stop.steps) do if s.type == "Pick Up" and s.ref == 1001 then E.route.stops[1], E.route.stops[i] = stop, E.route.stops[1] end end
+    end
+    U.Refresh()
+    ctx.ok((U.hud.title:GetText() .. (U.hud.now:GetText() or "") .. (U.hud.next:GetText() or "")):find(flag, 1, true), U.hud.title:GetText())
+    ctx.eq(ns.Words.Late({ step = { ref = 1001 }, stop = 4 }), "Too early for Quest 1001 · Weaponsmith: it starts at stop 4")
+    U.Open("route"); ctx.advance(0.2); ctx.ok(shown(U.lists.route.items):find(flag, 1, true), "Route tab")
+    U.Open("sheet"); ctx.advance(0.2); ctx.ok(shown(U.lists.sheet.items):find(flag, 1, true), "checklist")
+    for _, spell in ipairs({ 17039, 17040, 17041 }) do
+        spells[spell] = true; ctx.eq(listed(), false, "swords, hammers or axes chosen already"); spells[spell] = nil
+    end
+    rank, spells[9787] = 0, nil; A.onQuest = function(id) return id == 1001 end
     ctx.eq(listed(), true, "in the quest log, so it was offered")
+    A.onQuest = function() return false end
+    ns.Trades[1001] = ns.Trades[5127]
+    rank = 284; ctx.eq(listed(), false); rank = 285; ctx.eq(listed(), true, "a blacksmith needs no specialization")
     ns.Trades[1001] = nil
+end)
+
+ct.test("the skill in a profession is read from the game", { failOnError = true }, function(ctx)
+    local A = ctx.ns.Adapter
+    if ctx.client == "forever" then
+        ctx.character({ professions = { prof1 = { index = 6, name = "Mining", skillLine = 186, rank = 75 }, prof2 = { index = 7, name = "Blacksmithing", skillLine = 164, rank = 285 } } })
+        ctx.eq(A.skill(164, 2018), 285); ctx.eq(A.skill(197, 3908), 0, "not learned")
+    else
+        ctx.eq(A.skill(164, 2018), nil, "not loaded yet")
+        ctx.character({ skills = { { name = "Professions", header = true }, { name = "Blacksmithing", rank = 285, maxRank = 300 } } })
+        local real = C_Spell and C_Spell.GetSpellName
+        if real then C_Spell.GetSpellName = function(id) return id == 2018 and "Blacksmithing" or id == 3908 and "Tailoring" or real(id) end end
+        ctx.eq(A.skill(164, 2018), 285); ctx.eq(A.skill(197, 3908), 0, "not learned")
+        if real then C_Spell.GetSpellName = real end
+    end
 end)
 
 ct.test("one way of an either-or and only the next visit are asked for", { failOnError = true }, function(ctx)

@@ -129,8 +129,8 @@ ns.Quests = {
     [5102] = { side = "Alliance", level = 55, after = { 5089 }, take = { 1428, 84.7, 69.0, "Marshal Maxwell" }, work = "Upper Blackrock Spire", give = { 1428, 84.7, 69.0, "Marshal Maxwell" } },
     [5122] = { level = 55, take = "Stratholme", work = "Stratholme", give = "Stratholme" },
     [5125] = { level = 55, take = "Stratholme", give = "Stratholme" },
-    [5126] = { level = 55, take = { 1447, 31.0, 8.9, "Lorax" }, give = { 1447, 31.0, 8.9, "Lorax" } },
-    [5127] = { level = 55, after = { 5126 }, take = { 1447, 31.0, 8.9, "Lorax" }, work = "Lower Blackrock Spire", give = { 1447, 31.0, 8.9, "Lorax" } },
+    [5126] = { level = 55, take = { 1452, 63.8, 73.8, "Lorax" }, give = { 1452, 63.8, 73.8, "Lorax" } },
+    [5127] = { level = 55, after = { 5126 }, take = { 1452, 63.8, 73.8, "Lorax" }, work = "Upper Blackrock Spire", give = { 1452, 63.8, 73.8, "Lorax" } },
     [5160] = { level = 57, take = "Lower Blackrock Spire", work = "Lower Blackrock Spire", give = { 1452, 54.6, 51.2, "Haleh" } },
     [5161] = { level = 57, after = { 5160 }, take = { 1452, 54.5, 51.2, "Haleh" }, give = { 1452, 54.5, 51.2, "Haleh" } },
     [5162] = { level = 57, after = { 5161 }, take = { 1452, 54.5, 51.2, "Haleh" }, give = { 1416, 73.6, 2.6, "Jeziba" } },
@@ -261,4 +261,4 @@ ns.Quests = {
 ns.Spots = { [1852] = { 1422, 45.6, 69.3, "Araj the Summoner" }, [8197] = { 1446, 64.9, 50.2, "Chronalis" }, [10182] = { 1443, 53.4, 6.8, "Rexxar" }, [10664] = { 1452, 52.7, 55.9, "Scryer" }, [10837] = { 1422, 26.5, 56.0, "High Executor Derrington" }, [10838] = { 1422, 42.7, 84.0, "Commander Ashlam Valorfist" }, [10929] = { 1452, 54.5, 51.2, "Haleh" }, [12899] = { 1437, 81.8, 48.2, "Axtroz" }, [12900] = { 1435, 74.2, 68.0, "Somnus" }, [13278] = { 1447, 79.2, 73.6, "Duke Hydraxis" }, [17804] = { 1453, 74.1, 90.3, "Squire Rowe" } }
 -- Those of them that are elite.
 ns.Elites = { [1852] = true, [8197] = true, [10182] = true, [10664] = true, [10929] = true, [12899] = true, [12900] = true, [13278] = true }
--- sha256 bb3a8ddc5551b4da6addd97716a3b3bd2718a3dc1d3c05a5694620123d2e67b4
+-- sha256 e05afbc580933f5aa20401317ea90789466185a47d26df3d355c8f3a8dc7bef7

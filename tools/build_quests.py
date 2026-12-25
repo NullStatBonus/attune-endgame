@@ -52,7 +52,7 @@ LINKS = {
 LINKS.update({i: {**LINKS.get(i, {}), "work": w} for i, w in {
     # The giver hands over what is to be delivered, or there is only someone to listen to: no stop between the two.
     **dict.fromkeys((1429, 1469, 3702, 4062, 4183, 4184, 4186, 4808, 4810, 5462, 5465, 5522, 6501, 6568, 6601, 9122, 9123)),
-    4143: "The Temple of Atal'Hakkar", 4146: "The Temple of Atal'Hakkar", 5306: "Lower Blackrock Spire", 5526: "Dire Maul",
+    4143: "The Temple of Atal'Hakkar", 4146: "The Temple of Atal'Hakkar", 5306: "Lower Blackrock Spire", 5127: "Upper Blackrock Spire", 5526: "Dire Maul",
     6821: "Upper Blackrock Spire", 6822: "Molten Core", 6824: "Molten Core",
     # Attune 16001-53 added these, and the source lacks them. The drake of 4023 appears where the player talks to Cyrus.
     # 4022 only shows him a molt the player already has.
@@ -70,7 +70,7 @@ CYRUS, THEODORA = (1428, 95.1, 31.6, "Cyrus Therepentous"), (1418, 3.0, 47.8, "H
 for i, take, give in ((4023, CYRUS, CYRUS), (4061, THEODORA, THEODORA), (99435, (*GATE, "Squire Rowe"), (1453, 80.2, 38.3, "Highlord Bolvar Fordragon"))):
     LINKS[i].update(take=take, give=give)
 # Zones overlap, and the source picks the wrong one here: people by name, and the work of a quest by its id.
-HOME = {"Liv Rizzlefix": "The Barrens", "Tinkee Steamboil": "Burning Steppes", "Emberstrife": "Dustwallow Marsh", "Magistrate Marduke": "Western Plaguelands", "Haleh": "Winterspring",
+HOME = {"Liv Rizzlefix": "The Barrens", "Tinkee Steamboil": "Burning Steppes", "Emberstrife": "Dustwallow Marsh", "Magistrate Marduke": "Western Plaguelands", "Haleh": "Winterspring", "Lorax": "Winterspring",
         "Weldon Barov": "Western Plaguelands", "Commander Ashlam Valorfist": "Western Plaguelands", "Alchemist Arbington": "Western Plaguelands",
         **dict.fromkeys(("Hierophant Theodora Mulvadania", "Thunderheart", "Warlord Goretooth", "Lexlort", "Galamav the Marksman", "Shadowmage Vivian Lagrave", "WANTED", "KILL ON SIGHT"), "Badlands"),
         **dict.fromkeys(("Kibler", "Maxwort Uberglint", "Ragged John", "Yuka Screwspigot"), "Burning Steppes"),

@@ -248,6 +248,15 @@ function C.Read(o)
                 add(step)
             end
             for _, s in ipairs(mine and byAttune[attune] or {}) do read(s) end
+            -- Quests for a trade that Attune leaves out. The end of the chain waits for them too.
+            for _, ref in ipairs(mine and byAttune[attune] and entry.more or {}) do
+                if not closed[ref] and not last[ref] and quests[ref] then
+                    read({ ID_ATTUNE = attune, ID = "q" .. ref, TYPE = "Quest", STEP = "", ID_WOWHEAD = ref, FOLLOWS = "0", STAGE = 100 })
+                    for _, step in ipairs(goal.order) do
+                        if step.type == "End" and step.attune == attune then step.also = step.also or {}; step.also[#step.also + 1] = last[ref] end
+                    end
+                end
+            end
             -- Attune leaves out some quests that must be handed in before another is offered. Add them, and what they need in turn.
             -- Links between chains count too: Scholomance has a quest that only follows one from Blackrock Spire.
             local function needs_it(id, target, seen)

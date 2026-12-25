@@ -63,10 +63,18 @@ local function npc(id)
     return known ~= key and known or A.npcName(id)
 end
 
+-- The flag of a quest that only some crafters are offered.
+local TRADE = { Blacksmith = L["Blacksmith"], Weaponsmith = L["Weaponsmith"] }
+-- plain: without its color, inside a sentence that has one.
+function W.Quest(ref, plain)
+    local quest, trade = ref and A.questName(ref), ref and ns.Trades[ref]
+    if not quest or not trade then return quest end
+    return L["%s · %s"]:format(quest, plain and TRADE[trade.name] or "|cff8fc7e8" .. TRADE[trade.name] .. "|r")
+end
 function W.Step(step)
     local kind, ref = step.type, step.ref
     if ns.Chains.QUEST[kind] then
-        local quest = ref and A.questName(ref) or L["a quest"]
+        local quest = W.Quest(ref) or L["a quest"]
         if step.drop and (kind == "Pick Up" or kind == "Quest") then
             local item, from = step.item and A.itemName(step.item) or L["the quest item"], step.drop ~= true and npc(step.drop)
             if step.item and (A.inBags(step.item) or 0) > 0 then return L["Use %s from your bags to start the quest %s"]:format(item, quest) end
@@ -114,7 +122,7 @@ function W.Gate(step, goal)
     for _, s in ipairs(not quest and goal and goal.order or {}) do
         for _, id in ipairs(s.needs) do if id == step.id and ns.Chains.QUEST[s.type] then quest = quest or s.ref end end
     end
-    local name = quest and A.questName(quest)
+    local name = W.Quest(quest, true)
     return name and L["%s needs: %s"]:format(name, text) or text
 end
 
@@ -484,7 +492,7 @@ function W.Lates(sheet, stop)
     return out
 end
 function W.Late(n)
-    local quest = A.questName(n.step.ref) or L["a quest"]
+    local quest = W.Quest(n.step.ref, true) or L["a quest"]
     return n.stop and L["Too early for %s: it starts at stop %d"]:format(quest, n.stop) or L["Without %s: it is not on your route"]:format(quest)
 end
 function W.Ready(route, stop)

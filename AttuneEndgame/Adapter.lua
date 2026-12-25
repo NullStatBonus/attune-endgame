@@ -42,6 +42,25 @@ function A.questDone(id) return call("IsQuestFlaggedCompleted", from(C_QuestLog,
 function A.knows(spell)
     return (call("IsPlayerSpell", IsPlayerSpell, spell) or call("IsSpellKnown", IsSpellKnown, spell)) == true
 end
+-- The player's skill in a profession, 0 without it, nil while the game has not loaded it.
+-- line: its number. Classic Era only has names, so there the name of the profession's spell finds it.
+function A.skill(line, book)
+    local slots, any, hidden = { call("GetProfessions", GetProfessions) }, false, false
+    for i = 1, 7 do -- with gaps
+        if slots[i] then
+            any = true
+            local _, _, rank, _, _, _, id = call("GetProfessionInfo", GetProfessionInfo, slots[i])
+            if id == line then return rank or 0 end
+        end
+    end
+    local name = call("GetSpellName", from(C_Spell, "GetSpellName"), book) or call("GetSpellInfo", GetSpellInfo, book)
+    for i = 1, name and call("GetNumSkillLines", GetNumSkillLines) or 0 do
+        local title, header, open, rank = call("GetSkillLineInfo", GetSkillLineInfo, i)
+        any, hidden = true, hidden or header and not open -- the lines under a closed heading are not listed
+        if title == name and not header then return rank or 0 end
+    end
+    return any and not hidden and 0 or nil
+end
 function A.onQuest(id) return call("IsOnQuest", from(C_QuestLog, "IsOnQuest"), id) end
 -- Everything the quest asks for is done.
 function A.questReady(id)
