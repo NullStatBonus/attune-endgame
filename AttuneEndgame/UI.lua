@@ -90,6 +90,28 @@ function U.First()
     local goal = not U.demo and E.route and ns.db.char.pin and goalOf(ns.db.char.pin)
     if goal then return goal, W.Progress(goal, E.route) end
 end
+-- For the tracker: that goal, or else the next dungeon or raid on the route. The third value tells which: true for the first.
+function U.Ahead()
+    local goal, p = U.First()
+    if goal then return goal, p, true end
+    local route = not U.demo and not U.Message() and E.route
+    -- A stop counts for the goal that is this very dungeon, or else for its most important one.
+    for _, runs in ipairs(route and { true, false } or {}) do
+        for _, stop in ipairs(route.stops) do
+            if not stop.beyond and (stop.place.instance ~= nil) == runs then
+                local best, rank
+                for _, g in ipairs(E.active or {}) do
+                    local class = stop.goals[g.key] and (g.entry == stop.place.instance and 0 or g.class)
+                    if class and (not best or class < rank) then
+                        local q = W.Progress(g, route)
+                        if q.all > 0 then best, p, rank = g, q, class end
+                    end
+                end
+                if best then return best, p, false end
+            end
+        end
+    end
+end
 local function state(goal, p)
     local head, _, kind = W.Status(goal, E.route, p)
     return TINT[kind](head)
@@ -273,14 +295,14 @@ function U.DrawTracker()
     local waiting = U.Waiting() and ns.LTTProvider(20, "NewLoading") ~= nil
     if waiting then title, now, was, coming = nil, nil, nil, nil end -- the cover says it
     local y = -28
-    local goal, p = U.First()
+    local goal, p, first = U.Ahead()
     if waiting then goal = nil end
-    h.first:SetShown(goal ~= nil); h.bar:SetShown(goal ~= nil); h.clear.frame:SetShown(goal ~= nil)
+    h.first:SetShown(goal ~= nil); h.bar:SetShown(goal ~= nil); h.clear.frame:SetShown(goal ~= nil and first)
     h.close:SetShown(not U.moving)
     if goal then
         y = y - 4 -- LibThatThat's buttons are 28 high: Clear starts below Route
-        h.first:ClearAllPoints(); h.first:SetPoint("TOPLEFT", 10, y); h.first:SetWidth(228)
-        h.first:SetText(L["First: %s"]:format(W.Goal(goal.entry)) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") .. "\n" .. L["%d done · %d in your log · %d in all"]:format(p.done, p.log, p.all) .. " · " .. state(goal, p))
+        h.first:ClearAllPoints(); h.first:SetPoint("TOPLEFT", 10, y); h.first:SetWidth(first and 228 or 280)
+        h.first:SetText((first and L["First: %s"] or L["Next: %s"]):format(W.Goal(goal.entry)) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") .. "\n" .. L["%d done · %d in your log · %d in all"]:format(p.done, p.log, p.all) .. " · " .. state(goal, p))
         h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -4, y)
         y = y - h.first:GetStringHeight() - 4
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p)

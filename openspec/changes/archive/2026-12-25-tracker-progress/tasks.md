@@ -1,0 +1,3 @@
+- [x] Approved by the owner
+- [x] Next dungeon or raid
+- [x] Tests and guardrail

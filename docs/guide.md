@@ -79,6 +79,7 @@ The planner compares walking or riding at your character's speed, discovered fli
 
 The on-screen tracker shows the current stop so you do not have to keep the full window open.
 
+- **How far you are.** The bar at the top counts the quests done, in your log, and in all. It is for the goal you put first, or else for the next dungeon or raid on your route.
 - **What it shows.** It displays the numbered stop title, location (with coordinates when exact), which dungeons or raids the stop is for, estimated travel time (and your own run time for a dungeon, once three runs are measured), how many steps are done, the current step on a gold band, the step after it, the step count, and the next stop. Thin lines keep the stop, its steps, and what comes next apart. The Route tab names each finished step.
 - **Buttons.** Click **Route** or the tracker itself to open the full route window, the gear to open settings, or the close button to close the tracker. It stays closed until you click **Show tracker** at the bottom of the Route tab. Your route and waypoint go on meanwhile.
 - **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your travel limit (with an **Add 1 hour** button).
