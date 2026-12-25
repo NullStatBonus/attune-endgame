@@ -70,6 +70,8 @@ ct.test("screens", {}, function(ctx)
     ns.Engine.next = { sign = "x", log = { have = 39, max = 40 }, best = best, base = base, now = best, list = { best, base, pick("in:c", "Sample Spire", 5, 12000, 1, 1, { a = 2 }) }, no = { { key = "in:d", name = "Sample Terrace", need = 4 } } }
     ns.Engine.route.log = { have = 39, max = 40 }
     ns.UI.Open("route"); ctx.advance(0.1); ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("next-closed")
+    local hand = ns.Words.HandIns; ns.Words.HandIns = function() return { "Sample Giver", "Second Giver", "Third Giver" }, 5, "Sample Hall" end
+    ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("next-handin"); ns.Words.HandIns = hand
     ns.UI.choices = true; ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("next-open")
     ns.Engine.next.now, ns.UI.choices = base, nil; ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("next-chosen"); ns.Engine.next = nil
     ns.UI.window.Close()

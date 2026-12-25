@@ -332,11 +332,14 @@ ct.test("goals, settings and the login window work from the command line", { fai
     ctx.ok(ctx.ns.UI.window and ctx.ns.UI.window.frame:IsVisible(), "opens at login")
 end)
 
-ct.test("the minimap button opens the route and can be hidden", { failOnError = true }, function(ctx)
+ct.test("the minimap button shows and hides the tracker, and can be hidden", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.ok(ns.UI.button:IsShown(), "shown by default")
-    ns.UI.button:GetScript("OnClick")(ns.UI.button, "LeftButton")
-    ctx.ok(ns.UI.window.frame:IsVisible(), "opens the route")
+    local function click() ns.UI.button:GetScript("OnClick")(ns.UI.button, "LeftButton"); ctx.advance(0.2) end
+    ctx.slash("/aeg set tracker off")
+    click(); ctx.ok(ns.UI.hud and ns.UI.hud:IsShown(), "opens the tracker")
+    ctx.ok(not (ns.UI.window and ns.UI.window.frame:IsShown()), "not the route")
+    click(); ctx.ok(not ns.UI.hud:IsShown(), "and hides it again"); ctx.eq(ns.Settings.Get("tracker"), false)
     ctx.slash("/aeg set minimap-button off")
     ctx.ok(not ns.UI.button:IsShown(), "hidden")
 end)
@@ -1378,6 +1381,55 @@ ct.test("the Route tab names the next dungeon, and another can be chosen", { fai
     ns.db.char.next = other.key; E.Lead(other.key); ctx.advance(3); U.window.Refresh(); U.next.button:Click(); ctx.advance(3)
     ctx.eq(ns.db.char.next, nil); ctx.ok(E.next.now == E.next.best, "back to the best")
     ns.db.char.pin = "ony"; U.window.Refresh(); ctx.ok(not U.next.frame:IsShown(), "a goal put first decides alone")
+end)
+
+ct.test("the box says where to hand in first, and what waits", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E, W, A = ns.UI, ns.Engine, ns.Words, ns.Adapter
+    A.onQuest = function(id) return id < 2000 end
+    A.questReady = function(id) return id ~= 1003 end
+    local function stop(name, dungeon, ...)
+        local s = { key = name, place = { key = name, name = name, instance = dungeon and { map = 1, name = name } or nil }, steps = {} }
+        for i, ref in ipairs({ ... }) do s.steps[i] = { type = "Turn In", ref = ref, same = "T" .. ref, id = "t" .. ref } end
+        return s
+    end
+    local function at(...) return W.HandIns({ stops = { ... } }) end
+    local places, later, after = at(stop("Anna", false, 1001, 1002), stop("Bert", false, 1003), stop("Depths", true, 1004), stop("Cleo", false, 1005), stop("Spire", true), stop("Dora", false, 2001))
+    ctx.eq(table.concat(places, ","), "Anna", "not ready and not in the log: left out"); ctx.eq(later, 1); ctx.eq(after, "Depths")
+    places, later, after = at(stop("Depths", true), stop("Cleo", false, 1005), stop("Spire", true), stop("Dora", false, 1006))
+    ctx.eq(#places, 0); ctx.eq(later, 2); ctx.eq(after, nil, "spread over several dungeons")
+    places, later, after = at(stop("Depths", true, 1004), stop("Spire", true, 1005)); ctx.eq(later, 1, "handed in inside a later dungeon")
+    ctx.eq(select(3, W.HandIns({ more = true, stops = { stop("Depths", true), stop("Cleo", false, 1005) } })), nil, "the route goes on")
+    ctx.eq(W.First({}), nil); ctx.eq(W.Later(0), nil)
+    ctx.eq(W.Later(3, nil, true), "Later on your route: 3 or more hand-ins.")
+    ctx.eq(W.First({ "A", "B", "C", "D", "E", "F" }), "A, B, C, D and 2 more")
+    ctx.eq(W.Later(5, "Depths"), "Later on your route: 5 hand-ins, after Depths."); ctx.eq(W.Later(1), "Later on your route: 1 hand-in.")
+    -- In the window, also while the next dungeons are still compared.
+    prepare(ctx, ns)
+    U.Open("route"); ctx.advance(0.2)
+    local real = W.HandIns
+    W.HandIns = function() return { "Anna", "Bert" }, 5, "Depths", "in:other" end
+    U.window.Refresh()
+    ctx.ok(not U.next.message:GetText():find("Anna", 1, true), "the route still leads to another dungeon")
+    W.HandIns = function() return { "Anna", "Bert" }, 5, "Depths", E.next and E.next.now.key or "in:x" end
+    U.window.Refresh()
+    local text = U.next.message:GetText()
+    ctx.ok(text:find("Hand in first", 1, true) and text:find("Anna, Bert", 1, true) and text:find("Then: ", 1, true) and text:find(E.next.now.name, 1, true) and text:find("5 hand-ins, after Depths", 1, true), text)
+    local all = E.next
+    -- The plan is newer than the comparison and leads elsewhere: the hand-ins still show.
+    local sign, mock = all.sign, W.HandIns
+    all.sign = "old"; W.HandIns = function() return { "Anna", "Bert" }, 5, "Depths", "in:other" end; U.window.Refresh(); text = U.next.message:GetText()
+    ctx.ok(text:find("Anna, Bert", 1, true) and text:find("Comparing", 1, true) and not text:find(all.now.name, 1, true), text)
+    W.HandIns = function() return { "Anna" }, 0, nil, all.now.key end; U.window.Refresh(); text = U.next.message:GetText()
+    ctx.ok(text:find("Anna", 1, true) and text:find("Comparing again", 1, true), "old reasons are not shown next to new stops: " .. text)
+    W.HandIns = function() return { "Anna" }, 0 end; E.next = nil; U.window.Refresh()
+    ctx.ok(not U.next.frame:IsShown(), "no dungeon ahead: nothing is compared")
+    all.sign, W.HandIns = sign, mock
+    E.next = nil; U.window.Refresh(); text = U.next.message:GetText()
+    ctx.ok(U.next.frame:IsShown() and text:find("Anna, Bert", 1, true) and text:find("Comparing", 1, true), text)
+    E.next = all; W.HandIns = function() return {}, 0 end; U.window.Refresh()
+    ctx.ok(U.next.message:GetText():find("^Best next dungeon"), "nothing to hand in: " .. U.next.message:GetText())
+    W.HandIns = real
 end)
 
 ct.test("making room is announced with the numbers of the game", { failOnError = true }, function(ctx)

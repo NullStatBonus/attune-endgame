@@ -259,6 +259,43 @@ function W.Why(v, all)
     if v.quests > 0 then out[#out + 1] = v.quests == 1 and L["Finishes 1 quest."] or L["Finishes %d quests."]:format(v.quests) end
     return table.concat(out, " ")
 end
+-- What is ready to hand in, along the route: the places before the next dungeon, and how many quests after it.
+-- after: the dungeon, when all of those come before the one that follows it. The last one is the key of that dungeon.
+function W.HandIns(route)
+    local out, later, told, dungeon, second = {}, 0, {}, nil, false
+    for _, stop in ipairs(route.stops) do
+        if stop.place.instance then
+            if not dungeon then dungeon = stop elseif stop.key ~= dungeon.key then second = second or later end
+        end
+        -- What is handed in inside the next dungeon belongs to that run.
+        if stop ~= dungeon then
+            local here = false
+            for _, s in ipairs(stop.steps) do
+                if (s.type == "Turn In" or s.type == "Quest") and s.ref and not told[s.ref] and A.onQuest(s.ref) and A.questReady(s.ref) then
+                    told[s.ref] = true
+                    if dungeon then later = later + 1 else here = true end
+                end
+            end
+            local name = here and (W.Name(stop) or W.Place(stop))
+            if name and not told[name] then told[name] = true; out[#out + 1] = name end
+        end
+    end
+    -- A route that goes on after its last stop may hold more of them.
+    return out, later, dungeon and not route.more and (not second or second == later) and dungeon.place.name or nil, dungeon and dungeon.key
+end
+W.PLACES = 4 -- how many places are named
+-- The lines around the next dungeon: where to hand in first, and what can wait. nil for each when there is nothing.
+function W.First(places)
+    if #places == 0 then return end
+    local names = table.concat(places, ", ", 1, math.min(#places, W.PLACES))
+    return #places > W.PLACES and L["%s and %d more"]:format(names, #places - W.PLACES) or names
+end
+function W.Later(n, after, more)
+    if n == 0 then return end
+    if more then return L["Later on your route: %d or more hand-ins."]:format(n) end
+    if after then return (n == 1 and L["Later on your route: 1 hand-in, after %s."] or L["Later on your route: %d hand-ins, after %s."]):format(unpack(n == 1 and { after } or { n, after })) end
+    return n == 1 and L["Later on your route: 1 hand-in."] or L["Later on your route: %d hand-ins."]:format(n)
+end
 function W.NotYet(no, log)
     local free = math.max(0, log.max - log.have)
     return L["Not yet: needs %d free places in your quest log, you have %d."]:format(no.need, free)
