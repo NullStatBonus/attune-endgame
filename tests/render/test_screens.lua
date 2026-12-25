@@ -28,6 +28,13 @@ ct.test("screens", {}, function(ctx)
     ctx.capture("tracker")
     local plan, stops = ns.Engine.route, ns.Engine.route.stops
     local run; for _, s in ipairs(stops) do if s.place.instance then run = s end end
+    local s1, old = stops[1], ns.Engine.trip
+    local function leg(kind, name, to) return { kind = kind, name = name, secs = 60, to = to, at = { 0, -4821, -1155 } } end
+    plan.stops = { s1, run }
+    ns.Engine.trip = { key = s1.key, now = 3, since = 0, steps = s1.steps, legs = { leg("walk", "Sample Flight Master", "fly"), leg("fly", "Sample Town"), leg("walk", s1.place.name) } }
+    ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-steps")
+    ns.Settings.Set("tracker.background-opacity", 0); ctx.advance(0.2); ctx.capture("tracker-clear"); ns.Settings.Set("tracker.background-opacity", 80)
+    ns.Engine.trip = old
     plan.stops = { stops[1], run }; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-group-next")
     local kill = { number = 1, key = "k", travel = 60, work = 60, ids = { "x" }, goals = { brd = true }, place = { key = "k", at = { 0, -4821, -1155 }, name = "Sample", map = 1455 },
         steps = { { id = "x", type = "Kill", ref = 1852, same = "Kill:1852:", count = 1, needs = {} } }, legs = {} }

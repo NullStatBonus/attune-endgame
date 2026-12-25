@@ -79,7 +79,7 @@ The planner compares walking or riding at your character's speed, discovered fli
 
 The on-screen tracker shows the current stop so you do not have to keep the full window open.
 
-- **What it shows.** It displays the numbered stop title, location (with coordinates when exact), which dungeons or raids the stop is for, estimated travel time (and your own run time for a dungeon, once three runs are measured), the steps you just finished with a tick, the current step on a gold band, the step after it, the step count, and the next stop.
+- **What it shows.** It displays the numbered stop title, location (with coordinates when exact), which dungeons or raids the stop is for, estimated travel time (and your own run time for a dungeon, once three runs are measured), how many steps are done, the current step on a gold band, the step after it, the step count, and the next stop. Thin lines keep the stop, its steps, and what comes next apart. The Route tab names each finished step.
 - **Quick icons.** Click the key icon to open the full route window, or click the gear icon to open settings. Clicking the tracker body also opens the route window.
 - **Status messages.** When there is no active stop, the tracker explains why: Attune data unreadable, planning failed, stops across the sea with boats turned off, all remaining stops set aside, everything waiting on a level or reputation gate, all enabled chains finished, or no stops fitting your travel limit (with an **Add 1 hour** button).
 - **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.
