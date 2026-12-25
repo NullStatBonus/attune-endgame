@@ -539,6 +539,51 @@ ct.test("a quest for a trade is there only for those who have it", { failOnError
     ns.Trades[1001] = nil
 end)
 
+ct.test("a missing reputation says what helps, and becomes a stop when the player wants it", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local A, U, E, have = ns.Adapter, ns.UI, ns.Engine, 100
+    A.reputation = function() return have end
+    A.factionName = function() return "Sample Hold" end
+    ns.Earn[529] = { quest = 8460, run = "brd" }
+    E.Refresh("test"); ctx.advance(3); U.Open("route"); ctx.advance(0.2)
+    local function row(id) for _, r in ipairs(U.lists.route.items) do if r.id == id then return r end end end
+    local gate = row("helps:529")
+    ctx.ok(gate and gate.title:find("Sample Hold: 8900 more reputation to Honored", 1, true), gate and gate.title or "no row")
+    ctx.eq(gate.detail, "1 quest for Lower Blackrock Spire waits for it"); ctx.ok(not row("earn:529"), "folded")
+    -- With the mouse, on the row itself.
+    local function click(id)
+        U.lists.route.scroll:SetVerticalScroll(9999); ctx.advance(0.2)
+        for _, b in ipairs(U.lists.route.rows) do if b.key == id and b:IsVisible() then b:Click(); return end end
+        ctx.ok(false, "no row to click: " .. id)
+    end
+    click("helps:529"); ctx.advance(0.2)
+    ctx.ok(row("earn:529").title:find("and do Quest 8460 for Grazle", 1, true), row("earn:529").title)
+    ctx.ok(row("way:529").trailing:find("^stop %d"), "the dungeon is on the route")
+    click("earn:529"); ctx.advance(3)
+    local at
+    for i, s in ipairs(E.route.stops) do for _, step in ipairs(s.steps) do if step.type == "Earn" then at = i end end end
+    ctx.ok(at, "on the route"); ctx.ok(not row("helps:529"), "no longer waiting")
+    ctx.eq(ns.Words.Title(E.route.stops[at]), "Earn 8900 reputation with Sample Hold")
+    -- It counts down with the game's own number.
+    have = 8990; ctx.fire("UPDATE_FACTION"); ctx.advance(3)
+    local text = table.concat((ns.Words.Lines(E.route.stops[at])), "\n")
+    ctx.ok(text:find("until Honored: 10 reputation to go", 1, true), text)
+    -- The checklist does not ask for the quest that only helps with it.
+    for _, s in ipairs(E.goals) do ctx.ok(ns.Words.Progress(s, E.route)) end
+    -- Reached: the stop is gone, and the quest that waited is there.
+    have = 9000; ctx.fire("UPDATE_FACTION"); ctx.advance(12)
+    local earn, waited
+    for _, s in ipairs(E.route.stops) do for _, step in ipairs(s.steps) do earn = earn or step.type == "Earn"; waited = waited or step.ref == 1003 end end
+    ctx.ok(not earn and waited, "reached")
+    -- Taken off again.
+    have = 100; ctx.fire("UPDATE_FACTION"); ctx.advance(12); U.Pick("unearn:529"); ctx.advance(3)
+    ctx.ok(row("helps:529"), "waiting again")
+    -- The game does not say: no number is made up.
+    A.reputation = function() end; E.Refresh("test"); ctx.advance(3)
+    ctx.ok(row("helps:529").title:find("your reputation is not known", 1, true), row("helps:529").title)
+    ns.Earn[529] = nil
+end)
+
 ct.test("the skill in a profession is read from the game", { failOnError = true }, function(ctx)
     local A = ctx.ns.Adapter
     if ctx.client == "forever" then

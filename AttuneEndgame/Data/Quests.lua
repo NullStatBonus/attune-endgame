@@ -224,6 +224,7 @@ ns.Quests = {
     [7494] = { side = "Alliance", level = 54, take = { 1453, 56.4, 74.1, "Crier Goodman" }, give = { 1444, 30.4, 46.2, "Latronicus Moonspear" } },
     [7703] = { level = 56, take = "Dire Maul", work = "Dire Maul", give = "Dire Maul" },
     [7761] = { level = 55, drop = 9046, item = 18987, work = "Upper Blackrock Spire", give = "Upper Blackrock Spire" },
+    [8460] = { level = 45, take = { 1448, 50.9, 85.0, "Grazle" }, work = { 1448, 48.7, 91.9 }, give = { 1448, 50.9, 85.0, "Grazle" } },
     [9121] = { level = 60, rep = { 529, 9000 }, take = { 1423, 71.7, 48.7, "Archmage Angela Dosantos" }, work = { 1423, 51.4, 30.6 }, give = { 1423, 71.7, 48.7, "Archmage Angela Dosantos" } },
     [9122] = { level = 60, rep = { 529, 21000 }, take = { 1423, 71.7, 48.7, "Archmage Angela Dosantos" }, give = { 1423, 71.7, 48.7, "Archmage Angela Dosantos" } },
     [9123] = { level = 60, rep = { 529, 42000 }, take = { 1423, 71.7, 48.7, "Archmage Angela Dosantos" }, give = { 1423, 71.7, 48.7, "Archmage Angela Dosantos" } },
@@ -261,4 +262,4 @@ ns.Quests = {
 ns.Spots = { [1852] = { 1422, 45.6, 69.3, "Araj the Summoner" }, [8197] = { 1446, 64.9, 50.2, "Chronalis" }, [10182] = { 1443, 53.4, 6.8, "Rexxar" }, [10664] = { 1452, 52.7, 55.9, "Scryer" }, [10837] = { 1422, 26.5, 56.0, "High Executor Derrington" }, [10838] = { 1422, 42.7, 84.0, "Commander Ashlam Valorfist" }, [10929] = { 1452, 54.5, 51.2, "Haleh" }, [12899] = { 1437, 81.8, 48.2, "Axtroz" }, [12900] = { 1435, 74.2, 68.0, "Somnus" }, [13278] = { 1447, 79.2, 73.6, "Duke Hydraxis" }, [17804] = { 1453, 74.1, 90.3, "Squire Rowe" } }
 -- Those of them that are elite.
 ns.Elites = { [1852] = true, [8197] = true, [10182] = true, [10664] = true, [10929] = true, [12899] = true, [12900] = true, [13278] = true }
--- sha256 e05afbc580933f5aa20401317ea90789466185a47d26df3d355c8f3a8dc7bef7
+-- sha256 e0c03fafc1d0e82234272a93c43404a77bacb354d31200209dc98bae98d9e520

@@ -60,6 +60,10 @@ ns.CityParts = {
 local SMITH, WEAPON = { name = "Blacksmith", line = 164, book = 2018, rank = 285 }, { name = "Weaponsmith", line = 164, book = 2018, rank = 250, spell = 9787, never = { 17039, 17040, 17041 } }
 ns.Trades = { [5126] = SMITH, [5127] = SMITH, [5306] = WEAPON }
 
+-- How a reputation is earned, by faction id. The player adds it to the route: it can take long.
+-- quest: gives some of it, and its giver is where the enemies are. run: a goal whose dungeon gives it too. Words.lua has the names.
+ns.Earn = { [576] = { quest = 8460, run = "blackmaw" } }
+
 -- What the player gets before the trip: "craft" is made by a profession, "gather" is found or disenchanted. The auction house has both.
 ns.Goods = {
     [12359] = "craft", [8846] = "gather", [16006] = "craft", [16203] = "gather", [13423] = "craft", [11371] = "craft", [12810] = "craft",
