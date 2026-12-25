@@ -76,6 +76,7 @@ local function newBar(parent)
     return f
 end
 local TINT = { ready = green, open = blue, wait = amber, later = blue }
+local PREP = { ready = green, wait = amber, done = dim, none = dim }
 local function goalOf(key) for _, g in ipairs(E.active or {}) do if g.key == key then return g end end end
 -- The goal the player put first, and how far it is.
 function U.First()
@@ -378,45 +379,84 @@ local function routeRows()
     return rows
 end
 
--- The dungeon stop of the checklist, by its name: the route can visit a dungeon twice.
+-- The dungeons and raids that are open but not on the route.
+local function others()
+    local on, out = {}, {}
+    for _, s in ipairs(E.route.stops) do if s.place.instance then on[s.place.instance.key] = true end end
+    for _, e in ipairs(ns.Instances) do
+        if (e.kind == "dungeon" or e.kind == "raid") and e.open ~= false and not on[e.key] then out[#out + 1] = e end
+    end
+    return out
+end
+-- The dungeon of the checklist. On the route it is a stop, by its name: the route can visit a dungeon twice.
 local function checked()
     local first
     for i, s in ipairs(E.route.stops) do
         if s.place.instance then
-            if nameOf(E.route, i) == U.sheet then return s, U.sheet end
+            if nameOf(E.route, i) == U.sheet or s.place.key == U.sheet then return s, nameOf(E.route, i) end
             first = first or i
         end
     end
+    local rest, key = others(), U.sheet and U.sheet:match("^[^#]+")
+    -- That visit is over or gone: another one to the same dungeon, or what is left to do there.
+    for i, s in ipairs(key and E.route.stops or {}) do if s.place.instance and s.place.key == key then return s, nameOf(E.route, i) end end
+    for _, e in ipairs(rest) do
+        if "in:" .. e.key == key and (key == U.sheet or select(3, W.Prep(E.route, W.Visit(E.route, e))) ~= "done") then return W.Visit(E.route, e), key end
+    end
     if first then return E.route.stops[first], nameOf(E.route, first) end
+    if rest[1] then return W.Visit(E.route, rest[1]), "in:" .. rest[1].key end
 end
+local function active(key) for _, g in ipairs(E.active or {}) do if g.key == key then return true end end return false end
+-- Not planned yet, because the route is long, or not wanted.
+local function absent(stop) return E.route.more and active(stop.place.instance.key) and L["Later on your route"] or L["Not on your route"] end
 
 local function sheetRows()
     local rows, route = {}, U.Route()
-    if U.Message() or U.demo then return rows end
+    if U.demo or E.problem or not E.route then return rows end
     local chosen, called = checked()
     if not chosen then return rows end
     U.sheet = called
     local sheet = W.Sheet(route, chosen)
     local function head(id, text) rows[#rows + 1] = { id = id, title = text, separator = true } end
-    local title = L["%s · stop %d"]:format(chosen.place.name, chosen.number)
-    head("h1", W.Run(chosen) and L["%s · %s"]:format(title, W.Run(chosen)) or title)
     if sheet.missed > 0 then rows[#rows + 1] = { id = "missed", title = amber(sheet.missed == 1 and L["1 quest would be missed on this route."] or L["%d quests would be missed on this route."]:format(sheet.missed)) } end
+    -- What is missing comes first. What is there folds away at the end.
+    local got = {}
     local function need(id, list, title)
-        if #list > 0 then head(id, title) end
+        local headed
         for i, n in ipairs(list) do
-            rows[#rows + 1] = { id = id .. i, title = W.Step(n.step), detail = n.step.place and W.Place(n.step) or n.step.where,
-                trailing = W.Have(n) and L["Done"] or n.stop and L["stop %d"]:format(n.stop) or amber(L["Not on the route"]) }
+            local have = W.Have(n)
+            if have and n.step.goods then have = (A.inBags(n.step.ref) or 0) >= n.step.count end
+            local row = { id = id .. i, title = W.Step(n.step), detail = n.step.place and W.Place(n.step) or n.step.where,
+                trailing = have and L["Done"] or n.stop and L["stop %d"]:format(n.stop) or chosen.number and amber(L["Not on the route"]) or absent(chosen) }
+            if have then got[#got + 1] = row
+            else
+                if not headed then headed = true; head(id, title) end
+                rows[#rows + 1] = row
+            end
+        end
+    end
+    local barred
+    for i, a in ipairs(W.Access(chosen.place.instance)) do
+        local row = { id = "a" .. i, title = a.title, detail = a.detail, trailing = a.have and L["Done"] or amber(L["Missing"]) }
+        if a.have then row.detail = nil; got[#got + 1] = row
+        else
+            if not barred then barred = true; head("access", L["Access"]) end
+            rows[#rows + 1] = row
         end
     end
     need("c", sheet.collect, L["Collect first"])
     need("b", sheet.bring, L["Bring"])
-    head("h2", L["In this run"])
+    if #sheet.run > 0 then head("h2", L["Inside"]) end
     for i, s in ipairs(sheet.run) do rows[#rows + 1] = { id = "r" .. i, title = W.Step(s) } end
     local want, heard, others = ns.Party.Count(chosen.place.instance.key)
     if others > 0 and profile().party then
         head("h3", L["Your party"])
         rows[#rows + 1] = { id = "party", title = L["%d of %d members also need this place"]:format(want, others),
             detail = heard < others and L["%d members do not share their needs"]:format(others - heard) or nil }
+    end
+    if #got > 0 then
+        rows[#rows + 1] = { id = "got", title = dim(L["Collected (%d)"]:format(#got)), expand = { title = L["Show what you have"], expanded = U.got == called } }
+        for _, row in ipairs(U.got == called and got or {}) do row.indent = 22; rows[#rows + 1] = row end
     end
     return rows
 end
@@ -534,12 +574,13 @@ local function gateText()
     return #out > 0 and L["Waiting on"] .. "\n" .. table.concat(out, "\n") or ""
 end
 
-local EMPTY = { shop = L["Nothing to buy or bring."], sheet = L["No dungeon on your route."], done = L["Nothing finished yet."], route = L["No stops left."] }
+local EMPTY = { shop = L["Nothing to buy or bring."], sheet = L["Nothing to prepare."], done = L["Nothing finished yet."], route = L["No stops left."] }
 local SOURCE = { route = routeRows, sheet = sheetRows, shop = shopRows, done = doneRows }
 
 local function pick(id)
     id = tostring(id)
     if id:match("^back:") then U.snoozed = nil; E.Wake(id:sub(6)); return end
+    if id == "got" and U.tab == "sheet" then U.got = U.got ~= U.sheet and U.sheet or nil; U.window.Refresh(); return end
     local i, route = tonumber(id:match("^s(%d+)$")), U.Route()
     if U.tab ~= "route" or not i or not route or not route.stops[i] then return end
     local _, open = opened()
@@ -548,6 +589,8 @@ local function pick(id)
 end
 
 U.Pick = pick
+
+local function entryOf(key) for _, e in ipairs(ns.Instances) do if e.key == key then return e end end end
 
 -- The table to choose which goal comes first ---------------------------------------------------------------
 
@@ -585,7 +628,7 @@ function U.GoalRows()
     end
     for _, goal in ipairs(E.goals or {}) do
         if E.Enabled(goal.entry) then
-            add(goal, goal.entry.open == false and L["Not open yet"] or ns.db.profile.show[goal.class] == false and L["Hidden by your filters"] or nil)
+            add(goal, goal.entry.open == false and L["Not open yet"] or ns.db.profile.show[goal.class] == false and goal.key ~= ns.db.char.pin and L["Hidden by your filters"] or nil)
         end
     end
     local id, down = U.sort[1], U.sort[2] == "desc"
@@ -675,13 +718,19 @@ local function openFilters()
 end
 local function openRuns()
     local entries, _, now = {}, checked()
-    for i, s in ipairs(E.route.stops) do
-        if s.place.instance then
-            local id = nameOf(E.route, i)
-            entries[#entries + 1] = { id = id, title = L["%s · stop %d"]:format(s.place.name, s.number), mark = "radio", checked = id == now }
-        end
+    local section
+    local function add(id, title, stop)
+        local _, short, kind = W.Prep(E.route, stop)
+        entries[#entries + 1] = { id = id, title = L["%s · %s"]:format(title, PREP[kind](short)), mark = "radio", checked = id == now, section = section }
+        section = nil
     end
-    if #entries > 0 and menu() then openMenu(U.pick.frame, entries, function(id) U.sheet = id; U.window.Refresh() end, 280) end
+    section = L["On your route"]
+    for i, s in ipairs(E.route.stops) do
+        if s.place.instance then add(nameOf(E.route, i), L["%s · stop %d"]:format(s.place.name, s.number), s) end
+    end
+    section = L["Other dungeons and raids"]
+    for _, e in ipairs(others()) do add("in:" .. e.key, W.Goal(e), W.Visit(E.route, e)) end
+    if #entries > 0 and menu() then openMenu(U.pick.frame, entries, function(id) U.sheet = id; U.window.Refresh() end, 380) end
 end
 
 local function newCard(body)
@@ -691,7 +740,7 @@ local function newCard(body)
     local function control(o) return assert(l.NewControl(card, o)) end
     U.card, U.cardSurface = card, surface
     U.pick = control { kind = "button", title = L["Shortest route"], width = 200, minWidth = 60, indicator = true, align = "left", emphasis = "quiet",
-        disabled = function() if U.demo or U.Message() then return L["There is no route yet."] end end,
+        disabled = function() if U.demo or U.Message() and (U.tab ~= "sheet" or E.problem or not E.route) then return L["There is no route yet."] end end,
         run = function() if U.tab == "sheet" then openRuns() else U.picking = true; U.window.Refresh() end end }
     U.head = label(card, "GameFontNormal", 1, 0.82, 0)
     U.clear = control { kind = "button", title = L["Clear"], tip = L["No goal comes before the others"], width = 64, minWidth = 50, run = function() U.Choose(nil) end }
@@ -701,6 +750,9 @@ local function newCard(body)
         format = function() return E.budget and L["%s travel"]:format(W.Time(E.budget)) or L["No travel limit"] end, set = function(id) E.Budget(id ~= "0" and tonumber(id) or nil) end }
     if U.time.menu then closeOutside(U.time.menu, function() return U.time.frame end) end
     U.filter = control { kind = "button", title = L["Filters"], width = 104, minWidth = 60, indicator = true, selected = function() return E.Filtered() end, run = openFilters }
+    U.lead = control { kind = "button", title = L["Put this first on my route"], width = 200, minWidth = 60, accent = { 0.85, 0.65, 0.18 },
+        disabled = function() if U.leads and ns.db.char.pin == U.leads then return L["This is first on your route."] end end,
+        run = function() if U.leads then if not E.Enabled(entryOf(U.leads)) then E.SetEnabled(U.leads, true) end; U.Choose(U.leads) end end }
     U.back = control { kind = "button", title = L["Back"], width = 64, minWidth = 50, run = function() U.picking = nil; U.window.Refresh() end }
     U.orders = assert(l.NewChoiceCards(body, W.ORDERS, U.Ordered, U.Order, false, { action = true }))
     U.orGoal = label(body, "GameFontNormalSmall", 0.85, 0.7, 0.35)
@@ -739,13 +791,18 @@ local function cardText(screen)
         return head, false, line
     end
     if screen == "sheet" then
-        local run = not problem and not U.demo and checked()
+        -- Also without a stop on the route: any dungeon can be looked up.
+        local run = not E.problem and not U.demo and E.route and checked()
+        U.leads = nil
         if not run then return L["Dungeon checklist"], false, problem or L["No dungeon on your route."] end
-        -- Everything this run needs, also for other goals.
-        local all, text, yes, got = #W.Sheet(E.route, run).collect, W.Ready(E.route, run)
-        text = yes and green(text) or amber(text)
-        if all > 0 then text = text .. " · " .. L["%d of %d quests collected"]:format(got, all) end
-        return run.place.name, true, text, all > 0 and { all = all, done = 0, log = got } or nil
+        local entry = run.place.instance
+        local text, _, kind = W.Prep(E.route, run)
+        for _, g in ipairs(E.goals or {}) do if g.key == entry.key and #g.order > 0 and not ns.Chains.Complete(g, E.done) then U.leads = g.key end end
+        local line = dim(run.number and L["Stop %d on your route"]:format(run.number) or absent(run))
+        if run.number and W.Run(run) then line = line .. dim(" · " .. W.Run(run)) end
+        -- One in the group is enough, so it does not hold the player up.
+        for _, a in ipairs(kind ~= "done" and W.Access(entry) or {}) do if not a.own and not a.have then line = line .. " · " .. amber(L["%s missing"]:format(a.title)) end end
+        return run.place.name, true, PREP[kind](text) .. "\n" .. line
     end
     local goal, p = U.First()
     local name = goal and L["%s first"]:format(W.Goal(goal.entry)) or W.Order()
@@ -771,7 +828,7 @@ end
 local function drawCard(body, width, y, screen)
     if not U.card then newCard(body) end
     local title, button, text, p = cardText(screen)
-    for _, c in ipairs({ U.pick, U.clear, U.time, U.filter, U.back, U.kindBar, U.trace, U.room, U.orders }) do c.frame:Hide() end
+    for _, c in ipairs({ U.pick, U.clear, U.lead, U.time, U.filter, U.back, U.kindBar, U.trace, U.room, U.orders }) do c.frame:Hide() end
     -- Hiding a search box takes the cursor out of it, and every letter draws the card again.
     U.search.frame:SetShown(screen == "done")
     local left, right, top = 8, 8, -7
@@ -792,8 +849,15 @@ local function drawCard(body, width, y, screen)
         end
         put(U.time, 150)
     end
-    local narrow = screen == "route" and width < 460
-    if screen == "route" and not narrow then buttons() elseif screen == "table" then put(U.back, 64, "left") elseif screen == "done" then put(U.search, math.min(200, width / 2)) end
+    if screen == "sheet" then
+        function buttons()
+            U.lead.SetText(ns.db.char.pin == U.leads and L["First on your route"] or L["Put this first on my route"])
+            put(U.lead, 200)
+        end
+    end
+    local two = screen == "route" or screen == "sheet" and U.leads ~= nil
+    local narrow = two and width < 460
+    if two and not narrow then buttons() elseif screen == "table" then put(U.back, 64, "left") elseif screen == "done" then put(U.search, math.min(200, width / 2)) end
     U.head:SetShown(not button)
     U.head:SetText(title)
     if button then
@@ -868,7 +932,7 @@ local function render(body, width, _, height)
         for id, rows in pairs(SOURCE) do
             U.lists[id] = assert(l.NewTracker(body, { items = rows, search = false, rowHeight = 34, empty = EMPTY[id], select = pick,
                 selected = function() local _, i = opened(); return id == "route" and i and "s" .. i or nil end,
-                expand = id == "route" and pick or nil, expandIcon = "chevron" }))
+                expand = (id == "route" or id == "sheet") and pick or nil, expandIcon = "chevron" }))
         end
         U.goals = assert(l.NewForm(body, goalItems(), function() U.window.Refresh() end, { headings = "rule" }))
         U.snooze = assert(l.NewControl(body, { kind = "button", title = L["Snooze..."], width = 110, disabled = function() if not chosen() then return L["Open a stop on the Route tab."] end end, run = snooze }))

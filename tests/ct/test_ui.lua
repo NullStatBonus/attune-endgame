@@ -365,6 +365,103 @@ ct.test("the run sheet names the place where a quest is taken", { failOnError = 
     ctx.eq(found, "Burning Steppes")
 end)
 
+ct.test("any open dungeon can be prepared, with what is missing first", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E = ns.UI, ns.Engine
+    -- Blackrock Depths is hidden by a filter, so it is not on the route.
+    ns.UI.Choose(nil); E.SetEnabled("ony", false); ns.Settings.Set("show.dungeon-quests", false); ctx.advance(3)
+    for _, s in ipairs(E.route.stops) do ctx.ok(not s.place.instance, "no dungeon on the route") end
+    U.Open("sheet"); U.sheet = "in:brd"; U.window.Refresh()
+    ctx.ok(U.sum:GetText():find("Not ready: 2 quests to collect", 1, true), U.sum:GetText())
+    ctx.ok(U.sum:GetText():find("Not on your route", 1, true), U.sum:GetText())
+    local text = shown(U.lists.sheet.items)
+    ctx.ok(text:find("Collect first\nAccept Quest 1001\nAccept Quest 1002\nInside", 1, true), text)
+    -- What is there folds away, below what is missing.
+    ns.Adapter.onQuest = function(id) return id == 1001 end; E.Refresh("test"); ctx.advance(3)
+    text = shown(U.lists.sheet.items)
+    ctx.ok(text:find("Collected (1)", 1, true) and not text:find("Accept Quest 1001", 1, true), text)
+    U.Pick("got"); ctx.ok(shown(U.lists.sheet.items):find("Accept Quest 1001", 1, true), "unfolded")
+    U.Pick("got"); ctx.ok(not shown(U.lists.sheet.items):find("Accept Quest 1001", 1, true), "folded")
+    -- The menu lists every open dungeon and raid, and says when Attune has nothing for one.
+    U.pick.buttons[1]:Click()
+    local open = 0
+    for _, e in ipairs(ns.Instances) do if (e.kind == "dungeon" or e.kind == "raid") and e.open ~= false then open = open + 1 end end
+    ctx.ok(U.menu.frame:IsShown() and #U.menu.buttons >= open, #U.menu.buttons .. " of " .. open)
+    U.menu.Close()
+    U.sheet = "in:hyjal"; U.window.Refresh()
+    ctx.ok(U.sum:GetText():find("Attune has no quests or attunement for this raid", 1, true), U.sum:GetText())
+    ctx.ok(not U.lead.frame:IsShown(), "nothing to put first"); ctx.eq(#U.lists.sheet.items, 0)
+    -- First on the route, without changing a filter.
+    U.sheet = "in:brd"; U.window.Refresh(); ctx.ok(U.lead.frame:IsShown(), "button")
+    U.lead.buttons[1]:Click(); ctx.advance(3)
+    ctx.eq(ns.db.char.pin, "brd"); ctx.eq(ns.db.profile.show[2], false)
+    ctx.ok(U.sum:GetText():find("on your route", 1, true) and U.sum:GetText():find("Stop", 1, true), U.sum:GetText())
+    ctx.eq(E.route.stops[1].goals.brd ~= nil, true)
+    U.Choose(nil); ctx.advance(3)
+    for _, s in ipairs(E.route.stops) do ctx.ok(not s.place.instance, "gone again") end
+end)
+
+ct.test("an attunement holds the player up, a key that one in the group can have does not", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local U, E, W, A = ns.UI, ns.Engine, ns.Words, ns.Adapter
+    local entry = {}
+    for _, e in ipairs(ns.Instances) do entry[e.key] = e end
+    local function prep(key) return W.Prep(E.route, W.Visit(E.route, entry[key])) end
+    -- Onyxia: every player needs the attunement.
+    local text, short, kind = prep("ony")
+    ctx.eq(kind, "wait"); ctx.eq(short, "Not attuned"); ctx.ok(text:find("Not ready", 1, true), text)
+    ctx.eq(W.Access(entry.ony)[1].own, true)
+    world.quests[1005], world.quests[1006] = true, true; E.Refresh("test"); ctx.advance(3)
+    ctx.eq(select(3, prep("ony")), "ready", "attuned")
+    -- A key: named as missing, and the player is ready without it.
+    entry.brd.pass = { item = 12344 }
+    A.onQuest = function(id) return id == 1001 or id == 1002 end
+    E.Refresh("test"); ctx.advance(3)
+    U.Open("sheet"); U.sheet = "in:brd"; U.window.Refresh()
+    ctx.ok(U.sum:GetText():find("Ready to enter", 1, true), U.sum:GetText())
+    ctx.ok(U.sum:GetText():find("Item 12344 missing", 1, true), U.sum:GetText())
+    local list = shown(U.lists.sheet.items)
+    ctx.ok(list:find("Access\nItem 12344", 1, true), list)
+    A.itemCount = function(id) return id == 12344 and 1 or 0 end
+    A.inBags = function() return 0 end; U.window.Refresh()
+    ctx.ok(U.sum:GetText():find("missing", 1, true), "in the bank it opens no door")
+    A.inBags = A.itemCount
+    U.window.Refresh()
+    ctx.ok(not U.sum:GetText():find("missing", 1, true) and not shown(U.lists.sheet.items):find("Access", 1, true), "the player has it")
+    entry.brd.pass = { goal = "brdkey" }
+end)
+
+ct.test("one way of an either-or and only the next visit are asked for", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local E, W, brd = ns.Engine, ns.Words, nil
+    for _, e in ipairs(ns.Instances) do if e.key == "brd" then brd = e end end
+    local out, inside = { key = "a", at = { 0, 0, 0 } }, { key = "in:brd", at = { 0, 9, 9 }, instance = brd }
+    local g = { key = "brd", entry = brd, class = 2, steps = {}, order = {} }
+    local function add(id, kind, ref, place, needs, more)
+        local s = { id = id, type = kind, ref = ref, same = kind .. ":" .. ref, place = place, needs = needs or {}, count = 1 }
+        for k, v in pairs(more or {}) do s[k] = v end
+        g.steps[id] = s; g.order[#g.order + 1] = s
+    end
+    add("p1", "Pick Up", 1, out); add("p2", "Pick Up", 2, out)
+    add("or", "Spacer", 0, nil, { "p1", "p2" }, { any = true })
+    add("k1", "Kill", 11, inside, { "or" }); add("t1", "Turn In", 3, out, { "k1" })
+    add("p3", "Pick Up", 4, out, { "t1" }); add("k2", "Kill", 12, inside, { "p3" }) -- a second visit
+    add("k3", "Kill", 13, inside, { "k1" }) -- deeper, the same visit
+    E.goals, E.active, E.done = { g }, {}, {}
+    local route = { stops = {}, blocked = {} }
+    local function names(list) local o = {}; for i, n in ipairs(list) do o[i] = (n.step or n).id end; return table.concat(o, " ") end
+    local sheet = W.Sheet(route, W.Visit(route, brd))
+    ctx.eq(names(sheet.collect), "p1"); ctx.eq(names(sheet.run), "k1 k3")
+    -- Taken on the way, and no new plan yet: not the old answer.
+    ctx.eq((select(3, W.Prep(route, W.Visit(route, brd)))), "wait")
+    E.done = { p2 = true, ["or"] = true }; ns.Adapter.onQuest = function(id) return id == 2 end
+    ctx.eq((select(3, W.Prep(route, W.Visit(route, brd)))), "ready")
+    -- After the hand-in it is the second visit.
+    E.done = { p1 = true, p2 = true, ["or"] = true, k1 = true, k3 = true, t1 = true }
+    sheet = W.Sheet(route, W.Visit(route, brd))
+    ctx.eq(names(sheet.run), "k2"); ctx.eq(names(sheet.collect):find("p3", 1, true) ~= nil, true)
+end)
+
 ct.test("filters and the other controls stay inside the window", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ns.UI.Open("route"); ns.Settings.Set("show.dungeon-quests", false); ctx.advance(3)

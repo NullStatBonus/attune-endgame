@@ -20,7 +20,7 @@ Attune Endgame is made for **WoW Forever**. It is not published yet: the first r
 - **Travel-aware ordering.** Travel times account for your mount speed, discovered flight points, boats, zeppelins, the Deeprun Tram, and teleports with their real cooldowns. A teleport on cooldown is used only when waiting is still faster than travelling.
 - **Tracker and route window.** A movable on-screen tracker shows your current stop, coordinates when exact, which goals the stop serves, the steps you finished, the current one, and what comes next. Click the key icon on the tracker or type `/aeg` to open the full route window.
 - **Waypoints.** The addon points to the next place you must walk to using TomTom, WaypointUI, or the game's own map waypoint. Your own map pin is restored when the route no longer needs it.
-- **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. It lists quests to collect first, items to bring, and tasks inside each dungeon on your route, and warns if quests would be missed.
+- **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. Choose any open dungeon or raid and see what is missing first: attunement or key, quests to collect, and items to bring.
 - **Come prepared.** Items to craft or buy get a stop at the auction house before the trip that needs them.
 - **Shopping list.** Every item and all the gold your route needs, with what is in your bags and your bank, and the stop that needs it.
 - **Route control.** Turn individual dungeons, raids, keys, and optional chains on or off. Snooze stops, put one goal first, or set a travel limit for your session.
