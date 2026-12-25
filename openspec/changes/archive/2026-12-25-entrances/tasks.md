@@ -1,0 +1,4 @@
+- [x] Entrances
+- [x] Learn the unconfirmed one
+- [x] Compare the prepared orders before and after: at most 0.1 h apart, so they stay
+- [x] Tests and guardrails

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.1
+
+- The waypoint for **Blackmaw Hold** leads to the tunnel in Azshara, and the one for **The Shapers Terrace** to the hill above Marshal's Refuge. Both led to the middle of the zone.
+- The exact door of The Shapers Terrace is not confirmed, so the Route tab says that the waypoint marks the area. Walking in teaches the addon the exact spot. Being summoned does not.
+
 ## 0.17.0
 
 - The tracker always shows the progress bar. Without a goal put first, it is for the next dungeon or raid on your route: **Next: Blackrock Depths**.

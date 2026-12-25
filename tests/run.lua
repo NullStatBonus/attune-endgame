@@ -379,6 +379,16 @@ test("a reputation the player wants to earn is a stop of its own, and opens what
     -- The quest was done before.
     r = plan({ [576] = true }, { ["Pick Up8460"] = true, Work8460 = true, ["Turn In8460"] = true }); eq(#r.stops[1].steps, 1); eq(r.stops[1].steps[1].type, "Earn")
 end)
+test("every open dungeon with quests has an entrance, and one that is not confirmed says so", function()
+    for _, e in ipairs(ns.Instances) do if e.map and e.open ~= false then assert(e.at, e.name .. " has no entrance") end end
+    local function run(entrances)
+        local data = { attunes = { { ID = "415" } }, questGivers = {}, steps = { { ID_ATTUNE = "415", ID = "10", TYPE = "Kill", STEP = "", LOCATION = "The Shapers Terrace", ID_WOWHEAD = "9001", FOLLOWS = "0", STAGE = "1" },
+            { ID_ATTUNE = "415", ID = "20", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10", STAGE = "2" } } }
+        for _, s in ipairs(goals({ shaper = true }, nil, { data = data, entrances = entrances })[1].order) do if s.type == "Kill" then return s.place end end
+    end
+    local p = run(); eq(p.instance.key, "shaper"); eq(p.approximate, true); assert(p.at == p.instance.at)
+    p = run { [3001] = { 1, -6100, -1250 } }; eq(p.approximate, false, "learned"); eq(p.at[2], -6100)
+end)
 test("a skipped step leaves the route with everything after it", function()
     local r = build(goals { brd = true }, nil, { skip = { ["Pick Up:1001:"] = true } })
     for _, s in ipairs(r.stops) do for _, st in ipairs(s.steps) do assert(st.ref ~= 1001 and st.ref ~= 9001) end end

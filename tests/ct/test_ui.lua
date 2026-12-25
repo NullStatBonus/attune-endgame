@@ -262,6 +262,16 @@ ct.test("tracker and route name the place and the dungeon, and Route opens the r
     ctx.ok(first.detail:find("(40, 50)", 1, true) and first.detail:find("Dungeon quests: Blackrock Depths", 1, true), first.detail)
 end)
 
+ct.test("an entrance that is not confirmed says that the waypoint marks the area", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local run; for _, s in ipairs(ns.Engine.route.stops) do if s.place.instance then run = s end end
+    local function text() return table.concat((ns.Words.Lines(run)), "|") end
+    local note = "The waypoint marks the area, not the exact spot"
+    ctx.ok(not text():find(note, 1, true), "known")
+    local place = run.place; run.place = setmetatable({ approximate = true }, { __index = place })
+    ctx.ok(text():find(note, 1, true), text()); run.place = place
+end)
+
 ct.test("the tracker always shows how far the next dungeon is", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local U, E = ns.UI, ns.Engine

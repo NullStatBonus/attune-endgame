@@ -67,6 +67,28 @@ ct.test("changed Attune data is explained, not an error", { failOnError = true }
     ctx.eq(ns.Engine.route, nil)
 end)
 
+ct.test("the first visit teaches an entrance that is not confirmed, and a summon does not", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx, STEPPES)
+    local E, A, inside = ns.Engine, ns.Adapter, nil
+    A.instance = function() return inside end
+    local door
+    for _, e in ipairs(ns.Instances) do if e.key == "shaper" then door = e.at end end
+    local function enter(from, map) E.last = from; inside, world.at = map, nil; E.Entered(); inside = nil end
+    enter({ 0, -7178, -929 }, 3001)
+    ctx.ok(not (ns.db.global.entrances and ns.db.global.entrances[3001]), "summoned from another continent")
+    enter({ 1, door[2] + 900, door[3] }, 3001)
+    ctx.ok(not (ns.db.global.entrances and ns.db.global.entrances[3001]), "too far away")
+    enter({ 1, door[2] + 60, door[3] }, 3001)
+    ctx.eq(ns.db.global.entrances[3001][2], door[2] + 60)
+    -- The portal of Blackmaw Hold lies deep in a tunnel: its mouth stays the place to go to.
+    enter({ 1, 4550, -5052 }, 2974)
+    ctx.eq(ns.db.global.entrances[2974], nil)
+    -- Saved by an earlier version, from a summon: gone at the next start.
+    ns.db.global.entrances[2974], ns.db.global.entrances[3001] = { 0, 1, 1 }, { 0, 1, 1 }
+    E.Forget()
+    ctx.eq(ns.db.global.entrances[2974], nil); ctx.eq(ns.db.global.entrances[3001], nil)
+end)
+
 ct.test("dungeon runs and trips are measured and used", { failOnError = true }, function(ctx)
     local ns, world = stage(ctx, STEPPES)
     local E, A, W = ns.Engine, ns.Adapter, ns.Words
