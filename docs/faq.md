@@ -36,7 +36,7 @@ Common questions, known limits, and how to report a problem.
 
 **Why did the route say "The rest is across the sea"?** **Boats and zeppelins** is turned off under **Settings > Navigation**, and the remaining stops are on the other continent. Turn it back on to route across continents.
 
-**Are Skycutters to Zephras Isle routed?** Not yet. They are listed as a known gap on the [roadmap](roadmap.md) until faction access is confirmed in game.
+**Are Skycutters to Zephras Isle routed?** No. Zephras Isle is a starting zone, and this addon prepares level 60 characters.
 
 **Why did the route not change right away when I moved or looted in combat?** Short moves (over 150 yards) refresh travel times without changing stop order. Longer moves (over 600 yards, at most every 30 seconds) or large jumps (over 2000 yards) plan the order again. During combat, automatic replanning waits until combat ends, while direct choices you make still apply.
 

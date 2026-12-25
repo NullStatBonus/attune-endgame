@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.2
+
+- A flight that is not the planned one no longer counts as a finished step. The tracker shows the way on from where it lands.
+- The Route tab offers the list of quests that are not on your route from one free place in the quest log on, for example at 39 of 40. It waited until the log was full.
+
 ## 0.17.1
 
 - The waypoint for **Blackmaw Hold** leads to the tunnel in Azshara, and the one for **The Shapers Terrace** to the hill above Marshal's Refuge. Both led to the middle of the zone.

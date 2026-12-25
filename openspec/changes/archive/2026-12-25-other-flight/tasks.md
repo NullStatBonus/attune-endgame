@@ -1,0 +1,3 @@
+- [x] Tick only the flight of the trip
+- [x] Offer spare quests from one free place on
+- [x] Tests and guardrails

@@ -1042,13 +1042,22 @@ ct.test("the right flight is ticked at takeoff", { failOnError = true }, functio
     ctx.eq(E.flying, nil); ctx.eq(ns.db.char.flight, nil)
 end)
 
+ct.test("the planned flight stays ticked after a reload in the air", { failOnError = true }, function(ctx)
+    local ns, _, fly = airport(ctx)
+    local E = ns.Engine
+    fly(2); E.flying, E.trip = nil, nil
+    ctx.advance(12)
+    ctx.eq(E.trip.legs[1].name, ns.TravelData.nodes[71][5]); ctx.eq(E.trip.now, 2)
+end)
+
 ct.test("another flight than the planned one leads on from where it lands", { failOnError = true }, function(ctx)
     local ns, _, fly, land = airport(ctx)
     local E, U, n = ns.Engine, ns.UI, ns.TravelData.nodes[2]
     fly(3); ctx.advance(3)
     ctx.eq(E.planned[2], n[2], "planned from Stormwind while in the air")
-    ctx.eq(E.trip.legs[1].name, n[5]); ctx.eq(E.trip.now, 2)
-    ctx.ok(U.hud.was:GetText():find("1 step done", 1, true), tostring(U.hud.was:GetText()))
+    ctx.eq(E.trip.now, 1); ctx.ok(E.trip.legs[1].name ~= n[5], "the wrong flight is no step")
+    ctx.ok(not U.hud.was:IsShown(), "nothing is ticked: " .. tostring(U.hud.was:GetText()))
+    ctx.ok(U.hud.now:GetText():find("1. ", 1, true), U.hud.now:GetText())
     E.Budget(60); ctx.eq(E.timed[2], n[2], "a time limit in the air counts from there too"); E.Budget(nil)
     local first = E.route.stops[1].key
     land(2); ctx.advance(3)
@@ -1067,8 +1076,8 @@ ct.test("a plan from before the takeoff does not give the way on", { failOnError
     ns.Route.Build = build
     ctx.eq(E.planned[2], n[2])
     local legs, way = E.trip.legs, E.route.stops[1].legs
-    ctx.eq(#legs, #way + 1); ctx.eq(legs[1].name, n[5])
-    for i, leg in ipairs(way) do ctx.eq(legs[i + 1].name, leg.name); ctx.eq(math.floor(legs[i + 1].secs), math.floor(leg.secs)) end
+    ctx.eq(#legs, #way); ctx.eq(E.flying.name, n[5])
+    for i, leg in ipairs(way) do ctx.eq(legs[i].name, leg.name); ctx.eq(math.floor(legs[i].secs), math.floor(leg.secs)) end
 end)
 
 ct.test("a flight is followed after a reload, and an unknown or missed one says nothing", { failOnError = true }, function(ctx)
@@ -1077,7 +1086,7 @@ ct.test("a flight is followed after a reload, and an unknown or missed one says 
     -- A reload in the air: only what is saved is left.
     fly(3); E.flying, E.trip = nil, nil
     ctx.advance(12)
-    ctx.eq(E.flying and E.flying.name, n[5]); ctx.eq(E.trip.legs[1].name, n[5])
+    ctx.eq(E.flying and E.flying.name, n[5]); ctx.eq(E.trip.now, 1)
     land(2); ctx.advance(3)
     -- A place the addon does not know: nothing is ticked, and the route goes on after landing.
     local planned = E.planned
@@ -1303,6 +1312,11 @@ ct.test("making room is announced with the numbers of the game", { failOnError =
     route.log, route.clearing, route.over = { have = 40, max = 40 }, nil, nil
     U.Refresh(); U.Open("route"); ctx.advance(0.2)
     ctx.ok(U.room.message:GetText():find("it can be shorter", 1, true) and not U.hud.note:IsShown(), "full, but the next stops need no place")
+    route.log = { have = 39, max = 40 }; U.window.Refresh()
+    ctx.ok(U.room.frame:IsShown() and U.room.message:GetText():find("Quest log: 39 of 40", 1, true), "nearly full")
+    route.log = { have = 38, max = 40 }; U.window.Refresh()
+    ctx.ok(not U.room.frame:IsShown(), "two places are enough")
+    route.log = { have = 40, max = 40 }
     ns.Words.Spare = spare; U.window.Refresh()
     ctx.ok(not U.room.frame:IsShown(), "full of quests of the route: nothing to say")
     U.window.Close()

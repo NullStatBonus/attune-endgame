@@ -67,7 +67,7 @@ A dungeon or raid stop SHALL say "Needs a group", and an outdoor stop with an el
 - **THEN** the note is gone, and the Route tab keeps its mark
 
 ### Requirement: The chosen flight is followed
-The addon SHALL read which flight the player chooses, and remember it across a reload. The flight of the trip SHALL be ticked at takeoff, and the next instruction SHALL be the current one. After any other flight to a known place the route SHALL be planned at once from where that flight lands. A flight to an unknown place SHALL tick nothing. Landing SHALL be noticed when it happens.
+The addon SHALL read which flight the player chooses, and remember it across a reload. The flight of the trip SHALL be ticked at takeoff, and the next instruction SHALL be the current one. Any other flight SHALL tick nothing; when its place is known, the route SHALL be planned at once from where it lands. Landing SHALL be noticed when it happens.
 
 #### Scenario: The planned flight
 - **WHEN** the player takes the flight of the trip
@@ -75,7 +75,7 @@ The addon SHALL read which flight the player chooses, and remember it across a r
 
 #### Scenario: Another flight
 - **WHEN** the trip flies to Morgan's Vigil and the player flies to Stormwind
-- **THEN** the tracker shows the way on from Stormwind while still in the air
+- **THEN** no step is ticked, and the tracker shows the way on from Stormwind while still in the air
 
 ### Requirement: The deed ticks the step
 A step SHALL be ticked when the player does it, before the route is planned again. An open flight map SHALL end the walk to the flight master. Talking to the person of the stop, or opening the auction house there, SHALL end the walk to it, also when the known place is a little off. A new zone or subzone, and a check every few seconds, SHALL notice an arrival by distance.
