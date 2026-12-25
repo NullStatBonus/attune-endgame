@@ -321,7 +321,8 @@ function W.Lines(stop, brief)
         end
     end
     local said = {} -- two versions of one quest at the same person are one line
-    local area = stop.approximate and not stop.place.instance and not brief and L["The waypoint marks the area, not the exact spot"]
+    local door = stop.place and stop.place.instance
+    local area = not brief and (door and stop.place.approximate or not door and stop.approximate) and L["The waypoint marks the area, not the exact spot"]
     if area and #out > 0 then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
     for _, s in ipairs(steps) do
         out[#out + 1] = brief and s.goods and W.Buy(s) or W.Step(s)

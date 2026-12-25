@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Version 1.0, in this order (#33)
-1. **Right places.** Quests planned in the wrong zone, spots known only by zone, and two dungeon entrances (#32).
+1. **Right places.** Built, waits for a check in the game (#32). Three quests still name only their zone, because no reliable spot is known: Screecher Spirits, Blood Tinged Skies and Un-Life's Little Annoyances.
 2. **Reputation as a step.** Timbermaw Hold is done (#15). Argent Dawn follows when Naxxramas opens.
 
 The intro with personas and the flight map reminder are done (#34), and so are preparing for any dungeon (#56) and the notes on when to bring others (#58).

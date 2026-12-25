@@ -644,12 +644,23 @@ function E.Retime(at)
     follow()
 end
 
+-- Whether a spot can be the entrance. A confirmed one needs no lesson. Whoever was summoned comes from elsewhere: too far from the expected spot.
+local function teaches(e, spot)
+    local at = e.at
+    if not at then return true end
+    return e.near and at[1] == spot[1] and (at[2] - spot[2]) ^ 2 + (at[3] - spot[3]) ^ 2 <= 500 ^ 2 or false
+end
+-- Entrances saved before the addon knew better.
+function E.Forget()
+    local known = shared().entrances or {}
+    for _, e in ipairs(ns.Instances) do if known[e.map] and not teaches(e, known[e.map]) then known[e.map] = nil end end
+end
 function E.Entered()
     local map = A.instance()
     -- The last place outside is the entrance. Learn it once for places the client's data leaves blank.
     if map and E.last then
         for _, e in ipairs(ns.Instances) do
-            if e.map == map and not e.at then
+            if e.map == map and teaches(e, E.last) then
                 shared().entrances = shared().entrances or {}
                 shared().entrances[map] = shared().entrances[map] or E.last
                 E.stale = true
@@ -691,6 +702,7 @@ function E.Start()
     -- A pin of ours that outlived a reload is still ours.
     E.handle, E.before = char().mine, char().before
     N.Resume(char().run, time())
+    E.Forget()
     E.began = A.now()
     E.Tick()
     E.Refresh("login")

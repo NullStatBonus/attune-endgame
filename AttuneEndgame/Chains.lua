@@ -70,8 +70,9 @@ function C.Read(o)
     local quests, inName = o.quests or {}, {}
     for _, e in ipairs(o.entries) do if e.map or e.zone then inName[e.name] = e end end
     local function within(e)
-        local at = o.entrances and o.entrances[e.map] or e.at
-        return { key = "in:" .. e.key, at = at or e.zone and T.Centre(e.zone), name = C.Word(o.lang, e.name), instance = e, approximate = not at }
+        local seen = o.entrances and o.entrances[e.map]
+        local at = seen or e.at
+        return { key = "in:" .. e.key, at = at or e.zone and T.Centre(e.zone), name = C.Word(o.lang, e.name), instance = e, approximate = not at or not seen and e.near or false }
     end
     -- Zones overlap at their edges: Attune's word for the zone of a point, when the point is in it.
     local function within_zone(at, zone)
