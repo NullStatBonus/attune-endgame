@@ -328,6 +328,7 @@ end
 -- Which steps the player filtered out by place.
 local WHERE = { outside = function(step) return step.inside end, inside = function(step) return not step.leads and not step.inside end }
 local function hide() return WHERE[ns.db.profile.where] end
+local sign
 function E.Hides(step) local f = hide(); return f ~= nil and f(step) or false end
 function E.Filtered()
     local show = ns.db.profile.show
@@ -347,6 +348,109 @@ function E.HandedIn(quest)
         if not old or ns.Travel.Distance(old, at) > 60 then shared().handins[quest] = at; E.stale = true end
     end
     E.Refresh("quest turned in")
+end
+
+E.CELL = 4000 -- yards: about a zone away, the rides to the dungeons are compared again
+-- What decides which dungeon is best next. While it stays the same, nothing is compared again.
+function sign(ask)
+    local log, n = ask.log or {}, 0
+    local out = { ns.db.profile.where, log.have or 0, log.max or 0, E.net_key, tostring(ns.db.profile.teleports), tostring(A.bindLocation()),
+        ask.start[1], math.floor(ask.start[2] / E.CELL), math.floor(ask.start[3] / E.CELL) }
+    for k, g in ipairs(ask.goals) do
+        out[#out + 1] = g.key
+        for i, s in ipairs(g.order) do if ask.done[s.id] then n = (n * 31 + k * 1000 + i) % 1000003 end end
+    end
+    out[#out + 1] = n
+    local set = {}
+    for key in pairs(ask.skip or {}) do set[#set + 1] = key end
+    table.sort(set)
+    return table.concat(out, " ") .. " " .. table.concat(set, " ")
+end
+
+-- Compares the dungeons that can come next, a little in every frame, once the plan is made. It takes many plans, so it waits
+-- for a calm moment and stops when what it compares is no longer true.
+-- E.next = { sign, best, base, list, no, now } and now is the one that leads: the best, or the player's own choice.
+E.CALM = 5
+local function weigh()
+    local ask = E.ask
+    if ask and A.dead() then return E.Weigh() end -- on the way back to the body
+    if E.weighing or not ask or not ns.enabled or A.instance() or E.next and E.next.sign == ask.sign then return end
+    E.weighing = true
+    local slice, mine = A.millis(), {}
+    for k, v in pairs(ask) do mine[k] = v end
+    function mine.pause() if A.millis() - slice > E.SLICE then coroutine.yield(); slice = A.millis() end end
+    local job = coroutine.create(function()
+        local found = ns.Runs.Compare(mine, char().lead)
+        for _, v in ipairs(found and found.list or {}) do v.visits = ns.Runs.Visits(v, mine.goals); mine.pause() end
+        for _, v in ipairs(found and found.list or {}) do v.route = nil end -- whole routes are large
+        return found
+    end)
+    local function step()
+        if not ns.enabled or not E.ask or E.ask.sign ~= ask.sign or A.instance() then E.weighing = nil; E.Weigh(); return end
+        if E.running or A.inCombat() or A.dead() then A.after(0.5, step); return end
+        slice = A.millis()
+        local ok, found = coroutine.resume(job)
+        if ok and coroutine.status(job) ~= "dead" then A.after(0, step); return end
+        E.weighing = nil
+        if not ok then log("FAILED: next dungeon: %s", tostring(found)); E.next = nil; changed(); return end
+        E.next = found or {}
+        E.next.sign, E.next.log = ask.sign, ask.log
+        if E.next.best then
+            log("next dungeon: %s, %d visits, usual %d", E.next.best.key, E.next.best.all, E.next.base.all)
+            E.Lead(char().next)
+        else char().lead, char().next = nil, nil end
+        changed()
+    end
+    step()
+end
+function E.Weigh()
+    if E.calm then return end
+    E.calm = true
+    A.after(E.next and E.CALM or 1, function() E.calm = nil; weigh() end)
+end
+
+-- The dungeon the route leads to next. key: the player's choice, nil for the best one. It holds until that dungeon was visited.
+function E.Lead(key)
+    local all = E.next
+    if not all or not all.best then return end
+    local now
+    for _, v in ipairs(all.list) do if v.key == key then now = v end end
+    char().next = now and key or nil -- one that is not possible any more is forgotten
+    now = now or all.best
+    if now == all.best then char().next = nil end -- the window calls it the best one, so it follows the best one
+    all.now = now
+    local old, run = char().lead, now.run
+    char().lead = run
+    -- The route keeps its current stop, so it can still lead somewhere else when nothing but that changed.
+    local first
+    for _, stop in ipairs(E.route and E.route.stops or {}) do first = first or stop.place.instance and stop.key end
+    if (old and old.key) ~= (run and run.key) or (old and old.full) ~= (run and run.full) or first and first ~= now.key then E.Refresh("run") end
+end
+-- How much is done in a dungeon.
+local function tally(key)
+    local n = 0
+    for _, g in ipairs(E.active or {}) do for _, s in ipairs(g.order) do if s.place and s.place.key == key and E.done[s.id] then n = n + 1 end end end
+    return n
+end
+-- Leaving a dungeon ends the run, not a way back to the body. Two dungeons share the door of Blackrock Spire:
+-- there the run counts for the one where something got done.
+local function left()
+    local map = A.instance()
+    if map then
+        if E.inside ~= map and E.active then -- after a reload the first plan has to tell what is done
+            E.inside, E.had = map, {}
+            for _, e in ipairs(ns.Instances) do if e.map == map then E.had[#E.had + 1] = { "in:" .. e.key, tally("in:" .. e.key) } end end
+        end
+    elseif E.inside and not A.dead() then
+        for _, had in ipairs(E.had) do
+            local key = had[1]
+            if (#E.had == 1 or tally(key) > had[2]) and (char().lead and char().lead.key == key or char().next == key) then
+                char().lead, char().next, E.next = nil, nil, nil
+                E.Refresh("run")
+            end
+        end
+        E.inside = nil
+    end
 end
 
 local function plan(why)
@@ -391,10 +495,14 @@ local function plan(why)
     for i, stop in ipairs(E.route and E.route.stops or {}) do before[i] = stop.key end
     local fresh = E.fresh
     E.fresh = nil
-    local route = ns.Route.Build({ goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
-        budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(),
+    local ask = { goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
+        budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), run = not char().pin and char().lead or nil,
         travel = network(), runs = E.Runs(), log = A.questLog(), clearing = not fresh and E.route and E.route.clearing or nil, onQuest = A.onQuest, inside = A.instance(), hide = hide(),
-        pause = pause })
+        pause = pause }
+    local route = ns.Route.Build(ask)
+    ask.sign = sign(ask)
+    E.ask = route.prepared and not ask.pin and ask or nil
+    if not E.ask then E.next, char().lead, char().next = nil, nil, nil end -- nothing to compare: an old choice does not come back later
     -- Steps of whole types that are switched off count as hidden too, unless a shown goal has them.
     local counted = {}
     for _, g in ipairs(goals) do for _, s in ipairs(g.order) do counted[s.same] = true end end
@@ -418,7 +526,7 @@ end
 -- A choice the player makes is planned afresh; anything else keeps the current stop unless another is clearly better.
 local NOISY = { bags = true, reputation = true, moved = true }
 E.QUIET = 5
-local CHOICE = { goals = true, pin = true, skip = true, settings = true, flight = true, earn = true }
+local CHOICE = { run = true, goals = true, pin = true, skip = true, settings = true, flight = true, earn = true }
 function E.Refresh(why)
     E.again = why or "update"
     if CHOICE[why] then E.fresh = true end
@@ -455,7 +563,7 @@ function E.Refresh(why)
             if not ok then log("FAILED: route: %s", tostring(err)); E.failed = tostring(err) else E.failed = nil end
             if ok then E.Aim() end
             changed()
-            if E.again then E.Refresh(E.again) end
+            if E.again then E.Refresh(E.again) else E.Weigh() end
         end
         step()
     end)
@@ -554,7 +662,7 @@ function E.Tick()
     learnInn()
     local gone, here = math.min(A.now() - (E.ticked or A.now()), 2 * E.TICK), A.position()
     E.ticked = A.now()
-    watchRun()
+    watchRun(); left()
     if A.onTaxi() then E.spot = nil; takeOff(); E.landing = true; return end
     E.flying = nil
     -- Chosen, but never taken off.

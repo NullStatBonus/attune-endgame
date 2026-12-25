@@ -21,7 +21,7 @@ screens: stage
 # Plays whole routes on the chains of an installed Attune, read as text: make real ATTUNE=<folder>. Run it before every install.
 real:
 	@mkdir -p build; rm -f build/real.json; python3 -I tools/read_attune.py "$(ATTUNE)" build/real.lua > build/read.log
-	@python3 tools/guard_facts.py stamp "$(ATTUNE)" > build/real.next && luajit tests/real.lua && luajit tests/tight.lua AttuneEndgame/Route "" prepared && mv build/real.next build/real.json
+	@python3 tools/guard_facts.py stamp "$(ATTUNE)" > build/real.next && luajit tests/real.lua && luajit tests/tight.lua AttuneEndgame/Route "" prepared runs && mv build/real.next build/real.json
 # What a new version of Attune means for this addon, and recording it once there is nothing to do. See docs/attune-updates.md.
 intake:
 	@python3 tools/intake.py check "$(ATTUNE)"

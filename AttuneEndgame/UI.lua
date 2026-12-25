@@ -365,6 +365,49 @@ function U.Crowded()
     return W.Full(E.route) ~= nil or log ~= nil and log.max ~= nil and log.max - log.have < ns.Route.ROOM and #W.Spare() > 0
 end
 
+-- The next dungeon and why: prefix, text, and a button with what it does. nil when there is nothing to compare.
+function U.Next()
+    local all, stop = E.next, E.route and E.route.stops[1]
+    if U.demo or U.Message() or not stop or ns.db.char.pin then return end
+    local inside = ns.Adapter.instance()
+    if inside then
+        local e = stop.place.instance
+        if e and e.map == inside then return L["Dungeon now"], L["%s. The next one is chosen when you leave."]:format(stop.place.name) end
+        return
+    end
+    if not all or not all.now then return end
+    local now, mine = all.now, all.now ~= all.best
+    local text = L["%s. %s"]:format(gold(now.name), W.Why(now, all))
+    -- The quest log changed since: reasons from before could contradict the notice about the log.
+    if all.log and E.route.log and all.log.have ~= E.route.log.have then return mine and L["Your next dungeon"] or L["Best next dungeon"], L["%s. Comparing again..."]:format(gold(now.name)) end
+    if mine then return L["Your next dungeon"], text, L["Use the best"], function() U.choices = nil; E.Lead(); U.window.Refresh() end end
+    local others, again = #all.list + #all.no > 1, false
+    for _, row in ipairs(now.visits) do again = again or row.n > 1 end
+    if not others and not again then return L["Best next dungeon"], text end
+    return L["Best next dungeon"], text, not others and (U.choices and L["Hide visits"] or L["Show visits"]) or U.choices and L["Hide choices"] or L["Other choices"], function() U.choices = not U.choices; U.window.Refresh() end
+end
+local CHOICES = 3 -- how many other dungeons are offered
+local function nextRows(rows)
+    local all, n = E.next, 0
+    if not U.choices or not select(3, U.Next()) or all.now ~= all.best then U.choices = nil; return end
+    if #all.list + #all.no > 1 then rows[#rows + 1] = { id = "choices", title = L["Other choices"], separator = true } end
+    for _, v in ipairs(all.list) do
+        if v ~= all.best and n < CHOICES then
+            n = n + 1
+            rows[#rows + 1] = { id = "next:" .. v.key, title = v.name, detail = W.Why(v, all), trailing = link(L["Go here next"]) }
+        end
+    end
+    for _, no in ipairs(all.no) do rows[#rows + 1] = { id = "no:" .. no.key, title = dim(no.name), detail = amber(W.NotYet(no, all.log)) } end
+    rows[#rows + 1] = { id = "visits", title = L["Dungeon visits left"], separator = true }
+    for _, row in ipairs(all.now.visits) do
+        rows[#rows + 1] = { id = "v" .. row.key, title = row.name, trailing = row.n == 1 and L["1 visit"] or L["%d visits"]:format(row.n) }
+        for i = 2, row.n do
+            if row.after[i] then rows[#rows + 1] = { id = ("v%s.%d"):format(row.key, i), title = dim(L["Visit %d comes after: %s"]:format(i, W.Step(row.after[i]))), indent = 22 } end
+        end
+    end
+    rows[#rows + 1] = { id = "route", title = L["Your route"], separator = true }
+end
+
 local function routeRows()
     local rows, route = {}, U.Route()
     local late
@@ -372,6 +415,7 @@ local function routeRows()
     for _, s in ipairs(U.demo and {} or E.Aside()) do
         if s.key == U.snoozed then rows[1] = { id = "back:" .. s.key, title = L["Snoozed: %s"]:format(s.name), trailing = gold(L["Undo"]) } end
     end
+    if not U.demo then nextRows(rows) end
     if U.spare and U.Crowded() then
         rows[#rows + 1] = { id = "spare", title = L["In your quest log, not on your route"], separator = true }
         for _, q in ipairs(W.Spare()) do rows[#rows + 1] = { id = "q" .. q.id, title = q.name, trailing = q.ready and green(q.why) or dim(q.why) } end
@@ -658,6 +702,7 @@ local SOURCE = { route = routeRows, sheet = sheetRows, shop = shopRows, done = d
 local function pick(id)
     id = tostring(id)
     if id:match("^back:") then U.snoozed = nil; E.Wake(id:sub(6)); return end
+    if id:match("^next:") then U.choices, U.open = nil, nil; E.Lead(id:sub(6)); U.window.Refresh(); return end
     local what, faction = id:match("^(%a+):(%d+)$")
     if what == "helps" then U.helps = U.helps ~= faction and faction or nil; U.window.Refresh(); return end
     if what == "earn" or what == "unearn" then U.helps, U.open = nil, nil; E.Earn(tonumber(faction), what == "earn"); return end
@@ -845,6 +890,7 @@ local function newCard(body)
     U.bar = newBar(card)
     U.trace = assert(l.NewStatus(body))
     U.room = assert(l.NewStatus(body))
+    U.next = assert(l.NewStatus(body))
     U.goalTable = assert(l.NewDataTable(body, { columns = COLUMNS, rowHeight = 38, rowSeparator = true, empty = L["No goals of this kind."], bind = bind,
         select = function(id) U.Choose(id) end, selected = function() return ns.db.char.pin end,
         sorted = function() return U.sort[1], U.sort[2] end, sort = function(id, dir) U.sort = { id, dir }; U.window.Refresh() end }))
@@ -910,7 +956,7 @@ end
 local function drawCard(body, width, y, screen)
     if not U.card then newCard(body) end
     local title, button, text, p = cardText(screen)
-    for _, c in ipairs({ U.pick, U.clear, U.lead, U.time, U.filter, U.back, U.kindBar, U.trace, U.room, U.orders }) do c.frame:Hide() end
+    for _, c in ipairs({ U.pick, U.clear, U.lead, U.time, U.filter, U.back, U.kindBar, U.trace, U.room, U.next, U.orders }) do c.frame:Hide() end
     -- Hiding a search box takes the cursor out of it, and every letter draws the card again.
     U.search.frame:SetShown(screen == "done")
     local left, right, top = 8, 8, -7
@@ -965,6 +1011,12 @@ local function drawCard(body, width, y, screen)
     U.bar:SetShown(p ~= nil)
     if p then U.bar:ClearAllPoints(); U.bar:SetPoint("BOTTOMLEFT", U.card, "BOTTOMLEFT", 1, 1); U.bar.Paint(width - 2, p) end
     y = y + height + 8
+    local prefix, text, caption, act = U.Next()
+    if screen == "route" and prefix then
+        local tall = assert(U.next.Render(width, "info", prefix, text, caption, act))
+        U.next.frame:ClearAllPoints(); U.next.frame:SetPoint("TOPLEFT", 0, -y); U.next.frame:Show()
+        y = y + tall + 8
+    end
     if screen == "route" and U.Crowded() then
         local note, more = W.Full(E.route)
         local log, n = E.route.log, #W.Spare()

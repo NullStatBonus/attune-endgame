@@ -1304,6 +1304,62 @@ ct.test("the quests in the log that the route does not need are named", { failOn
     ctx.ok(not U.room.frame:IsShown() and not shown(U.lists.route.items):find("Wolves", 1, true), "gone when there is room")
 end)
 
+-- A prepared order made of the steps of the invented chains, so the next dungeons are compared.
+local function prepare(ctx, ns)
+    -- A second dungeon to choose from.
+    local data = ns.Adapter.attune()
+    local spire; for _, e in ipairs(ns.Instances) do if e.key == "scholo" then spire = e end end
+    table.insert(data.attunes, { ID = spire.attune.Alliance, NAME = "Second", FACTION = "Alliance" })
+    for _, r in ipairs({ { "10", "Pick Up", spire.name, "3001", "0" }, { "20", "End", "", "0", "10" } }) do
+        table.insert(data.steps, { ID_ATTUNE = spire.attune.Alliance, ID = r[1], TYPE = r[2], STEP = "", LOCATION = r[3], ID_WOWHEAD = r[4], FOLLOWS = r[5], STAGE = r[1] })
+    end
+    ns.Engine.stale = true
+    ns.Engine.Refresh("settings"); ctx.advance(5)
+    local LETTER, list, told = { ["Pick Up"] = "P", ["Turn In"] = "T", Quest = "Q", Work = "W", Kill = "K", Item = "I", Interact = "A", Click = "C" }, {}, {}
+    for _, stop in ipairs(ns.Engine.route.stops) do for _, s in ipairs(stop.steps) do
+        if LETTER[s.type] and s.ref and not told[s.same] then told[s.same] = true; list[#list + 1] = LETTER[s.type] .. s.ref end
+    end end
+    ns.Orders.Alliance = setmetatable({}, { __index = function() return table.concat(list, " ") end })
+    ns.Adapter.questLog = function() return { have = 3, max = 40 } end
+    ns.Engine.Refresh("settings"); ctx.advance(20)
+end
+ct.test("the Route tab names the next dungeon, and another can be chosen", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E, A = ns.UI, ns.Engine, ns.Adapter
+    ctx.ok(not U.Next(), "nothing to compare without a prepared order")
+    prepare(ctx, ns)
+    ctx.ok(E.next and E.next.best and E.next.now == E.next.best, "compared: " .. tostring(E.failed))
+    U.Open("route"); ctx.advance(0.2)
+    ctx.ok(U.next.frame:IsShown() and U.next.message:GetText():find("Best next dungeon", 1, true) and U.next.message:GetText():find(E.next.best.name, 1, true), U.next.message:GetText())
+    ctx.ok(not U.next.message:GetText():find("%d min") and not U.next.message:GetText():find("%d h"), "no times")
+    local seen_ = {} for _, s in ipairs(E.route.stops) do seen_[#seen_ + 1] = s.key .. (s.place.instance and "*" or "") end
+    ctx.ok(#E.next.list > 1, #E.next.list .. " to choose from, refused " .. #E.next.no .. ", route " .. table.concat(seen_, " "))
+    local have = E.route.log
+    E.route.log = { have = 40, max = 40 }; U.window.Refresh()
+    ctx.ok(U.next.message:GetText():find("Comparing again", 1, true), "no reasons from before: " .. U.next.message:GetText())
+    E.route.log = have; U.window.Refresh()
+    U.next.button:Click(); ctx.advance(0.2)
+    local text = shown(U.lists.route.items)
+    ctx.ok(text:find("Other choices.*Dungeon visits left.*Your route"), text)
+    local other; for _, v in ipairs(E.next.list) do if v ~= E.next.best then other = v break end end
+    U.Pick("next:" .. other.key); ctx.advance(20)
+    ctx.eq(ns.db.char.next, other.key); ctx.eq(E.next.now.key, other.key)
+    local first; for _, s in ipairs(E.route.stops) do first = first or s.place.instance and s.key end
+    ctx.eq(first, other.key, "the route follows")
+    ctx.ok(U.next.message:GetText():find("Your next dungeon", 1, true), U.next.message:GetText()); ctx.eq(U.next.button.title:GetText(), "Use the best")
+    -- Inside, the choice stands still. A way back to the body does not end the run, leaving does.
+    local map; for _, e in ipairs(ns.Instances) do if "in:" .. e.key == other.key then map = e.map end end
+    local instance, dead = A.instance, A.dead
+    A.instance = function() return map end
+    E.Refresh("zone"); ctx.advance(8); ctx.eq(ns.db.char.next, other.key)
+    A.instance = instance; A.dead = function() return true end; ctx.advance(8); ctx.eq(ns.db.char.next, other.key, "a ghost comes back")
+    A.dead = dead; ctx.advance(8); ctx.eq(ns.db.char.next, nil, "the run is over")
+    ctx.advance(20); ctx.ok(E.next and E.next.now, "compared again")
+    ns.db.char.next = other.key; E.Lead(other.key); ctx.advance(3); U.window.Refresh(); U.next.button:Click(); ctx.advance(3)
+    ctx.eq(ns.db.char.next, nil); ctx.ok(E.next.now == E.next.best, "back to the best")
+    ns.db.char.pin = "ony"; U.window.Refresh(); ctx.ok(not U.next.frame:IsShown(), "a goal put first decides alone")
+end)
+
 ct.test("making room is announced with the numbers of the game", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local U, route = ns.UI, ns.Engine.route

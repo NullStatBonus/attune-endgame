@@ -77,3 +77,10 @@ Between the south of the Eastern Kingdoms and the rest, the way on foot SHALL le
 #### Scenario: Tinkee Steamboil from Ironforge
 - **WHEN** both Thorium Point and Morgan's Vigil are known
 - **THEN** the route flies to Morgan's Vigil
+
+### Requirement: Darnassus is reached by its portal
+The way between Rut'theran Village and Darnassus SHALL be the walk to and from the portal, not the distance between them.
+
+#### Scenario: A hand-in in Darnassus
+- **WHEN** the player lands at Rut'theran Village for a hand-in in the Cenarion Enclave
+- **THEN** the walk is short

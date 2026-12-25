@@ -1,11 +1,11 @@
 -- Plays whole routes with a tight quest log on the chains of an installed Attune: make real ATTUNE=<folder>.
 -- The log is counted as the game does: quests nobody needs, and those the route takes and hands in.
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", arg[1] or "AttuneEndgame/Route", "Learn" } do
+for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", arg[1] or "AttuneEndgame/Route", "Learn", "Runs" } do
     assert(loadfile((f:find("/Route$") and f or "AttuneEndgame/" .. f) .. ".lua"))("AttuneEndgame", ns)
 end
 local real, T, C, R = dofile("build/real.lua"), ns.Travel, ns.Chains, ns.Route
-for name, value in tostring(arg[2] or ""):gmatch("(%u+)=(%d+)") do R[name] = tonumber(value) end -- try other values, such as: tight.lua AttuneEndgame/Route RUN=7200
+for name, value in tostring(arg[2] or ""):gmatch("(%u+)=(%d+)") do if name == "PRICE" then ns.Runs.RUN = tonumber(value) else R[name] = tonumber(value) end end -- try other values, such as: tight.lua AttuneEndgame/Route RUN=7200
 local words, all = setmetatable({}, { __index = function(_, k) return k end }), {}
 for id in pairs(ns.TravelData.nodes) do all[id] = true end
 local starts = { Alliance = { 0, -7523, -1233 }, Horde = { 1, 1600, -4400 } }
@@ -57,7 +57,9 @@ local function needs(goals, done, on, key)
     return worst(ahead, 0, 0)
 end
 
-for _, side in ipairs { "Alliance", "Horde" } do for _, mode in ipairs(arg[3] and { arg[3] } or { "prepared", "live" }) do for _, played in ipairs { 0, 0.3, 0.6 } do for _, free in ipairs { 1, 4 } do
+-- arg[4]: runs = compare the next dungeons after every visit, as the game does. arg[5]: one faction only.
+local compare = arg[4] == "runs"
+for _, side in ipairs(arg[5] and { arg[5] } or { "Alliance", "Horde" }) do for _, mode in ipairs(arg[3] and { arg[3] } or { "prepared", "live" }) do for _, played in ipairs { 0, 0.3, 0.6 } do for _, free in ipairs { 1, 4 } do
     local goals = {}
     for _, g in ipairs(C.Read { data = real.data, lang = words, faction = side, class = "HUNTER", entries = ns.Instances, zones = real.zones, places = ns.Places, quests = ns.Quests, shut = {}, log = function() end,
         market = { key = "market", at = T.ToWorld(ns.Markets[side][1][2], ns.Markets[side][1][3] / 100, ns.Markets[side][1][4] / 100), name = "auction house", market = true } }) do
@@ -85,11 +87,20 @@ for _, side in ipairs { "Alliance", "Horde" } do for _, mode in ipairs(arg[3] an
     if played == 0 then own = max - 10 - free end
     local travel, at, before, clearing = T.New { faction = side, known = all }, starts[side], nil, nil
     local road, runs, short, seen, last, visits, over, slow = 0, 0, 0, {}, nil, 0, 0, 0
+    local run, weigh = nil, compare
     while visits < 400 do
         local have = own + carried
-        local t = os.clock()
-        local r = R.Build { order = order, goals = goals, done = done, start = at, travel = travel, before = before, clearing = clearing,
+        local ask = { order = order, goals = goals, done = done, start = at, travel = travel, before = before, clearing = clearing,
             log = { have = have, max = max }, onQuest = function(id) return on[id] == true end }
+        if weigh then
+            local c = ns.Runs.Compare(ask, run)
+            local new = c and c.best.run or nil
+            if new and not (run and run.key == new.key and run.full == new.full) then ask.before = nil end
+            run, weigh = new, false
+        end
+        local t = os.clock()
+        ask.run = run
+        local r = R.Build(ask)
         slow = math.max(slow, os.clock() - t)
         local stop = r.stops[1]
         if not stop then
@@ -100,7 +111,8 @@ for _, side in ipairs { "Alliance", "Horde" } do for _, mode in ipairs(arg[3] an
         end
         clearing, visits, road = r.clearing, visits + 1, road + stop.travel
         if stop.place.instance and stop.key ~= last then
-            runs = runs + 1
+            runs, weigh = runs + 1, compare
+            if run and run.key == stop.key then run = nil end
             local need = needs(goals, done, on, stop.key)
             if have + need > max then short = short + 1 end
         end
@@ -127,4 +139,6 @@ end end end end
 for mode, s in pairs(sums) do print(("tight log, %s: %.1f h travel, %d dungeon visits, %d without the room, %d pickups over the limit"):format(mode, s[1], s[2], s[3], s[4])) end
 -- The prepared order was 22 times without the room before #73. One is left: nothing could be handed in before it.
 if sums.prepared and (sums.prepared[3] > 1 or sums.prepared[4] > 0) then failed = failed + 1; print("FAIL a dungeon is entered without the room for its quests") end
+-- Comparing the next dungeons took 217 visits for these twelve routes, 224 without it.
+if compare and not arg[5] and sums.prepared[2] > 217 then failed = failed + 1; print("FAIL more dungeon visits than before: " .. sums.prepared[2]) end
 os.exit(failed == 0 and 0 or 1)
