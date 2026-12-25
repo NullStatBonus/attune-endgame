@@ -251,7 +251,7 @@ ct.test("a time limit shows at once, also in combat", { failOnError = true }, fu
     ctx.ok(not ns.UI.sum:GetText():find("fit in", 1, true), ns.UI.sum:GetText())
 end)
 
-ct.test("tracker and route name the place and the dungeon, and the map icon opens the route", { failOnError = true }, function(ctx)
+ct.test("tracker and route name the place and the dungeon, and Route opens the route", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.ok(ns.UI.hud.where:GetText():find("(40, 50)", 1, true), ns.UI.hud.where:GetText())
     ctx.eq(ns.UI.hud.whom:GetText(), "Dungeon quests: Blackrock Depths")
@@ -259,6 +259,30 @@ ct.test("tracker and route name the place and the dungeon, and the map icon open
     ctx.ok(ns.UI.window.frame:IsVisible(), "opened")
     local first = ns.UI.lists.route.items[1]
     ctx.ok(first.detail:find("(40, 50)", 1, true) and first.detail:find("Dungeon quests: Blackrock Depths", 1, true), first.detail)
+end)
+
+ct.test("the tracker closes with its button, stays closed, and comes back from the route window", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U = ns.UI
+    U.Open("route"); ctx.advance(0.2)
+    ctx.ok(not U.show.frame:IsShown(), "nothing to bring back")
+    ctx.ok(U.hud.list.frame:GetRight() <= U.hud.gear.frame:GetLeft() and U.hud.gear.frame:GetRight() <= U.hud.close:GetLeft(), "side by side")
+    U.Choose("brd"); ctx.advance(3)
+    ctx.ok(U.hud.clear.frame:GetTop() <= U.hud.list.frame:GetBottom() + 0.1, "Clear below Route")
+    U.moving = true; U.Refresh(); ctx.ok(not U.hud.close:IsShown(), "not while it is being moved")
+    U.moving = nil; U.Refresh(); ctx.ok(U.hud.close:IsShown(), "back")
+    local stop, status = ns.Engine.route.stops[1].key, ns.Settings.Status()
+    U.hud.close:Click(); ctx.advance(0.2)
+    ctx.ok(ns.Settings.Status() ~= status, "open settings show it too")
+    ctx.ok(not U.hud:IsShown(), "closed"); ctx.eq(ns.Settings.Get("tracker"), false)
+    ctx.ok(U.show.frame:IsShown(), "the way back")
+    ctx.eq(ns.Engine.route.stops[1].key, stop, "the route goes on")
+    ctx.reload(); ctx.advance(4)
+    ns = ctx.ns; U = ns.UI
+    ctx.ok(not (U.hud and U.hud:IsShown()), "still closed after a reload")
+    ctx.ok(not (U.window and U.window.frame:IsShown()), "the route window does not open by itself")
+    U.Open("route"); ctx.advance(0.2); U.show.buttons[1]:Click(); ctx.advance(0.2)
+    ctx.ok(U.hud:IsShown() and not U.show.frame:IsShown(), "back")
 end)
 
 ct.test("goals, settings and the login window work from the command line", { failOnError = true }, function(ctx)

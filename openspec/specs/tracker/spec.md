@@ -13,10 +13,10 @@ The tracker SHALL show the numbered current stop, its place with coordinates whe
 - **THEN** the first is shown large, with "Step 1 of 4"
 
 ### Requirement: The tracker opens the full route
-The tracker SHALL have an icon that opens the Route tab.
+The tracker SHALL have a "Route" button that opens the Route tab.
 
 #### Scenario: Open the route
-- **WHEN** the player clicks the key icon
+- **WHEN** the player clicks "Route"
 - **THEN** the route window opens on the Route tab
 
 ### Requirement: Every state has a sentence
@@ -98,3 +98,10 @@ The tracker SHALL separate the goal that comes first, the current stop, its step
 #### Scenario: Several steps done
 - **WHEN** three steps of the stop are done
 - **THEN** one line says "3 steps done" above the current step
+
+### Requirement: The tracker can be closed
+The tracker SHALL have LibThatThat's standard close button. Closing SHALL turn the setting "Show the tracker" off, so it stays closed after a reload. The route and the waypoint SHALL go on. While the tracker is off, the Route tab SHALL offer "Show tracker".
+
+#### Scenario: Closed and brought back
+- **WHEN** the player closes the tracker, reloads, and clicks "Show tracker" on the Route tab
+- **THEN** the tracker is hidden until that click, and then shown

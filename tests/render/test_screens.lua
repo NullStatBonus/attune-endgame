@@ -35,6 +35,7 @@ ct.test("screens", {}, function(ctx)
     ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-steps")
     ns.Settings.Set("tracker.background-opacity", 0); ctx.advance(0.2); ctx.capture("tracker-clear"); ns.Settings.Set("tracker.background-opacity", 80)
     ns.Engine.trip = old
+    ns.UI.Open("route"); ns.UI.hud.close:Click(); ctx.advance(0.2); ctx.capture("tracker-closed"); ns.UI.show.buttons[1]:Click(); ns.UI.window.Close(); ctx.advance(0.2)
     plan.stops = { stops[1], run }; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-group-next")
     local kill = { number = 1, key = "k", travel = 60, work = 60, ids = { "x" }, goals = { brd = true }, place = { key = "k", at = { 0, -4821, -1155 }, name = "Sample", map = 1455 },
         steps = { { id = "x", type = "Kill", ref = 1852, same = "Kill:1852:", count = 1, needs = {} } }, legs = {} }
