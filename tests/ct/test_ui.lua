@@ -1545,6 +1545,7 @@ ct.test("dungeons and raids are picture cards, and a click turns one off and on"
     for _, g in ipairs({ dungeons, raids }) do for _, c in ipairs(g.cards) do cards[c.entry.key] = c; ctx.ok(c.entry.open ~= false, "only open places have a card") end end
     ctx.ok(cards.brd and cards.ony and not cards.mc, "dungeons and open raids")
     ctx.ok(raids.closed:GetText():find("Molten Core", 1, true), raids.closed:GetText())
+    for _, e in ipairs(ns.Instances) do if e.open == false then ctx.ok(not e.attune, e.key .. " has no chain in Attune until it opens") end end
     ctx.eq(dungeons.count:GetText(), ("%d of %d on"):format(#dungeons.cards, #dungeons.cards))
     ctx.ok(cards.brd.quests:GetText():find("of %d+ quests"), cards.brd.quests:GetText())
     ctx.ok(cards.dm.quests:GetText():find("3 wings", 1, true) and cards.strat.quests:GetText():find("2 sides", 1, true), "wings are named")

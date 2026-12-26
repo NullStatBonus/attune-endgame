@@ -713,7 +713,7 @@ local function goalItems()
     for _, kind in ipairs(KINDS) do
         items[#items + 1] = { heading = kind[2], rule = true }
         for _, e in ipairs(ns.Instances) do
-            if e.kind == kind[1] then
+            if e.kind == kind[1] and e.open ~= false then
                 items[#items + 1] = { kind = "check", title = W.Goal(e), help = L["Level %s"]:format(e.levels), fieldKey = "goal." .. e.key, scope = function() return ns.db:GetCurrentProfile() end,
                     get = function() return E.Enabled(e) end, set = function(on) E.SetEnabled(e.key, on) end }
             end
@@ -1055,7 +1055,7 @@ local function cardText(screen)
     if screen == "goals" then
         local on, all = 0, 0
         for _, e in ipairs(ns.Instances) do if e.open ~= false then all = all + 1; if E.Enabled(e) then on = on + 1 end end end
-        return L["Goals"], false, L["%d of %d goals on your route"]:format(on, all) .. " · " .. L["Click a card to turn it on or off."]
+        return L["Goals"], false, L["%d of %d goals turned on"]:format(on, all) .. " · " .. L["Click a card to turn it on or off."]
     end
     if screen == "done" then
         return L["Completed"], false, E.problem and L["Progress is unavailable while Attune cannot be read. Nothing was lost."]

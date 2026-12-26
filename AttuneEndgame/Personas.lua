@@ -46,7 +46,7 @@ function P.Kept()
     local who, p = P.Current(), ns.db.profile
     if not who or p.where ~= who.where then return end
     for i, show in ipairs(who.show) do if (p.show[i] ~= false) ~= show then return end end
-    for _, entry in ipairs(ns.Instances) do if E.Enabled(entry) ~= on(who, entry) then return end end
+    for _, entry in ipairs(ns.Instances) do if entry.open ~= false and E.Enabled(entry) ~= on(who, entry) then return end end
     return who
 end
 
