@@ -230,7 +230,7 @@ function I.Tour()
             { id = "shop", target = U.tabs.buttons[3], title = L["Shopping list"], text = L["Items and gold for the whole route, so you get them before you leave town."] },
             { id = "filters", target = U.filter.frame, title = L["Filters"], text = L["Change what you see at any time. Your persona is here too, if you want another one."] },
         }
-        if hud then table.insert(steps, 1, { id = "tracker", target = hud, side = "LEFT", title = L["Your tracker"], text = L["It always shows the next step, and the waypoint leads you there. Done steps get a tick."] }) end
+        if hud then table.insert(steps, 1, { id = "tracker", target = hud, side = "LEFT", title = L["Your tracker"], text = L["It always shows the next step, and the waypoint leads you there. Finished steps are counted."] }) end
         local tour, at
         tour = assert(l.NewTutorial(U.window.frame, 320, steps, { back = L["Back"], skip = L["Skip"], next = L["Next"], finish = L["Done"] }, function(_, i)
             at, I.aim = i, steps[i].target
