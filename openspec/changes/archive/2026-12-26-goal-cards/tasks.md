@@ -1,0 +1,4 @@
+- [x] Mockup approved
+- [x] Twelve pictures in one style
+- [x] Cards on the Goals tab
+- [x] Tests and docs

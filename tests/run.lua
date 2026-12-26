@@ -1004,6 +1004,15 @@ test("the shipped quest data is usable", function()
     assert(n > 200)
     eq(ns.Quests[92345].give, 92344)
 end)
+test("every open dungeon and raid has a picture for its card", function()
+    for _, e in ipairs(ns.Instances) do
+        if (e.kind == "dungeon" or e.kind == "raid") and e.open ~= false then
+            local f = assert(io.open(dir .. "Images/Cards/" .. e.key .. ".tga", "rb"), "no picture for " .. e.key)
+            local head = f:read(18); f:close()
+            eq(head:byte(13) + 256 * head:byte(14), 256, e.key .. " width"); eq(head:byte(15) + 256 * head:byte(16), 128, e.key .. " height")
+        end
+    end
+end)
 test("a full-size plan is valid, in slices, and quick", function()
     local g = dofile("tests/big.lua")(ns)
     local pauses, t = 0, os.clock()

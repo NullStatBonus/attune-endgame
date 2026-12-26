@@ -137,10 +137,11 @@ Each item says which goal and quest need it, and at which stop. *One of several 
 
 ### Goals
 
-Lists all level 60 dungeons, raids, keys, and optional chains grouped by category.
+Shows all level 60 dungeons and raids as picture cards in two groups, then keys and optional chains as checkboxes.
 
+- **Cards.** A card shows the level, how many quests are done, and *On*, *Off*, *Done* or *Next on your route*. In the bar, gold is handed in and blue is in your quest log. Click a card to turn it on or off.
 - **Defaults.** Dungeons, raids, and keys are on by default. Optional chains (**Aqual Quintessence** and **Dungeon Set 2**, also called Tier 0.5) are off until you turn them on.
-- **Unopened raids.** Raids that are not open yet are listed with a note and do not add steps until an update opens them.
+- **Unopened raids.** Raids that are not open yet are named under the raid cards and do not add steps until an update opens them.
 - **Waiting on.** Requirements the route cannot walk to, such as a character level or reputation threshold, are listed at the bottom of the Goals tab with your current progress and what is needed.
 
 ### Completed
