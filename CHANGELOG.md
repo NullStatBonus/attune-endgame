@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0
+
+- **Goals** shows dungeons and raids as **picture cards**, in two groups. A card says how many quests are done, and whether it is next on your route. Click a card to turn it on or off.
+- Raids that are not open yet are one line of text. Keys and optional chains stay checkboxes.
+- The minimap button stays where it is when another addon keeps it in a drawer. It vanished after a click.
+- Ready for **Attune 16001-54**, which took out chains that are not in the game yet. Aqual Quintessence is no longer listed until Molten Core opens.
+
 ## 0.21.0
 
 - The **wings of Dire Maul** (East, West, North) and the two sides of **Stratholme** (Live, Undead) are runs of their own: on the route, in the Dungeon checklist, and when the next dungeon is compared.

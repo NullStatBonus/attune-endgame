@@ -13,6 +13,10 @@ import intake
 
 KNOWN = [int(q) for q in (HERE / "tools" / "quest_ids.txt").read_text().split()]
 NOT_ORDERED = KNOWN[:12]
+# One goal of the copy is off until the player turns it on, whatever the addon has now.
+places = TEMP / "repo" / "AttuneEndgame" / "Data" / "Instances.lua"
+places.write_text(sub := re.sub(r'(key = "brdkey"[^\n]*?\}) \}', r"\1, optional = true }", places.read_text()))
+assert re.search(r'key = "brdkey"[^\n]*optional = true', sub)
 orders = TEMP / "repo" / "AttuneEndgame" / "Data" / "Orders.lua"
 orders.write_text(re.sub(r"\b[PTWQ](%s)\b" % "|".join(map(str, NOT_ORDERED)), "", orders.read_text()))
 FILES = {"AttuneData.lua": {"Attune_Data.attunes": [], "Attune_Data.steps": []}, "AttuneQuestGivers.lua": {"Attune_Data.questGivers": {}},
@@ -128,7 +132,7 @@ test("a value made by code needs code", lambda v: v.edits.append(('"Low Cave"', 
 test("a missing global needs code", lambda v: setattr(v, "code", "Attune_Data AttuneLang Attune_DB .done"), "NEEDS CODE", "no longer has .toons")
 test("a list with a gap needs code", lambda v: v.edits.append(("Attune_Data.attunes = {", "Attune_Data.attunes = {[500]={},")), "NEEDS CODE", "has gaps or names")
 test("a row of another shape needs code", lambda v: v.step("390", {"a": 1}, 1), "NEEDS CODE", "has an unknown shape")
-test("a new quest of a goal that is off needs data", lambda v: v.quest("80", 999001), "REBUILD DATA", "quest 999001 has no row")
+test("a new quest of a goal that is off needs data", lambda v: v.quest("120", 999001), "REBUILD DATA", "quest 999001 has no row")
 test("a chain that loses a faction needs code", lambda v: [a.update(FACTION="Horde") for a in v.tables["AttuneData.lua"]["Attune_Data.attunes"] if a["ID"] == "120"], "NEEDS CODE", "chain 120")
 test("changed code is named", lambda v: setattr(v, "code", v.code + " more"), "NOTHING TO DO", "Attune.lua changed. It holds code")
 

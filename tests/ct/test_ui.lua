@@ -353,6 +353,13 @@ ct.test("the minimap button shows and hides the tracker, and can be hidden", { f
     click(); ctx.ok(ns.UI.hud and ns.UI.hud:IsShown(), "opens the tracker")
     ctx.ok(not (ns.UI.window and ns.UI.window.frame:IsShown()), "not the route")
     click(); ctx.ok(not ns.UI.hud:IsShown(), "and hides it again"); ctx.eq(ns.Settings.Get("tracker"), false)
+    -- Another addon keeps the button in a drawer of its own: a click leaves it there.
+    local drawer, b = CreateFrame("Frame", nil, UIParent), ns.UI.button
+    b:SetParent(drawer); b:ClearAllPoints(); b:SetPoint("TOPLEFT", drawer, "TOPLEFT", 3, -4)
+    click(); ns.UI.Minimap()
+    local point, to, _, x, y = b:GetPoint(1)
+    ctx.eq(b:GetNumPoints(), 1); ctx.eq(point, "TOPLEFT"); ctx.ok(to == drawer and x == 3 and y == -4, "the drawer still places it"); ctx.ok(b:IsShown())
+    b:SetParent(Minimap); ns.UI.Minimap(); ctx.eq((b:GetPoint(1)), "CENTER"); click()
     ctx.slash("/aeg set minimap-button off")
     ctx.ok(not ns.UI.button:IsShown(), "hidden")
 end)
@@ -1535,4 +1542,43 @@ ct.test("party needs are counted, and bad messages ignored", { failOnError = tru
     ns.Party.Heard(nil, "AttuneEndgame", "junk |T", "PARTY", "Other-Realm")
     local need, heard, others = ns.Party.Count("brd")
     ctx.eq(need, 1); ctx.eq(heard, 1); ctx.eq(others, 2)
+end)
+
+ct.test("dungeons and raids are picture cards, and a click turns one off and on", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.UI.Open("goals"); ctx.advance(0.1)
+    local dungeons, raids = ns.UI.goalCards[1], ns.UI.goalCards[2]
+    local cards = {}
+    for _, g in ipairs({ dungeons, raids }) do for _, c in ipairs(g.cards) do cards[c.entry.key] = c; ctx.ok(c.entry.open ~= false, "only open places have a card") end end
+    ctx.ok(cards.brd and cards.ony and not cards.mc, "dungeons and open raids")
+    ctx.ok(raids.closed:GetText():find("Molten Core", 1, true), raids.closed:GetText())
+    for _, e in ipairs(ns.Instances) do if e.open == false then ctx.ok(not e.attune, e.key .. " has no chain in Attune until it opens") end end
+    ctx.eq(dungeons.count:GetText(), ("%d of %d on"):format(#dungeons.cards, #dungeons.cards))
+    ctx.ok(cards.brd.quests:GetText():find("of %d+ quests"), cards.brd.quests:GetText())
+    ctx.ok(cards.dm.quests:GetText():find("3 wings", 1, true) and cards.strat.quests:GetText():find("2 sides", 1, true), "wings are named")
+    ctx.click(cards.brd.button); ctx.advance(0.1)
+    ctx.eq(ns.Settings.Get("goal.brd"), false); ctx.eq(cards.brd.state:GetText(), "Off")
+    ctx.eq(dungeons.count:GetText(), ("%d of %d on"):format(#dungeons.cards - 1, #dungeons.cards))
+    ctx.click(cards.brd.button); ctx.advance(3)
+    ctx.eq(ns.Settings.Get("goal.brd"), true); ctx.ok(cards.brd.state:GetText() ~= "Off", "on again")
+    ns.UI.Open("route"); ctx.advance(0.1)
+    ctx.ok(not cards.brd.frame:IsShown() and not dungeons.count:IsShown(), "cards leave with their tab")
+end)
+
+ct.test("a card says what is next and what is done", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local brd
+    for _, e in ipairs(ns.Instances) do if e.key == "brd" then brd = e end end
+    ns.Engine.route.stops = { { key = "in:brd", place = { key = "in:brd", instance = brd }, steps = {}, goals = {}, travel = 0, work = 0 } }
+    ctx.eq((ns.UI.CardOf(brd)), "next")
+    ns.UI.demo = { stops = {} }
+    local state, quests = ns.UI.CardOf(brd)
+    ctx.eq(state, "on", "the sample route is not the player's"); ctx.eq(quests, "")
+    ns.UI.demo = nil
+    local real = ns.Chains.Complete
+    ns.Chains.Complete = function() return true end
+    ctx.eq((ns.UI.CardOf(brd)), "done")
+    ns.Chains.Complete = real
+    ns.db.profile.goals = { brd = false }
+    ctx.eq((ns.UI.CardOf(brd)), "off")
 end)

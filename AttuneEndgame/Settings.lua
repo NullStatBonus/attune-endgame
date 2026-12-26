@@ -26,9 +26,11 @@ function ns.Dress(options)
     if themes then options.style = themes.Style() else options.rgb, options.popupRgb = { 0, 0, 0 }, { 0, 0, 0 } end
     return options
 end
-local function apply(what)
+local function apply(what, key)
     if what == "route" then E.aimed = nil; E.Refresh("settings") end
-    ns.UI.Minimap(); ns.UI.Refresh()
+    -- Only its own switch touches the minimap button: another addon can have put it into a drawer.
+    if key == "minimap-button" then ns.UI.Minimap() end
+    ns.UI.Refresh()
 end
 
 -- key -> { field, kind, what changes, min, max }
@@ -84,7 +86,7 @@ function S.Set(key, value)
         return false, L["Use a number from %d to %d."]:format(k[4], k[5])
     end
     if key == "order" then ns.db.char.pin = nil end -- the order is for all goals, so none stays first
-    if goal then E.SetEnabled(goal, value) else home(key)[k[1]] = value; apply(k[3]) end
+    if goal then E.SetEnabled(goal, value) else home(key)[k[1]] = value; apply(k[3], key) end
     ns.Log("setting %s = %s", key, tostring(value))
     return true
 end

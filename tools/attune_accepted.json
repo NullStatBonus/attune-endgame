@@ -1,9 +1,9 @@
 {
  "files": {
-  "Attune.lua": "5a96db01a92b4fd228c1e1adadaa559462e4f67edc436ec86db44fe95c50cfb1",
-  "Attune.toc": "5f8a8d8583b33a68d8baa71cf62259f8ba6c53ce6cc88cc78651ff5a9dffe9b6",
+  "Attune.lua": "dc90c87cb8f3c36f09397fa2aa3c40d4b1f5df14a764a97233e92157616e5b80",
+  "Attune.toc": "5ad9d19f02b5978b7bba37d064c8531d8d818e1872e8600ae39af6412c7656c9",
   "AttuneClassQuests.lua": "27e1637b009bde3a27f9a79d287f203a067a8d8ae9a4b5048abf7a4171f6f711",
-  "AttuneData.lua": "801093fcdb49631ba797210dd60985594a723c6becb443876feb11ab71258fc5",
+  "AttuneData.lua": "53787668b0601784cd569f69690f89cd6d1f6bee6746bf63e31767c0de7fb5ff",
   "AttuneDungeonSet.lua": "50401b12e00a378e16cabfb1dbdea64b043d4d56254dbb0d3254d2e3c6e0eef8",
   "AttuneQuestGivers.lua": "f1c81ea7588c3e8b94f75f17139d81226d270b074c3e6e93954658d5493186c1",
   "AttuneQuestRewards.lua": "0693f88b550ee7ddbb8d32bbf914eee421b91395c1b2c646bdd0e0e3b13aa79d",
@@ -20,5 +20,5 @@
   "Locales/zhTW.lua": "90585ec00560ec156400dda204b47f0863cbd09d6aea7d245d24057d7f95a967",
   "embeds.xml": "f953b138a562daa0d14f9da4010a5f1dcb9780e6e73c8e5132eb58374e1a68f2"
  },
- "version": "16001-53"
+ "version": "16001-54"
 }

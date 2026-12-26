@@ -239,6 +239,7 @@ function U.Look()
         U.window.body:SetAlpha(t.text / 100)
         -- The card lies on the window: its fill is light, so that both together stay see-through.
         if U.card then l.ApplySurface(U.cardSurface, t.background / 300, 1, 1, t.background / 100) end
+        for _, g in ipairs(U.goalCards or {}) do for _, c in ipairs(g.cards) do l.ApplySurface(c.surface, t.background / 300, 1, 1, t.background / 100) end end
     end
     if ns.window then l.ApplySurface(ns.window.surface, t.background / 100, t.text / 100, 1) end
     local intro = ns.Intro.window
@@ -705,22 +706,132 @@ local function doneRows()
     return rows, total
 end
 
-local KINDS = { { "dungeon", L["Dungeons"] }, { "raid", L["Raids"] }, { "key", L["Keys"] }, { "extra", L["Optional, off by default"] } }
+-- Keys and optional chains are checkboxes. Dungeons and raids are picture cards.
+local KINDS = { { "key", L["Keys"] }, { "extra", L["Optional, off by default"] } }
 local function goalItems()
     local items = {}
     for _, kind in ipairs(KINDS) do
         items[#items + 1] = { heading = kind[2], rule = true }
         for _, e in ipairs(ns.Instances) do
-            if e.kind == kind[1] then
-                local help = L["Level %s"]:format(e.levels)
-                if e.open == false then help = L["Not open yet. Joins your route when it opens."]
-                elseif not e.attune and not e.classSets then help = L["Open. Attune lists no quests for it."] end
-                items[#items + 1] = { kind = "check", title = W.Goal(e), help = help, fieldKey = "goal." .. e.key, scope = function() return ns.db:GetCurrentProfile() end,
+            if e.kind == kind[1] and e.open ~= false then
+                items[#items + 1] = { kind = "check", title = W.Goal(e), help = L["Level %s"]:format(e.levels), fieldKey = "goal." .. e.key, scope = function() return ns.db:GetCurrentProfile() end,
                     get = function() return E.Enabled(e) end, set = function(on) E.SetEnabled(e.key, on) end }
             end
         end
     end
     return items
+end
+
+local GROUPS = { { "dungeon", L["Dungeons"] }, { "raid", L["Raids"] } }
+local GAP, SHAPE = 10, 9 / 16
+-- What a card says: its state ("off", "done", "next" or "on"), the line on its quests, and the progress for the bar.
+function U.CardOf(e)
+    local route, goal, p = not E.problem and not U.demo and E.route or nil, nil, nil
+    -- Counted once for each route and its progress: a window that is resized draws many times.
+    if not U.counted or U.counted.route ~= route or U.counted.done ~= E.done then U.counted = { route = route, done = E.done, by = {} } end
+    for _, g in ipairs(route and E.goals or {}) do if g.key == e.key then goal = g end end
+    if goal then p = U.counted.by[e.key] or W.Progress(goal, route); U.counted.by[e.key] = p end
+    local quests = route and L["No quests known"] or ""
+    if p and p.all > 0 then quests = L["%d of %d quests"]:format(p.done, p.all) end
+    if e.wings then
+        local wings = #e.wings == 2 and L["2 sides"] or L["%d wings"]:format(#e.wings)
+        quests = quests == "" and wings or quests .. " · " .. wings
+    end
+    local state = "on"
+    if not E.Enabled(e) then state = "off"
+    elseif p and p.all > 0 and ns.Chains.Complete(goal, E.done) then state = "done"
+    else
+        for _, stop in ipairs(route and route.stops or {}) do
+            local at = stop.place.instance
+            if at then if (at.of or at).key == e.key then state = "next" end; break end
+        end
+    end
+    return state, quests, p
+end
+local STATE = { on = gold(L["On"]), off = L["Off"], done = green(L["Done"]), next = gold(L["Next on your route"]) }
+
+local function newGoalCard(body, e)
+    -- No style of its own: the panel takes the window's theme.
+    local f, surface = lib(17, "NewPanel").NewPanel(body, ns.Dress({}).rgb)
+    local c = { frame = f, surface = surface, entry = e }
+    -- LibThatThat has no card with a picture: the panel is its own, the picture lies on it.
+    c.picture = f:CreateTexture(nil, "ARTWORK"); c.picture:SetPoint("TOPLEFT", 1, -1)
+    c.picture:SetTexture("Interface\\AddOns\\AttuneEndgame\\Images\\Cards\\" .. e.key)
+    c.state = label(f, "GameFontHighlightSmall", 0.75, 0.75, 0.75); c.state:SetPoint("TOPLEFT", 10, -8)
+    c.shade = f:CreateTexture(nil, "ARTWORK", nil, 2); c.shade:SetColorTexture(0, 0, 0, 0.85)
+    c.shade:SetPoint("TOPLEFT", 5, -5)
+    c.name = label(f, "GameFontHighlight", 1, 1, 1); c.name:SetText(W.Goal(e))
+    c.level = label(f, "GameFontHighlightSmall", 0.67, 0.67, 0.67); c.level:SetText(L["Level %s"]:format(e.levels))
+    c.quests = label(f, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
+    c.bar = newBar(f)
+    c.button = CreateFrame("Button", nil, f); c.button:SetAllPoints()
+    c.glow = c.button:CreateTexture(nil, "HIGHLIGHT"); c.glow:SetAllPoints(); c.glow:SetColorTexture(1, 0.82, 0, 0.1)
+    c.button:SetScript("OnClick", function() E.SetEnabled(e.key, not E.Enabled(e)); U.window.Refresh() end)
+    -- Draws the card and says how high it wants to be. The name takes as much room as the highest one of its row.
+    function c.Measure(width)
+        for _, s in ipairs({ c.name, c.level, c.quests }) do s:SetWidth(width - 18) end
+        return c.name:GetStringHeight()
+    end
+    function c.Draw(x, y, width, high)
+        local state, quests, p = U.CardOf(e)
+        local off, at = state == "off", (width - 2) * SHAPE + 8
+        c.picture:SetSize(width - 2, (width - 2) * SHAPE)
+        c.picture:SetDesaturated(off); c.picture:SetVertexColor(off and 0.45 or 1, off and 0.45 or 1, off and 0.45 or 1)
+        c.state:SetText(STATE[state]); c.shade:SetSize(c.state:GetStringWidth() + 10, c.state:GetStringHeight() + 6); c.quests:SetText(quests)
+        c.name:SetTextColor(off and 0.55 or 1, off and 0.55 or 1, off and 0.55 or 1)
+        c.name:ClearAllPoints(); c.name:SetPoint("TOPLEFT", 9, -at); at = at + high + 4
+        c.level:ClearAllPoints(); c.level:SetPoint("TOPLEFT", 9, -at); at = at + c.level:GetStringHeight() + 2
+        c.quests:ClearAllPoints(); c.quests:SetPoint("TOPLEFT", 9, -at); at = at + math.max(12, c.quests:GetStringHeight()) + 6
+        c.bar.done:SetColorTexture(state == "done" and 0.37 or 0.85, state == "done" and 0.81 or 0.65, state == "done" and 0.48 or 0.18, 1)
+        c.bar.Paint(width - 18, p or { all = 0, done = 0, log = 0 })
+        c.bar:ClearAllPoints(); c.bar:SetPoint("TOPLEFT", 9, -at); at = at + 6 + 9
+        f:ClearAllPoints(); f:SetPoint("TOPLEFT", x, -y); f:SetSize(width, at)
+        return at
+    end
+    return c
+end
+
+local function drawGoalCards(body, width, y)
+    if not U.goalCards then
+        U.goalCards = {}
+        for i, group in ipairs(GROUPS) do
+            local g = { heading = assert(lib(17, "NewSectionHeading").NewSectionHeading(body)), count = label(body, "GameFontHighlightSmall", 0.67, 0.67, 0.67), closed = label(body, "GameFontHighlightSmall", 0.67, 0.67, 0.67), cards = {} }
+            local shut = {}
+            for _, e in ipairs(ns.Instances) do
+                if e.kind == group[1] then
+                    if e.open == false then shut[#shut + 1] = W.Goal(e) else g.cards[#g.cards + 1] = newGoalCard(body, e) end
+                end
+            end
+            g.closed:SetText(#shut > 0 and L["Not open yet: %s. They join your route when they open."]:format(table.concat(shut, ", ")) or "")
+            U.goalCards[i] = g
+        end
+        U.Look()
+    end
+    local columns = width >= 480 and 3 or 2
+    local wide = math.floor((width - GAP * (columns - 1)) / columns)
+    for i, g in ipairs(U.goalCards) do
+        local on = 0
+        for _, c in ipairs(g.cards) do if E.Enabled(c.entry) then on = on + 1 end end
+        g.count:SetText(L["%d of %d on"]:format(on, #g.cards)); g.count:ClearAllPoints(); g.count:SetPoint("TOPRIGHT", 0, -y - 4)
+        g.heading.frame:ClearAllPoints(); g.heading.frame:SetPoint("TOPLEFT", 0, -y)
+        y = y + assert(g.heading.Render(width - g.count:GetStringWidth() - 10, GROUPS[i][2])) + 6
+        for first = 1, #g.cards, columns do
+            local high, tall = 0, 0
+            for k = first, math.min(first + columns - 1, #g.cards) do high = math.max(high, g.cards[k].Measure(wide)) end
+            for k = first, math.min(first + columns - 1, #g.cards) do tall = math.max(tall, g.cards[k].Draw((k - first) * (wide + GAP), y, wide, high)) end
+            y = y + tall + GAP
+        end
+        g.closed:ClearAllPoints(); g.closed:SetPoint("TOPLEFT", 0, -y); g.closed:SetWidth(width)
+        if g.closed:GetText() and g.closed:GetText() ~= "" then y = y + g.closed:GetStringHeight() + GAP end
+        y = y + 4
+    end
+    return y
+end
+local function showGoalCards(on)
+    for _, g in ipairs(U.goalCards or {}) do
+        g.heading.frame:SetShown(on); g.count:SetShown(on); g.closed:SetShown(on)
+        for _, c in ipairs(g.cards) do c.frame:SetShown(on) end
+    end
 end
 local function gateText()
     local out, seen = {}, {}
@@ -944,7 +1055,7 @@ local function cardText(screen)
     if screen == "goals" then
         local on, all = 0, 0
         for _, e in ipairs(ns.Instances) do if e.open ~= false then all = all + 1; if E.Enabled(e) then on = on + 1 end end end
-        return L["Goals"], false, L["%d of %d goals on your route"]:format(on, all)
+        return L["Goals"], false, L["%d of %d goals turned on"]:format(on, all) .. " · " .. L["Click a card to turn it on or off."]
     end
     if screen == "done" then
         return L["Completed"], false, E.problem and L["Progress is unavailable while Attune cannot be read. Nothing was lost."]
@@ -1121,10 +1232,12 @@ local function render(body, width, _, height)
         U.orGoal:ClearAllPoints(); U.orGoal:SetPoint("TOPLEFT", 4, -y)
         y = y + U.orGoal:GetStringHeight() + 6
     end
+    showGoalCards(screen == "goals")
     U.goals.frame:SetShown(screen == "goals"); U.gates:SetShown(screen == "goals")
     U.snooze.frame:SetShown(screen == "route")
     U.show.frame:SetShown(screen == "route" and not profile().tracker)
     if screen == "goals" then
+        y = drawGoalCards(body, width, y)
         U.goals.frame:ClearAllPoints(); U.goals.frame:SetPoint("TOPLEFT", 0, -y)
         y = y + U.goals.Refresh(width) + 10
         U.gates:ClearAllPoints(); U.gates:SetPoint("TOPLEFT", 0, -y); U.gates:SetWidth(width); U.gates:SetText(gateText())
@@ -1248,9 +1361,10 @@ function U.Minimap()
         end) end)
         b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     end
+    b:Show()
+    if b:GetParent() ~= Minimap then return end -- in the drawer of another addon, which places it
     local angle, r = math.rad(profile().minimapAngle), Minimap:GetWidth() / 2 + 6
     b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
-    b:Show()
 end
 
 -- A safe sample. It changes no setting, step or waypoint.

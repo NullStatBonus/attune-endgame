@@ -6,6 +6,7 @@
 --   zone     uiMapID to aim at while the entrance is unknown (the addon learns it on the first visit)
 --   minutes  a typical run, an estimate the player can see but the game cannot confirm
 --   open     false: this client's game has not opened it, so it is listed but never routed
+--            Attune 16001-54 took out the chains of Blackwing Lair (50), Naxxramas (60) and Aqual Quintessence (80) until then.
 --   near     true: at is not confirmed, so the waypoint marks the area. Walking in teaches the exact spot.
 --   only     quests that serve nothing but this raid: while it is not open, no other goal asks for them
 --   more     quests Attune leaves out because only some crafters are offered them, see ns.Trades
@@ -33,16 +34,16 @@ ns.Instances = {
     { key = "barrow", kind = "raid", name = "Barrow Deeps", levels = "60" },
     { key = "hyjal", kind = "raid", name = "Hyjal Summit", levels = "60" },
     { key = "mc", kind = "raid", name = "Molten Core", levels = "60", map = 409, at = { 0, -7511, -1037 }, open = false },
-    { key = "bwl", kind = "raid", name = "Blackwing Lair", levels = "60", attune = { Alliance = "50", Horde = "50" }, map = 469, at = { 0, -7663, -1219 }, open = false, only = { 7761 } },
+    { key = "bwl", kind = "raid", name = "Blackwing Lair", levels = "60", map = 469, at = { 0, -7663, -1219 }, open = false, only = { 7761 } },
     { key = "zg", kind = "raid", name = "Zul'Gurub", levels = "60", map = 309, at = { 0, -11916, -1225 }, open = false },
     { key = "aq20", kind = "raid", name = "Ruins of Ahn'Qiraj", levels = "60", map = 509, at = { 1, -8114, 1526 }, open = false },
     { key = "aq40", kind = "raid", name = "Temple of Ahn'Qiraj", levels = "60", map = 531, at = { 1, -8112, 1527 }, open = false },
-    { key = "naxx", kind = "raid", name = "Naxxramas", levels = "60", attune = { Alliance = "60", Horde = "60" }, map = 533, open = false },
+    { key = "naxx", kind = "raid", name = "Naxxramas", levels = "60", map = 533, open = false },
 
     { key = "brdkey", kind = "key", name = "Blackrock Depths", title = "Shadowforge Key", levels = "52-60", attune = { Alliance = "120", Horde = "120" } },
     { key = "scholokey", kind = "key", name = "Scholomance Key", levels = "58-60", attune = { Alliance = "150", Horde = "140" } },
 
-    { key = "quintessence", kind = "extra", name = "Aqual Quintessence", levels = "60", attune = { Alliance = "80", Horde = "80" }, optional = true },
+    { key = "quintessence", kind = "extra", name = "Aqual Quintessence", levels = "60", optional = true, open = false },
     { key = "set2", kind = "extra", name = "Dungeon Set 2", title = "Dungeon Set 2 (Tier 0.5)", levels = "60", classSets = true, optional = true },
 }
 

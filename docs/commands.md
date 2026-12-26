@@ -70,7 +70,7 @@ Run `/aeg status` to see every goal key and its current state. The goal keys are
 - **Dungeons (default `on`):** `st`, `brd`, `lbrs`, `ubrs`, `dm`, `scholo`, `strat`, `blackmaw`, `shaper`
 - **Raids (default `on`; unopened raids are not routed until open):** `ony`, `barrow`, `hyjal`, `mc`, `bwl`, `zg`, `aq20`, `aq40`, `naxx`
 - **Keys (default `on`):** `brdkey`, `scholokey`
-- **Optional chains (default `off`):** `quintessence`, `set2`
+- **Optional chains (default `off`):** `set2`. `quintessence` can be set, but has no steps until Molten Core opens.
 
 Example:
 
