@@ -101,7 +101,7 @@ function U.Ahead()
             if not stop.beyond and (stop.place.instance ~= nil) == runs then
                 local best, rank
                 for _, g in ipairs(E.active or {}) do
-                    local class = stop.goals[g.key] and (g.entry == stop.place.instance and 0 or g.class)
+                    local class = stop.goals[g.key] and ((g.entry == stop.place.instance or stop.place.instance and g.entry == stop.place.instance.of) and 0 or g.class)
                     if class and (not best or class < rank) then
                         local q = W.Progress(g, route)
                         if q.all > 0 then best, p, rank = g, q, class end
@@ -386,7 +386,7 @@ local function nextDungeon()
     local inside = ns.Adapter.instance()
     if inside then
         local e = stop.place.instance
-        if e and e.map == inside then return L["Dungeon now"], L["%s. The next one is chosen when you leave."]:format(stop.place.name) end
+        if e and e.map == inside and not (e.of and E.Wing() and E.Wing() ~= e) then return L["Dungeon now"], L["%s. The next one is chosen when you leave."]:format(stop.place.name) end
         return
     end
     if not all or not all.now and E.ask and all.sign ~= E.ask.sign then if E.ask then return L["Best next dungeon"], L["Comparing..."] end return end
@@ -534,7 +534,7 @@ end
 local function others()
     local on, out = {}, {}
     for _, s in ipairs(E.route.stops) do if s.place.instance then on[s.place.instance.key] = true end end
-    for _, e in ipairs(ns.Instances) do
+    for _, e in ipairs(ns.Runnable) do
         if (e.kind == "dungeon" or e.kind == "raid") and e.open ~= false and not on[e.key] then out[#out + 1] = e end
     end
     return out
@@ -559,7 +559,7 @@ local function checked()
 end
 local function active(key) for _, g in ipairs(E.active or {}) do if g.key == key then return true end end return false end
 -- Not planned yet, because the route is long, or not wanted.
-local function absent(stop) return E.route.more and active(stop.place.instance.key) and L["Later on your route"] or L["Not on your route"] end
+local function absent(stop) return E.route.more and active((stop.place.instance.of or stop.place.instance).key) and L["Later on your route"] or L["Not on your route"] end
 
 local function sheetRows()
     local rows, route = {}, U.Route()
@@ -604,10 +604,11 @@ local function sheetRows()
     need("b", sheet.bring, L["Bring"])
     if #sheet.run > 0 then head("h2", L["Inside"]) end
     for i, s in ipairs(sheet.run) do rows[#rows + 1] = { id = "r" .. i, title = W.Step(s) } end
-    local want, heard, others = ns.Party.Count(chosen.place.instance.key)
+    local want, heard, others = ns.Party.Count((chosen.place.instance.of or chosen.place.instance).key)
     if others > 0 and profile().party then
         head("h3", L["Your party"])
-        rows[#rows + 1] = { id = "party", title = L["%d of %d members also need this place"]:format(want, others),
+        local whole = chosen.place.instance.of -- members tell which dungeons they need, not which wings
+        rows[#rows + 1] = { id = "party", title = whole and L["%d of %d members also need %s"]:format(want, others, W.Goal(whole)) or L["%d of %d members also need this place"]:format(want, others),
             detail = heard < others and L["%d members do not share their needs"]:format(others - heard) or nil }
     end
     if #got > 0 then
@@ -958,7 +959,7 @@ local function cardText(screen)
         if not run then return L["Dungeon checklist"], false, problem or L["No dungeon on your route."] end
         local entry = run.place.instance
         local text, _, kind = W.Prep(E.route, run)
-        for _, g in ipairs(E.goals or {}) do if g.key == entry.key and #g.order > 0 and not ns.Chains.Complete(g, E.done) then U.leads = g.key end end
+        for _, g in ipairs(E.goals or {}) do if g.key == (entry.of or entry).key and #g.order > 0 and not ns.Chains.Complete(g, E.done) then U.leads = g.key end end
         local line = dim(run.number and L["Stop %d on your route"]:format(run.number) or absent(run))
         if run.number and W.Run(run) then line = line .. dim(" · " .. W.Run(run)) end
         if kind ~= "done" then line = line .. " · " .. amber(L["Needs a group"]) end

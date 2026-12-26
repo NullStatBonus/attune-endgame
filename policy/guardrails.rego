@@ -131,6 +131,7 @@ lessons := {
 	"#73 comparing survives new teleports": "a comparison survives a teleport that comes in between",
 	"#77 a window fits the screen": "a window never grows larger than the screen",
 	"#78 the minimap button is for the tracker": "the minimap button shows and hides the tracker, and can be hidden",
+	"#80 a wing is a run of its own": "a step in a dungeon with wings belongs to one wing, with its own door",
 	"#73 hand-ins come before the next dungeon": "the box says where to hand in first, and what waits",
 	"#73 a portal leads up to Darnassus": "a portal leads from Rut'theran Village up to Darnassus",
 	"#42 a full log is cleared first": "a full quest log is cleared first, until two places are free",

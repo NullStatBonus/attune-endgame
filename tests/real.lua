@@ -32,6 +32,8 @@ for _, mode in ipairs(show and { "live" } or { "live", "prepared" }) do for _, s
                     local told = {}
                     local done = C.Finished(goals, function(s) return C.GATE[s.type] == true or s.type == "Gold" end)
                     for _, g in ipairs(goals) do for _, s in ipairs(g.order) do
+                        local e = s.place and s.place.instance
+                        if e and e.wings and not e.of then fail(who, ("%s: %s %s has no wing in ns.Wings"):format(g.key, s.type, tostring(s.ref))) end
                         if C.QUEST[s.type] and not (s.place and s.place.at) then fail(who, g.key .. ": quest " .. tostring(s.ref) .. " has no place") end
                     end end
                     local travel, at, visits = T.New { faction = side, known = all }, start, 0

@@ -28,7 +28,7 @@ end
 -- Everything the addon learned about times, a line each.
 function W.Times()
     local out, runs = {}, ns.Engine.Runs()
-    for _, e in ipairs(ns.Instances) do
+    for _, e in ipairs(ns.Runnable) do
         local own = runs[e.key]
         if own then
             out[#out + 1] = own[2] >= ns.Learn.SURE and L["%s: %s, runs measured: %d"]:format(W.Goal(e), W.Time(own[1]), own[2])
@@ -498,7 +498,8 @@ end
 -- Two short lines on what is next for a goal, and the kind: "ready", "open" or "wait". "later" can still be put first.
 function W.Status(goal, route, p)
     if p.ready then
-        local own = p.run.place.instance.key == goal.key
+        local e = p.run.place.instance
+        local own = not e.of and e.key == goal.key -- a wing is named, as another may not be ready
         return L["Ready to enter"], own and L["all quests collected"] or p.run.place.name, "ready"
     end
     if p.slept > 0 and p.slept == p.collect then return L["Snoozed"], L["%d of its quests"]:format(p.slept), "wait" end
@@ -734,7 +735,7 @@ function W.Sheet(route, stop)
     local at, listed, slept = where(route), {}, {}
     -- A dungeon that is not on the route: its own goal counts too, also when it is hidden or off.
     local goals, away = E.active or {}, not stop.number
-    local own = away and goalOf(stop.place.instance.key)
+    local own = away and goalOf((stop.place.instance.of or stop.place.instance).key)
     if own then
         local all = { own }
         for _, g in ipairs(goals) do if g ~= own then all[#all + 1] = g end end

@@ -398,6 +398,29 @@ test("a reputation the player wants to earn is a stop of its own, and opens what
     -- The quest was done before.
     r = plan({ [576] = true }, { ["Pick Up8460"] = true, Work8460 = true, ["Turn In8460"] = true }); eq(#r.stops[1].steps, 1); eq(r.stops[1].steps[1].type, "Earn")
 end)
+test("a step in a dungeon with wings belongs to one wing, with its own door", function()
+    local wings = {}
+    for _, e in ipairs(ns.Runnable) do assert(e.at or e.open == false or e.kind ~= "dungeon", e.key); assert(not e.wings or e.of, e.key .. " is run by wing"); if e.of then wings[e.key] = e end end
+    for _, list in pairs(ns.Wings) do for ref, key in pairs(list) do assert(wings[key], ref .. ": " .. key) end end
+    eq(wings.dmwest.map, 429); eq(wings.dmwest.kind, "dungeon"); eq(wings.dmwest.pass.item, 18249); eq(wings.dmeast.pass, nil)
+    local e; for _, x in ipairs(ns.Instances) do if x.key == "dm" then e = x end end
+    local function step(id, kind, ref) return { id = id, type = kind, ref = ref, needs = {}, place = { key = "in:dm", at = e.at, name = e.name, instance = e } } end
+    local goal = { steps = {}, order = { step("a", "Pick Up", 7703), step("b", "Work", 7703), step("c", "Turn In", 7703), step("d", "Item", 18261), step("e", "Kill", 1) } }
+    for _, s in ipairs(goal.order) do goal.steps[s.id] = s end
+    C.Mark(goal)
+    local at = {} for i, s in ipairs(goal.order) do at[i] = s.place.key end
+    eq(table.concat(at, " "), "in:dmnorth in:dmwest in:dmnorth in:dmeast in:dm", "an unknown step keeps the whole dungeon")
+    assert(goal.order[4].place.at ~= e.at and goal.order[4].inside)
+    -- Inside one wing the work there comes first, not that of another wing on the same map.
+    local g = { { key = "dm", entry = e, class = 2, steps = {}, order = {} } }
+    for i, ref in ipairs { 5528, 18261 } do
+        local s = step("w" .. i, i == 1 and "Quest" or "Item", ref); s.same = s.type .. ":" .. ref .. ":"; s.order = i
+        g[1].steps[s.id] = s; g[1].order[i] = s
+    end
+    C.Mark(g[1])
+    local o = { goals = g, done = {}, start = wings.dmeast.at, travel = T.New { faction = "Alliance", known = {} }, order = R.Order("Q5528 I18261"), log = { have = 0, max = 40 }, onQuest = function() return false end, inside = 429 }
+    for _, key in ipairs { "in:dmeast", "in:dmnorth" } do o.wing = key; eq(R.Build(o).stops[1].key, key) end
+end)
 test("every open dungeon with quests has an entrance, and one that is not confirmed says so", function()
     for _, e in ipairs(ns.Instances) do if e.map and e.open ~= false then assert(e.at, e.name .. " has no entrance") end end
     local function run(entrances)

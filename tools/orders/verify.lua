@@ -119,6 +119,6 @@ for _, g in ipairs(goals) do
 end
 if next(log) then local n = 0; for _ in pairs(log) do n = n + 1 end; if not outside then print("NOTE|" .. n .. " quests are never handed in") end end
 print(("RESULT|%s|%s|%s|%s|start %d %s|score %.0f|travel %.3f h|visits %d|runs %d|sea %d|mean %.3f h|quests %d %d %d %d of %d|fullest log %d|attuned %.2f h|first run %.0f min|goals %d|left out %d, more %d, after the goal was done %d|jumps %d"):format(
-    fails == 0 and "OK" or "FAILED " .. fails, side, persona, class, from, jump, road + 3600 * runs + sum / math.max(1, hands), road / 3600, visits, runs, sea, sum / math.max(1, hands) / 3600,
+    fails == 0 and "OK" or "FAILED " .. fails, side, persona, class, from, jump, road + 5400 * runs + sum / math.max(1, hands), road / 3600, visits, runs, sea, sum / math.max(1, hands) / 3600,
     marks[1], marks[2], marks[3], marks[4], hands, most, attuned / 3600, (firstrun or -60) / 60, finished, missing, more, spare, ports_used))
 os.exit(fails == 0 and 0 or 1)

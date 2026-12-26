@@ -332,6 +332,19 @@ ct.test("goals, settings and the login window work from the command line", { fai
     ctx.ok(ctx.ns.UI.window and ctx.ns.UI.window.frame:IsVisible(), "opens at login")
 end)
 
+ct.test("the door tells which wing the player is in", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local E, A, map = ns.Engine, ns.Adapter, 429
+    local west; for _, e in ipairs(ns.Runnable) do if e.key == "dmwest" then west = e end end
+    local real = A.instance
+    A.instance = function() return map end
+    E.last = { west.at[1], west.at[2] + 20, west.at[3] }; E.Entered(); ctx.eq(E.Wing(), west)
+    E.last = nil; E.Entered(); ctx.eq(E.Wing(), west, "kept after a reload inside")
+    map = nil; E.Entered(); ctx.eq(E.Wing(), nil)
+    map = 429; E.last = { west.at[1], west.at[2] + 2000, west.at[3] }; E.Entered(); ctx.eq(E.Wing(), nil, "summoned from far away: not known")
+    A.instance = real
+end)
+
 ct.test("the minimap button shows and hides the tracker, and can be hidden", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.ok(ns.UI.button:IsShown(), "shown by default")

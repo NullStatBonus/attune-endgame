@@ -330,6 +330,10 @@ function R.Build(o)
     -- The saved order is a preference among actions that are open now.
     -- Rebuild keys from current goals. Never import completion or locations.
     -- early_ids: open quests at hand that are taken before their turn. The first look finds them, the second plans with them.
+    -- Whether the player is in that dungeon now. o.wing: the wing they went into, when it has some.
+    local function home(p)
+        return o.inside and p.instance and p.instance.map == o.inside and not (o.wing and p.instance.of and p.key ~= o.wing) or false
+    end
     local function prepared(keys, early_ids)
         taken, hidden, held, all = {}, {}, {}, {}
         local slots, rank, count, shared, together, spots = {}, {}, 0, {}, {}, {}
@@ -583,7 +587,7 @@ function R.Build(o)
                     local p, r = s.place, rank[s.id]
                     local a = repeated[s.id]
                     if a then r = a[math.min(a.next, #a)] end
-                    if p and p.at and not (shut[p.key] and not (o.inside and p.instance.map == o.inside)) and not (run and p.instance and p.key ~= run.key and p.instance.map ~= o.inside and not (lead and lead.place.key == p.key)) and not s.shut and s.type ~= "Attune" and not Chains.GATE[s.type]
+                    if p and p.at and not (shut[p.key] and not home(p)) and not (run and p.instance and p.key ~= run.key and not home(p) and not (lead and lead.place.key == p.key)) and not s.shut and s.type ~= "Attune" and not Chains.GATE[s.type]
                         and not skipped(s) and not (o.hide and o.hide(s)) then
                         local need = (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref)
                         local tier = o.pin and g.key == o.pin and 0 or #out == 0 and current == p.key and 1 or 2
@@ -618,7 +622,7 @@ function R.Build(o)
                         -- Nobody leaves a dungeon with something open there: that would be one more run.
                         if p.instance and out[#out] and out[#out].key == p.key and not (need and next(shut)) then tier = tier == 0 and -0.5 or tier == 2 and 1.3 or tier end
                         -- Whoever is inside does what is to do there.
-                        if #out == 0 and o.inside and p.instance and p.instance.map == o.inside and tier > 0.4 then tier = 0.4 end
+                        if #out == 0 and home(p) and tier > 0.4 then tier = 0.4 end
                         -- A goal put first waits as well when its dungeon has no room.
                         if lead and o.pin and not o.inside and next(shut) and s.same == lead.same and p.key == lead.place.key then tier = -1 end
                         local group = together[s.id]
@@ -649,7 +653,7 @@ function R.Build(o)
             local p, places = best and best.place, nil
             if room and p and p.instance and not (out[#out] and out[#out].key == p.key) then places = entry(done, p.key) end
             if not clearing and due and best and priority >= 2 and due < first then clearing = true
-            elseif places and load + places > room and p.instance.map ~= o.inside and not force and not (let[p.key] and let[p.key] <= load) then
+            elseif places and load + places > room and not home(p) and not force and not (let[p.key] and let[p.key] <= load) then
                 -- Room before the door.
                 shut[p.key], clearing = true, true
                 if not room_for or places > goal_room then goal_room, room_for = places, p end

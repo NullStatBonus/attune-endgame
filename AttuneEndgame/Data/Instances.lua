@@ -9,6 +9,7 @@
 --   near     true: at is not confirmed, so the waypoint marks the area. Walking in teaches the exact spot.
 --   only     quests that serve nothing but this raid: while it is not open, no other goal asks for them
 --   more     quests Attune leaves out because only some crafters are offered them, see ns.Trades
+--   wings    parts with a door of their own. The goal is the whole dungeon, but each wing is a run. What a wing does not say, the dungeon says.
 --   pass     what opens its doors, a goal or an item. One in the group is enough. An attunement of a raid is for each player.
 --   optional true: off until the player turns it on
 local _, ns = ...
@@ -17,9 +18,14 @@ ns.Instances = {
     { key = "brd", kind = "dungeon", name = "Blackrock Depths", levels = "52-60", attune = { Alliance = "390", Horde = "400" }, map = 230, at = { 0, -7178, -929 }, minutes = 90, pass = { goal = "brdkey" } },
     { key = "lbrs", kind = "dungeon", name = "Lower Blackrock Spire", levels = "55-60", attune = { Alliance = "345", Horde = "346" }, map = 229, at = { 0, -7523, -1233 }, minutes = 75 },
     { key = "ubrs", kind = "dungeon", name = "Upper Blackrock Spire", levels = "59-60", attune = { Alliance = "365", Horde = "366" }, map = 229, at = { 0, -7523, -1233 }, minutes = 60, pass = { item = 12344 }, more = { 5127 } },
-    { key = "dm", kind = "dungeon", name = "Dire Maul", levels = "55-60", attune = { Alliance = "340", Horde = "341" }, map = 429, at = { 1, -3908, 1130 }, minutes = 60 },
+    { key = "dm", kind = "dungeon", name = "Dire Maul", levels = "55-60", attune = { Alliance = "340", Horde = "341" }, map = 429, at = { 1, -3908, 1130 }, minutes = 60, wings = {
+        { key = "dmeast", name = "Dire Maul East", at = { 1, -3730, 934 } },
+        { key = "dmwest", name = "Dire Maul West", at = { 1, -3838, 1250 }, pass = { item = 18249 } },
+        { key = "dmnorth", name = "Dire Maul North", at = { 1, -3521, 1069 }, pass = { item = 18249 } } } },
     { key = "scholo", kind = "dungeon", name = "Scholomance", levels = "58-60", attune = { Alliance = "410", Horde = "420" }, map = 289, at = { 0, 1275, -2553 }, minutes = 75, pass = { goal = "scholokey" } },
-    { key = "strat", kind = "dungeon", name = "Stratholme", levels = "58-60", attune = { Alliance = "360", Horde = "361" }, map = 329, at = { 0, 3392, -3378 }, minutes = 60 },
+    { key = "strat", kind = "dungeon", name = "Stratholme", levels = "58-60", attune = { Alliance = "360", Horde = "361" }, map = 329, at = { 0, 3392, -3378 }, minutes = 60, wings = {
+        { key = "stratlive", name = "Stratholme Live", at = { 0, 3392, -3378 }, pass = { item = 7146 } },
+        { key = "stratdead", name = "Stratholme Undead", at = { 0, 3237, -4061 }, pass = { item = 12382 } } } },
     { key = "blackmaw", kind = "dungeon", name = "Blackmaw Hold", levels = "55-60", attune = { Alliance = "405", Horde = "406" }, map = 2974, at = { 1, 4216, -5229 }, zone = 1447, minutes = 60 },
     { key = "shaper", kind = "dungeon", name = "The Shapers Terrace", levels = "58-60", attune = { Alliance = "415", Horde = "417" }, map = 3001, at = { 1, -6117, -1246 }, near = true, zone = 1449, minutes = 60 },
 
@@ -38,6 +44,24 @@ ns.Instances = {
 
     { key = "quintessence", kind = "extra", name = "Aqual Quintessence", levels = "60", attune = { Alliance = "80", Horde = "80" }, optional = true },
     { key = "set2", kind = "extra", name = "Dungeon Set 2", title = "Dungeon Set 2 (Tier 0.5)", levels = "60", classSets = true, optional = true },
+}
+
+-- The places to run: the wings of a dungeon that has some, or else the dungeon itself.
+ns.Runnable = {}
+for _, e in ipairs(ns.Instances) do
+    for _, w in ipairs(e.wings or { e }) do
+        if w ~= e then w.of = e; setmetatable(w, { __index = e }) end
+        ns.Runnable[#ns.Runnable + 1] = w
+    end
+end
+-- Which wing a step is in: by quest, by item, and by quest for the work alone when that is in another wing.
+ns.Wings = {
+    quest = { [5528] = "dmnorth", [7703] = "dmnorth", [7461] = "dmwest", [5526] = "dmeast", [7441] = "dmeast", [7488] = "dmeast", [7489] = "dmeast",
+        [5214] = "stratlive", [5251] = "stratlive", [5262] = "stratlive", [5282] = "stratlive", [5848] = "stratlive",
+        [5122] = "stratdead", [5125] = "stratdead", [5212] = "stratdead", [5213] = "stratdead", [5243] = "stratdead", [5263] = "stratdead", [5463] = "stratdead", [5464] = "stratdead", [6163] = "stratdead" },
+    work = { [7703] = "dmwest" },
+    item = { [18261] = "dmeast", [18426] = "dmeast", [18501] = "dmeast", [12845] = "stratlive", [13172] = "stratlive", [13250] = "stratlive", [14679] = "stratlive",
+        [13174] = "stratdead", [13176] = "stratdead", [13180] = "stratdead", [13251] = "stratdead", [15880] = "stratdead" },
 }
 
 -- Attune places that are not a map of their own: { continent, x, y }.
