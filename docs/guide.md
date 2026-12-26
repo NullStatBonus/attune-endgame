@@ -114,7 +114,7 @@ A dungeon stop says **Ready to enter** when you have every quest you can collect
 
 Shows what is missing before you enter a dungeon or raid. Click its name in the header to choose any open one, also when it is not on your route. The menu says how ready you are for each. **Put this first on my route** puts its steps before all others, without changing your filters. While **Where** is set to outside only, that means its steps outside.
 
-Gold headings say how many entries follow. The picture of an entry shows what to do: a yellow **!** is a quest to take, a yellow **?** is a quest to finish or hand in, a scroll is work for a quest, and items and enemies show their own picture. In all lists the names of dungeons are teal, raids purple and keys pink.
+Gold headings say how many entries follow. Click one to fold or open it; **Collected** starts folded. A folded heading still says what is missing for access. The picture of an entry shows what to do: a yellow **!** is a quest to take, a yellow **?** is a quest to finish or hand in, a scroll is work for a quest, and items and enemies show their own picture. In all lists the names of dungeons are teal, raids purple and keys pink.
 
 - **Access.** The attunement of a raid: without it you are not ready. Also the Shadowforge Key, the Scholomance Key, and the Seal of Ascension for Upper Blackrock Spire. One person in the group with the key is enough, so a missing key is shown but does not hold you up.
 - **Collect first.** Quests outside the dungeon that you still need, and which stop collects each.

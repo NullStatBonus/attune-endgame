@@ -247,7 +247,10 @@ ct.test("a time limit shows at once, also in combat", { failOnError = true }, fu
     ctx.ok(ns.UI.sum:GetText():find("stops fit in 1 h of travel", 1, true), ns.UI.sum:GetText())
     ctx.slash("/aeg time 5")
     local late = false
-    for _, row in ipairs(ns.UI.lists.route.items) do late = late or row.id == "late" end
+    for _, row in ipairs(ns.UI.lists.route.items) do
+        late = late or row.id == "late"
+        if row.expand then ctx.eq(row.indent, nil, "stops stay in line, also below a heading") end
+    end
     ctx.ok(late, "the list is divided")
     ctx.slash("/aeg time 0")
     ctx.ok(not ns.UI.sum:GetText():find("fit in", 1, true), ns.UI.sum:GetText())
@@ -479,7 +482,7 @@ ct.test("any open dungeon can be prepared, with what is missing first", { failOn
     -- What is there folds away, below what is missing.
     ns.Adapter.onQuest = function(id) return id == 1001 end; E.Refresh("test"); ctx.advance(3)
     text = shown(U.lists.sheet.items)
-    ctx.ok(text:find("Collected (1)", 1, true) and not text:find("Accept Quest 1001", 1, true), text)
+    ctx.ok(text:find("Collected", 1, true) and not text:find("Accept Quest 1001", 1, true), text)
     U.Pick("got"); ctx.ok(shown(U.lists.sheet.items):find("Accept Quest 1001", 1, true), "unfolded")
     U.Pick("got"); ctx.ok(not shown(U.lists.sheet.items):find("Accept Quest 1001", 1, true), "folded")
     -- The menu lists every open dungeon and raid, and says when Attune has nothing for one.
@@ -1603,20 +1606,40 @@ ct.test("the checklist has gold headings with a count, and entries with a pictur
     local items, head, n, heads = ns.UI.lists.sheet.items, nil, 0, 0
     local function close() if head then ctx.eq(head.trailing, tostring(n), bare(head.title)) end end
     for _, row in ipairs(items) do
-        if row.expand then break end
+        if row.id == "got" then break end
         if row.separator then
             close(); head, n, heads = row, 0, heads + 1
             ctx.ok(row.title:find("^|cffffd100"), "gold: " .. row.title)
         else
             n = n + 1
-            ctx.ok(row.title:find("^|T.+:18:18|t"), "picture: " .. row.title); ctx.eq(row.indent, 12)
+            ctx.ok(row.title:find("^|T.+:18:18|t"), "picture: " .. row.title); ctx.eq(row.indent, 30)
             ctx.ok(not row.detail or row.detail:find("^|T.+blank:1:18|t"), "the second line starts below the first")
         end
     end
     close(); ctx.ok(heads > 0, "headings")
     -- A click on a row that does nothing leaves no mark.
-    ns.UI.lists.sheet.selected = items[1].id; ns.UI.Pick(items[1].id); ctx.eq(ns.UI.lists.sheet.selected, nil)
+    ns.UI.lists.sheet.selected = items[2].id; ns.UI.Pick(items[2].id); ctx.eq(ns.UI.lists.sheet.selected, nil)
     ctx.eq(ns.UI.Glyph({ type = "Kill", icon = "Interface\\Icons\\boss_a" }), "Interface\\Icons\\boss_a")
     ctx.eq(ns.UI.Glyph({ type = "Kill", icon = "a|tb" }), "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01")
     for _, kind in ipairs({ "Pick Up", "Quest", "Turn In", "Work", "Item", "Interact", "Click", "Earn", "Attune" }) do ctx.ok(ns.UI.Glyph({ type = kind }), kind) end
+end)
+
+ct.test("headings of the checklist fold and open, and say what is missing", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E = ns.UI, ns.Engine
+    ns.Words.Access = function() return { { title = "Sample Key", detail = "One in your group is enough", have = false } } end
+    U.Open("sheet"); ctx.advance(0.2)
+    local function row(id) for _, r in ipairs(U.lists.sheet.items) do if r.id == id then return r end end end
+    ctx.eq(row("access").expand.expanded, true); ctx.eq(row("access").trailing, "1"); ctx.ok(row("a1"), "open at first")
+    local before = #U.lists.sheet.items
+    -- With the mouse: on the heading itself, and on its arrow.
+    local function button(id) for _, b in ipairs(U.lists.sheet.rows) do if b.key == id and b:IsVisible() then return b end end end
+    button("access"):Click(); ctx.advance(0.1)
+    ctx.ok(not row("a1") and #U.lists.sheet.items == before - 1, "only its own entries fold"); ctx.eq(row("access").expand.expanded, false)
+    ctx.eq(bare(row("access").trailing), "1 missing   1"); ctx.eq(U.lists.sheet.selected, nil)
+    -- It stays folded on another tab and after a new plan.
+    U.Open("route"); E.Refresh("test"); ctx.advance(3); U.Open("sheet"); ctx.advance(0.2)
+    ctx.ok(not row("a1"), "still folded")
+    button("access").expand:Click(); ctx.advance(0.1); ctx.ok(row("a1"), "open again")
+    U.Pick("a1"); ctx.ok(row("a1"), "an entry does not fold")
 end)
