@@ -185,7 +185,7 @@ function C.Read(o)
                 for i, id in ipairs(needs) do needs[i] = attune .. "-" .. id end
                 local step = { id = attune .. "-" .. s.ID, attune = attune, type = s.TYPE, text = s.STEP, needs = needs, any = any,
                     ref = tonumber(tostring(s.ID_WOWHEAD or ""):match("%d+")), where = s.LOCATION, count = s.COUNT or 1,
-                    group = s.MARKER, order = tonumber(s.STAGE) or 0, offset = s.OFFSET,
+                    group = s.MARKER, order = tonumber(s.STAGE) or 0, offset = s.OFFSET, icon = s.ICON,
                     -- Can be done at any time, so it says nothing about the steps before it.
                     loose = s.ANYTIME == true or s.TYPE == "Gold" }
                 -- Crafted and bought items need no quest first.

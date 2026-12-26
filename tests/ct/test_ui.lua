@@ -21,7 +21,8 @@ local function stage(ctx)
     ns.Intro.Stop() -- it opens once for someone new; test_intro.lua covers it
     return ns, world
 end
-local function shown(list) local o = {}; for i, r in ipairs(list) do o[i] = r.title end; return table.concat(o, "\n") end
+local function bare(text) return text and (text:gsub("|T.-|t%s*", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local function shown(list) local o = {}; for i, r in ipairs(list) do o[i] = bare(r.title) end; return table.concat(o, "\n") end
 
 ct.test("the tracker shows the current step in words", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
@@ -259,7 +260,7 @@ ct.test("tracker and route name the place and the dungeon, and Route opens the r
     ns.UI.hud.list.buttons[1]:Click()
     ctx.ok(ns.UI.window.frame:IsVisible(), "opened")
     local first = ns.UI.lists.route.items[1]
-    ctx.ok(first.detail:find("(40, 50)", 1, true) and first.detail:find("Dungeon quests: Blackrock Depths", 1, true), first.detail)
+    ctx.ok(first.detail:find("(40, 50)", 1, true) and bare(first.detail):find("Dungeon quests: Blackrock Depths", 1, true), first.detail)
 end)
 
 ct.test("an entrance that is not confirmed says that the waypoint marks the area", { failOnError = true }, function(ctx)
@@ -359,6 +360,7 @@ ct.test("the minimap button shows and hides the tracker, and can be hidden", { f
     click(); ns.UI.Minimap()
     local point, to, _, x, y = b:GetPoint(1)
     ctx.eq(b:GetNumPoints(), 1); ctx.eq(point, "TOPLEFT"); ctx.ok(to == drawer and x == 3 and y == -4, "the drawer still places it"); ctx.ok(b:IsShown())
+    b:Hide(); ns.UI.Minimap(); ctx.ok(not b:IsShown(), "and says when it is seen"); b:Show()
     b:SetParent(Minimap); ns.UI.Minimap(); ctx.eq((b:GetPoint(1)), "CENTER"); click()
     ctx.slash("/aeg set minimap-button off")
     ctx.ok(not ns.UI.button:IsShown(), "hidden")
@@ -459,8 +461,8 @@ ct.test("the run sheet names the place where a quest is taken", { failOnError = 
     local ns = stage(ctx)
     ns.UI.Open("sheet"); ctx.advance(0.2)
     local found
-    for _, row in ipairs(ns.UI.lists.sheet.items) do if row.title == "Accept Quest 1006" then found = row.detail end end
-    ctx.eq(found, "Burning Steppes")
+    for _, row in ipairs(ns.UI.lists.sheet.items) do if bare(row.title) == "Accept Quest 1006" then found = row.detail end end
+    ctx.eq(bare(found), "Burning Steppes")
 end)
 
 ct.test("any open dungeon can be prepared, with what is missing first", { failOnError = true }, function(ctx)
@@ -609,8 +611,8 @@ ct.test("a quest for a trade is there only for those who have it", { failOnError
     U.Refresh()
     ctx.ok((U.hud.title:GetText() .. (U.hud.now:GetText() or "") .. (U.hud.next:GetText() or "")):find(flag, 1, true), U.hud.title:GetText())
     ctx.eq(ns.Words.Late({ step = { ref = 1001 }, stop = 4 }), "Too early for Quest 1001 · Weaponsmith: it starts at stop 4")
-    U.Open("route"); ctx.advance(0.2); ctx.ok(shown(U.lists.route.items):find(flag, 1, true), "Route tab")
-    U.Open("sheet"); ctx.advance(0.2); ctx.ok(shown(U.lists.sheet.items):find(flag, 1, true), "checklist")
+    U.Open("route"); ctx.advance(0.2); ctx.ok(shown(U.lists.route.items):find(bare(flag), 1, true), "Route tab")
+    U.Open("sheet"); ctx.advance(0.2); ctx.ok(shown(U.lists.sheet.items):find(bare(flag), 1, true), "checklist")
     for _, spell in ipairs({ 17039, 17040, 17041 }) do
         spells[spell] = true; ctx.eq(listed(), false, "swords, hammers or axes chosen already"); spells[spell] = nil
     end
@@ -632,7 +634,7 @@ ct.test("a missing reputation says what helps, and becomes a stop when the playe
     local function row(id) for _, r in ipairs(U.lists.route.items) do if r.id == id then return r end end end
     local gate = row("helps:529")
     ctx.ok(gate and gate.title:find("Sample Hold: 8900 more reputation to Honored", 1, true), gate and gate.title or "no row")
-    ctx.eq(gate.detail, "1 quest for Lower Blackrock Spire waits for it"); ctx.ok(not row("earn:529"), "folded")
+    ctx.eq(bare(gate.detail), "1 quest for Lower Blackrock Spire waits for it"); ctx.ok(not row("earn:529"), "folded")
     -- With the mouse, on the row itself.
     local function click(id)
         U.lists.route.scroll:SetVerticalScroll(9999); ctx.advance(0.2)
@@ -1581,4 +1583,40 @@ ct.test("a card says what is next and what is done", { failOnError = true }, fun
     ns.Chains.Complete = real
     ns.db.profile.goals = { brd = false }
     ctx.eq((ns.UI.CardOf(brd)), "off")
+end)
+
+ct.test("names of dungeons, raids and keys are colored in a text", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local N = ns.UI.Names
+    ctx.eq(N("Run Blackrock Depths"), "Run |cff5ce0ccBlackrock Depths|r")
+    ctx.eq(N("Scholomance Key, then Scholomance"), "|cfff2859bScholomance Key|r, then |cff5ce0ccScholomance|r")
+    ctx.eq(N("Onyxia's Lair"), "|cffc294ffOnyxia's Lair|r")
+    ctx.eq(N("|cffffd1002. Dire Maul now|r"), "|cffffd1002. |cff5ce0ccDire Maul|r|cffffd100 now|r", "the color around it goes on")
+    ctx.eq(N("|cff808080Dire Maul|r"), "|cff808080Dire Maul|r", "gray stays gray")
+    ctx.eq(N("|TInterface\\Icons\\Scholomance:18|t Ironforge"), "|TInterface\\Icons\\Scholomance:18|t Ironforge")
+    ctx.eq(N("Scholomancer near Scholomance"), "Scholomancer near |cff5ce0ccScholomance|r"); ctx.eq(N("aDire Maul"), "aDire Maul"); ctx.eq(N(nil), nil)
+end)
+
+ct.test("the checklist has gold headings with a count, and entries with a picture", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.UI.Open("sheet"); ctx.advance(0.2)
+    local items, head, n, heads = ns.UI.lists.sheet.items, nil, 0, 0
+    local function close() if head then ctx.eq(head.trailing, tostring(n), bare(head.title)) end end
+    for _, row in ipairs(items) do
+        if row.expand then break end
+        if row.separator then
+            close(); head, n, heads = row, 0, heads + 1
+            ctx.ok(row.title:find("^|cffffd100"), "gold: " .. row.title)
+        else
+            n = n + 1
+            ctx.ok(row.title:find("^|T.+:18:18|t"), "picture: " .. row.title); ctx.eq(row.indent, 12)
+            ctx.ok(not row.detail or row.detail:find("^|T.+blank:1:18|t"), "the second line starts below the first")
+        end
+    end
+    close(); ctx.ok(heads > 0, "headings")
+    -- A click on a row that does nothing leaves no mark.
+    ns.UI.lists.sheet.selected = items[1].id; ns.UI.Pick(items[1].id); ctx.eq(ns.UI.lists.sheet.selected, nil)
+    ctx.eq(ns.UI.Glyph({ type = "Kill", icon = "Interface\\Icons\\boss_a" }), "Interface\\Icons\\boss_a")
+    ctx.eq(ns.UI.Glyph({ type = "Kill", icon = "a|tb" }), "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01")
+    for _, kind in ipairs({ "Pick Up", "Quest", "Turn In", "Work", "Item", "Interact", "Click", "Earn", "Attune" }) do ctx.ok(ns.UI.Glyph({ type = kind }), kind) end
 end)

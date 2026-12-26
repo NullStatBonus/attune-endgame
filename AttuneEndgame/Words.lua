@@ -554,7 +554,7 @@ function W.Access(entry)
         local have, p = item and (A.inBags(item) or 0) > 0 or goal and ns.Chains.Complete(goal, E.done), goal and E.route and W.Progress(goal, E.route)
         local text = p and p.all > 0 and L["%d of %d quests done"]:format(p.done, p.all)
         if not own then text = text and L["One in your group is enough · %s"]:format(text) or L["One in your group is enough"] end
-        out[#out + 1] = { title = title, detail = text or nil, have = have, own = own }
+        out[#out + 1] = { title = title, detail = text or nil, have = have, own = own, item = item }
     end
     if entry.kind == "raid" then add(L["Attunement"], goalOf(entry.key), nil, true) end
     local pass = entry.pass
