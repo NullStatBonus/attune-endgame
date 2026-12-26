@@ -7,7 +7,7 @@
 The intro with personas and the flight map reminder are done (#34), and so are preparing for any dungeon (#56) and the notes on when to bring others (#58).
 
 ## In progress
-- **Best next run (#73).** Room before the door and the comparison of the next dungeons are built. Next: look further ahead, only if it saves more dungeon visits.
+- **Best next run (#73).** Room before the door and the comparison of the next dungeons are built. Looking further ahead was measured and is not worth it: the routes are within 7 of 210 visits of the fewest possible.
 
 ## Deferred
 - **Naxxramas materials and gold.** Waits until Naxxramas is available in WoW Forever (#48).

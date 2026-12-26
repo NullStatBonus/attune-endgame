@@ -166,7 +166,7 @@ local function pages(l)
             { heading = L["Your route"], rule = true },
             check("tracker", L["Show the tracker"], L["Keeps the current step on screen."]),
             check("login-window", L["Open the route window at login"], L["Shows your numbered steps when you enter the game."]),
-            check("minimap-button", L["Show the minimap button"], L["Click it for the route, right-click for settings."]),
+            check("minimap-button", L["Show the minimap button"], L["Click it to show or hide the tracker, right-click for settings."]),
             check("toast", L["Tell me when the next stop changes"], L["A short toast, never in combat."]),
             check("party", L["Share needs with my party"], L["Sends only which dungeons and raids you need."]),
             { heading = L["Goals"], rule = true },

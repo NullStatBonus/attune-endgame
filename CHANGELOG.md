@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0
+
+- The box with the next dungeon says where to **hand in first**, and how many hand-ins wait until your route passes there later. It shows them right after a dungeon, while the next one is still being worked out.
+- A click on the minimap button now shows or hides the **tracker**. The route window opens with `/aeg` or **Route** on the tracker.
+- New page: how the addon works, in two diagrams.
+
 ## 0.19.1
 
 - A window can no longer grow larger than the screen. One that did, and could not be made smaller, fits again when it opens.

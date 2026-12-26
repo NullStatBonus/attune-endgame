@@ -48,7 +48,7 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 - **One combined route.** Open steps from all enabled goals that happen at the same place are grouped into one numbered stop.
 - **Shortest route.** The default. It follows an order that was worked out beforehand for your faction and for what you chose to do, from the known places, flights and boats. It moves all goals forward together, so an attunement can take longer to finish than with **Attunements first**. When you have done much of it in another order, nearby stops count more. A later stop comes first when that saves a second trip. The Dungeon Set 2 chain has no prepared order. Set Collector, and raid quests shown without dungeon quests, always use the planner below. The order is the best one found, not a proven shortest path.
 - **Attunements first.** Attunements and keys come first, then dungeon quests, then raid quests and optional chains. What a quest is needed for decides, not where it ends: a quest inside Blackrock Depths counts as attunement when Onyxia's Lair needs it. A less important stop comes earlier only when it is a short detour.
-- **Best next dungeon.** With **Shortest route** the addon plays the rest of your route once for every dungeon that can come next, and the Route tab names the best one and says why. Fewer dungeon visits win, unless one visit less would cost more than 90 minutes of travel. **Other choices** shows other dungeons with what they cost, and how often each dungeon is still needed. Click one to go there next. Your choice holds until you leave that dungeon. The comparison needs some seconds after a change, and does not run while a goal is put first.
+- **Best next dungeon.** With **Shortest route** the addon plays the rest of your route once for every dungeon that can come next, and the Route tab names the best one and says why. Fewer dungeon visits win, unless one visit less would cost more than 90 minutes of travel. **Other choices** shows other dungeons with what they cost, and how often each dungeon is still needed. Click one to go there next. Your choice holds until you leave that dungeon. When quests in your log are ready, the box says where to hand in first. The others wait for a moment when your route passes there, and the box counts them. The comparison needs some seconds after a change, and does not run while a goal is put first.
 - **Room before the door.** With **Shortest route** a dungeon comes next only when your quest log has a free place for every quest that starts inside. With fewer places the route makes room first: with hand-ins on the way, or with another dungeon that finishes quests you carry. The Route tab says how many places are missing, and how many quests off your route you could drop instead. The addon never drops a quest.
 - **Accept, do, hand in.** A quest can have three places. The route plans each part where it happens, and mixes the parts of different quests. When the place of an objective or a hand-in is not known, the step says so and your quest log has the answer. After you hand a quest in, the addon remembers the place for your other characters.
 - **Requirements.** Quests for the other faction are left out. Quests that need a level, a reputation or gold wait until you have it.
@@ -94,7 +94,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 
 ## The route window
 
-Open the route window with `/aeg`, by clicking the minimap button, or by clicking **Route** on the tracker. The gear next to the close button opens the settings. It has five tabs, each with the same header: a title, a summary, and what you can change on that tab.
+Open the route window with `/aeg`, or by clicking **Route** on the tracker. The gear next to the close button opens the settings. It has five tabs, each with the same header: a title, a summary, and what you can change on that tab.
 
 ### Route
 
@@ -179,7 +179,7 @@ If someone leaves the group, the addon forgets previous counts and collects fres
 
 ## Minimap button and login window
 
-- **Minimap button.** Shown by default. Left-click to open or close the route window, right-click to open settings, hover to see the next stop, and drag to move it around the minimap. Hide or show it under **Settings > Home** or with `/aeg set minimap-button off|on`.
+- **Minimap button.** Shown by default. Left-click to show or hide the tracker, right-click to open settings, hover to see the next stop, and drag to move it around the minimap. Hide or show it under **Settings > Home** or with `/aeg set minimap-button off|on`.
 - **Open at login.** Off by default. Turn on **Open the route window at login** under **Settings > Home** (or `/aeg set login-window on`) to open the Route tab automatically when you enter the game.
 
 ---

@@ -1,0 +1,2 @@
+- [x] A click shows or hides the tracker
+- [x] Texts, plan step and test

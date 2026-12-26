@@ -44,7 +44,7 @@ Attune Endgame is made for **WoW Forever**. It is not published yet: the first r
 3. Follow the on-screen tracker, or type `/aeg` to open the route window.
 4. Type `/aeg demo` to view a safe 15-second sample route without changing any setting, step, or waypoint.
 
-Click the minimap button to open or close the route window, right-click it for settings, or drag it around the minimap. You can hide the minimap button or choose to open the route window at login under **Settings > Home**.
+Click the minimap button to show or hide the tracker, right-click it for settings, or drag it around the minimap. You can hide the minimap button or choose to open the route window at login under **Settings > Home**.
 
 ## Good to know
 
@@ -61,6 +61,7 @@ Click the minimap button to open or close the route window, right-click it for s
 
 - **[Player Guide](docs/guide.md)** — How route planning, travel, the tracker, dungeon checklists, goals, route controls, party needs, and profiles work.
 - **[Commands & Settings](docs/commands.md)** — Every `/aeg` slash command, every settings key and default, and all settings pages.
+- **[How it works](docs/how-it-works.md)** — Two diagrams: from your quests to the next step, and how the next dungeon is chosen.
 - **[FAQ & Troubleshooting](docs/faq.md)** — Common questions, known limits, and how to report a problem.
 - **[Changelog](CHANGELOG.md)** — Release history.
 - **[Roadmap](docs/roadmap.md)** — Planned features and known gaps.

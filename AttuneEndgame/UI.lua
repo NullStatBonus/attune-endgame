@@ -380,7 +380,7 @@ function U.Crowded()
 end
 
 -- The next dungeon and why: prefix, text, and a button with what it does. nil when there is nothing to compare.
-function U.Next()
+local function nextDungeon()
     local all, stop = E.next, E.route and E.route.stops[1]
     if U.demo or U.Message() or not stop or ns.db.char.pin then return end
     local inside = ns.Adapter.instance()
@@ -389,7 +389,8 @@ function U.Next()
         if e and e.map == inside then return L["Dungeon now"], L["%s. The next one is chosen when you leave."]:format(stop.place.name) end
         return
     end
-    if not all or not all.now then return end
+    if not all or not all.now and E.ask and all.sign ~= E.ask.sign then if E.ask then return L["Best next dungeon"], L["Comparing..."] end return end
+    if not all.now then return end
     local now, mine = all.now, all.now ~= all.best
     local text = L["%s. %s"]:format(gold(now.name), W.Why(now, all))
     -- The quest log changed since: reasons from before could contradict the notice about the log.
@@ -399,6 +400,25 @@ function U.Next()
     for _, row in ipairs(now.visits) do again = again or row.n > 1 end
     if not others and not again then return L["Best next dungeon"], text end
     return L["Best next dungeon"], text, not others and (U.choices and L["Hide visits"] or L["Show visits"]) or U.choices and L["Hide choices"] or L["Other choices"], function() U.choices = not U.choices; U.window.Refresh() end
+end
+-- The same with the hand-ins around it: what is ready goes first, or waits until the route passes there.
+function U.Next()
+    local prefix, text, caption, act = nextDungeon()
+    if not prefix or ns.Adapter.instance() then return prefix, text, caption, act end
+    local places, later, after, key = W.HandIns(E.route)
+    local all = E.next
+    local old = not (all and all.now) or E.ask and E.ask.sign ~= all.sign
+    if old and not key then return end -- no dungeon ahead
+    if all and all.now and key ~= all.now.key then
+        -- Just chosen: the route is still the one to the other dungeon. Otherwise the plan is newer than the comparison.
+        if not old then return prefix, text, caption, act end
+        prefix, text, caption, act = L["Best next dungeon"], L["Comparing..."], nil, nil
+    end
+    local first, rest = W.First(places), W.Later(later, after, E.route.more)
+    -- Reasons from before the last plan could contradict the stops that come first now.
+    if first and old and all and key == all.now.key then text = L["%s. Comparing again..."]:format(gold(all.now.name)) end
+    if first then prefix, text = L["Hand in first"], gold(first) .. "\n" .. L["Then: %s"]:format(text) end
+    return prefix, rest and text .. "\n" .. dim(rest) or text, caption, act
 end
 local CHOICES = 3 -- how many other dungeons are offered
 local function nextRows(rows)
@@ -1206,13 +1226,13 @@ function U.Minimap()
         b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
         local icon = b:CreateTexture(nil, "BACKGROUND"); icon:SetTexture(ICON); icon:SetSize(20, 20); icon:SetPoint("TOPLEFT", 7, -5)
         local ring = b:CreateTexture(nil, "OVERLAY"); ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder"); ring:SetSize(53, 53); ring:SetPoint("TOPLEFT")
-        b:SetScript("OnClick", function(_, button) if button == "RightButton" then ns.OpenSettings("home") else ns.Log("minimap button: clicked"); U.Toggle() end end)
+        b:SetScript("OnClick", function(_, button) if button == "RightButton" then ns.OpenSettings("home") else ns.Log("minimap button: clicked"); ns.Settings.Set("tracker", not profile().tracker) end end)
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             GameTooltip:SetText(L["Attune Endgame"])
             local stop = E.route and E.route.stops[1]
             if stop then GameTooltip:AddLine(W.Title(stop), 1, 1, 1, true) end
-            GameTooltip:AddLine(L["Click for the route. Right-click for settings. Drag to move."], 0.67, 0.67, 0.67, true)
+            GameTooltip:AddLine(L["Click to show or hide the tracker. Right-click for settings. Drag to move."], 0.67, 0.67, 0.67, true)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
