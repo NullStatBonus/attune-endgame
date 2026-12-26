@@ -403,7 +403,9 @@ end
 -- How ready the goal at the top is.
 local function readiness(goal, p)
     local _, _, kind = W.Status(goal, E.route, p)
-    if kind == "open" and p.collect > 0 then return amber(p.collect == 1 and L["Collect 1 more quest"] or L["Collect %d more quests"]:format(p.collect)) end
+    local n = p.left or p.collect
+    if kind == "open" and n > 0 then return amber(n == 1 and L["Collect 1 more quest"] or L["Collect %d more quests"]:format(n)) end
+    if kind == "wait" and p.text then return amber(p.text) end -- which quest comes too late, or what is missing
     return state(goal, p)
 end
 
@@ -1057,7 +1059,7 @@ function U.GoalRows()
         local off = dead or p.stops == 0 and kind == "wait"
         rows[#rows + 1] = { id = goal.key, p = p, name = W.Goal(e), what = KIND[e.kind], count = count, head = TINT[kind](head), more = more,
             time = time, stops = stops, off = off and true or false,
-            by = { goal = W.Goal(e), quests = p.all > 0 and (p.done + p.log) / p.all or 0, left = p.secs + (p.cut and 1e6 or 0), status = (kind == "ready" and 0 or kind == "open" and 1 or kind == "later" and 2 or 3) * 1000 + p.collect },
+            by = { goal = W.Goal(e), quests = p.all > 0 and (p.done + p.log) / p.all or 0, left = p.secs + (p.cut and 1e6 or 0), status = (kind == "ready" and 0 or kind == "open" and 1 or kind == "later" and 2 or 3) * 1000 + (p.left or p.collect) },
             tip = W.Goal(e) .. "\n" .. count .. "\n" .. head .. (more and ": " .. more or ""), disabledReason = off and (more or head) or nil }
     end
     for _, goal in ipairs(E.goals or {}) do

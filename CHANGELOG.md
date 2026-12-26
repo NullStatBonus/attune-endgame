@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.25.1
+
+- **Ready to enter** now means the same everywhere. The tracker and the goal table could say it while the Dungeon checklist still missed a quest, or while a quest came too late for the run.
+
 ## 0.25.0
 
 - **The tracker is cleaner and smaller.** The dungeon or raid you work toward is the title, in its color, with your progress and whether you are ready.

@@ -451,8 +451,9 @@ local function where(route)
 end
 
 -- How far a goal is, counted in quests: done is handed in, log is taken, collect is still to be taken before the next run.
--- stops and secs: what the route still has for it. run: the first dungeon stop for it. ready: nothing is left to collect before that run.
-function W.Progress(goal, route)
+-- stops and secs: what the route still has for it. run: the first dungeon stop for it. ready: whether the player can go into that dungeon.
+-- brief: without ready, for the checklist, which asks for the progress of an attunement itself.
+function W.Progress(goal, route, brief)
     local E, C = ns.Engine, ns.Chains
     local p, quests, order, at = { all = 0, done = 0, log = 0, collect = 0, slept = 0, stops = 0, secs = 0 }, {}, {}, where(route)
     for i, stop in ipairs(route.stops) do
@@ -491,8 +492,13 @@ function W.Progress(goal, route)
             end
         end
     end
-    -- The run is ready when its checklist says so: items count as well.
-    p.ready = p.run ~= nil and p.collect == 0 and (p.run.lines ~= nil or #W.Lack(W.Sheet(route, p.run)) == 0)
+    -- The checklist of the run decides. It counts the quests of all goals, the items and what comes too late.
+    p.ready = p.run ~= nil and p.run.lines ~= nil and p.collect == 0
+    if p.run and not p.run.lines and not brief then
+        local text, yes, _, short, left, only = W.Ready(route, p.run)
+        p.ready = yes == true
+        if not yes then p.text, p.short, p.left, p.only = text, short, left or 0, only end -- left: for all goals, collect: for this one
+    end
     return p
 end
 
@@ -509,7 +515,12 @@ function W.Status(goal, route, p)
         local own = not e.of and e.key == goal.key -- a wing is named, as another may not be ready
         return L["Ready to enter"], own and L["all quests collected"] or p.run.place.name, "ready"
     end
-    if p.slept > 0 and p.slept == p.collect then return L["Snoozed"], L["%d of its quests"]:format(p.slept), "wait" end
+    -- A snoozed quest is not in time either. Anything else that is missing comes first.
+    if p.slept > 0 and p.slept == p.collect and (not p.short or p.only and p.left == 0) then return L["Snoozed"], L["%d of its quests"]:format(p.slept), "wait" end
+    if p.short then
+        -- "Then enter" only when nothing else is missing. A wing is named.
+        return p.short, p.only and p.left > 0 and p.run.place.instance.key == goal.key and L["then enter"] or p.run.place.name, p.left > 0 and "open" or "wait"
+    end
     if p.collect > 0 then return L["Collect %d more"]:format(p.collect), p.run and L["then enter"] or L["on your route"], "open" end
     if p.stops > 0 then return L["On your route"], nil, "open" end
     if route.more then
@@ -556,7 +567,7 @@ function W.Access(entry)
     local E, out = ns.Engine, {}
     local function add(title, goal, item, own)
         if not goal and not item then return end
-        local have, p = item and (A.inBags(item) or 0) > 0 or goal and ns.Chains.Complete(goal, E.done), goal and E.route and W.Progress(goal, E.route)
+        local have, p = item and (A.inBags(item) or 0) > 0 or goal and ns.Chains.Complete(goal, E.done), goal and E.route and W.Progress(goal, E.route, true)
         local text = p and p.all > 0 and L["%d of %d quests done"]:format(p.done, p.all)
         if not own then text = text and L["One in your group is enough · %s"]:format(text) or L["One in your group is enough"] end
         out[#out + 1] = { title = title, detail = text or nil, have = have, own = own, item = item }
@@ -604,6 +615,7 @@ function W.Have(n)
     return n.done and A.questDone(n.step.ref) ~= false -- given up since the last plan
 end
 -- Whether the player can go into the dungeon of this stop: one sentence, true when so, and how many quests are collected.
+-- When not, also the same in short, how many quests are left to collect, and whether nothing but quests is missing.
 local kept = setmetatable({}, { __mode = "k" })
 -- The things to bring that the player does not have yet: goods count once they are in the bags.
 function W.Lack(sheet)
@@ -627,7 +639,7 @@ function W.Late(n)
 end
 function W.Ready(route, stop)
     if not stop.place.instance or stop.lines then return end
-    for _, a in ipairs(W.Access(stop.place.instance)) do if a.own and not a.have then return L["Not ready: you are not attuned yet"], false, 0 end end
+    for _, a in ipairs(W.Access(stop.place.instance)) do if a.own and not a.have then return L["Not ready: you are not attuned yet"], false, 0, L["Not attuned"] end end
     local was, left, log, got = kept[stop], 0, 0, 0
     if not was or was.done ~= ns.Engine.done then was = { done = ns.Engine.done, sheet = W.Sheet(route, stop) }; kept[stop] = was end
     local sheet = was.sheet
@@ -638,10 +650,10 @@ function W.Ready(route, stop)
         elseif n.done or not stop.number or n.stop and n.stop <= stop.number then left = left + 1 end
     end
     local lack, late = #W.Lack(sheet), W.Lates(sheet, stop)
-    if left == 0 and lack > 0 then return lack == 1 and L["Get 1 more item before you enter"] or L["Get %d more items before you enter"]:format(lack), false, got end
-    if left > 0 then return left == 1 and L["Collect 1 more quest before you enter"] or L["Collect %d more quests before you enter"]:format(left), false, got end
-    if #late == 1 then return W.Late(late[1]), false, got end
-    if #late > 0 then return L["%d quests are not in time for this run. See the Dungeon checklist."]:format(#late), false, got end
+    if left == 0 and lack > 0 then return lack == 1 and L["Get 1 more item before you enter"] or L["Get %d more items before you enter"]:format(lack), false, got, lack == 1 and L["1 item to get"] or L["%d items to get"]:format(lack) end
+    if left > 0 then return left == 1 and L["Collect 1 more quest before you enter"] or L["Collect %d more quests before you enter"]:format(left), false, got, L["Collect %d more"]:format(left), left, lack == 0 and #late == 0 end
+    if #late == 1 then return W.Late(late[1]), false, got, L["1 quest not in time"], 0, true end
+    if #late > 0 then return L["%d quests are not in time for this run. See the Dungeon checklist."]:format(#late), false, got, L["%d quests not in time"]:format(#late), 0, true end
     if log > 0 then return log == 1 and L["Ready to enter: 1 quest in your log"] or L["Ready to enter: %d quests in your log"]:format(log), true, got end
     return L["Ready to enter: nothing to collect first"], true, got
 end

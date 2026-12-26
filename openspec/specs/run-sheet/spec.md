@@ -38,11 +38,15 @@ A button SHALL put the goal of the dungeon before all others. A goal that a filt
 - **THEN** its steps lead the route, and other dungeon quests stay hidden
 
 ### Requirement: Ready to enter
-The tracker, the Route tab and the checklist SHALL say that a dungeon is ready to enter when no quest for the run is left to collect and no item to get before it, and otherwise how many are left. Quests that are only offered inside or after the run SHALL NOT hold this up.
+The tracker, the Route tab, the goal table and the checklist SHALL say that a dungeon is ready to enter when no quest for the run is left to collect and no item to get before it, and otherwise how many are left. Quests that are only offered inside or after the run SHALL NOT hold this up. A goal SHALL be as ready as the checklist of its next run, which also counts the quests of other goals and those that come too late.
 
 #### Scenario: Everything collected
 - **WHEN** every quest for the run that can be taken before it is in the log
 - **THEN** the dungeon stop says "Ready to enter"
+
+#### Scenario: A quest of another goal is missing
+- **WHEN** all quests of a goal are collected and its next run still needs a quest of another goal
+- **THEN** the goal says that a quest is left to collect, like the checklist
 
 ### Requirement: Missed quests are named
 When the route takes a quest for the run only after it, or not at all, the sheet SHALL list it apart from the quests to collect first, with the stop where it starts. When nothing else is missing, the tracker SHALL name it when it is one quest, and otherwise count them.
