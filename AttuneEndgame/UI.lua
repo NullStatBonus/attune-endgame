@@ -136,26 +136,41 @@ function U.Glyph(step)
     return type(step.icon) == "string" and step.icon:match("^[%w_\\/%-]+$") or GLYPH[step.type] or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 local BLANK = "|TInterface\\AddOns\\AttuneEndgame\\Media\\blank:1:18|t  "
--- The last touch on the rows of a list: gold headings, entries set in below them, pictures and colored names. count: headings say how many follow.
-local function finish(rows, count)
-    local list, head, n = named(), nil, 0
+-- The last touch on the rows of a list: gold headings, entries set in below them, pictures and colored names.
+-- tab: its headings say how many follow, and fold. What the player folded stays so until the next /reload. What is collected starts folded.
+U.folds, U.heads = { sheet = { got = true }, shop = {} }, {}
+local function finish(rows, tab)
+    local list, out, head, n, missing = named(), {}, nil, 0, 0
+    local folds = tab and U.folds[tab]
+    if tab then U.heads[tab] = {} end
+    local function close()
+        if not head or not tab then return end
+        local folded = folds[head.id] == true
+        U.heads[tab][head.id] = true
+        head.trailing = folded and missing > 0 and amber(L["%d missing"]:format(missing)) .. "   " .. n or tostring(n)
+        head.expand = { title = folded and L["Show these entries"] or L["Hide these entries"], expanded = not folded }
+    end
     for _, row in ipairs(rows) do
         if row.separator then
-            head, n = row, 0
-            row.title = gold(row.title)
+            close()
+            head, n, missing = row, 0, 0
+            row.title = row.quiet and dim(row.title) or gold(row.title)
         else
-            n = n + 1
-            if head and count and not row.expand and row.indent == nil then head.trailing = tostring(n) end
-            if head and not row.expand then row.indent = row.indent or 12 end
+            n, missing = n + 1, missing + (row.missing and 1 or 0)
+            if head and not row.expand then row.indent = row.indent or tab and 30 or 12 end
             if row.glyph then
                 row.title = ("|T%s:18:18|t  "):format(row.glyph) .. row.title
                 row.detail = row.detail and BLANK .. row.detail
-                row.glyph = nil
             end
         end
-        row.title, row.detail = U.Names(row.title, list), U.Names(row.detail, list)
+        if row.separator or not (head and folds and folds[head.id]) then
+            row.title, row.detail = U.Names(row.title, list), U.Names(row.detail, list)
+            out[#out + 1] = row
+        end
+        row.glyph, row.missing, row.quiet = nil, nil, nil
     end
-    return rows
+    close()
+    return out
 end
 local TINT = { ready = green, open = blue, wait = amber, later = blue }
 local PREP = { ready = green, wait = amber, done = dim, none = dim }
@@ -666,7 +681,7 @@ local function sheetRows()
     end
     local barred
     for i, a in ipairs(W.Access(chosen.place.instance)) do
-        local row = { id = "a" .. i, glyph = a.item and A.itemIcon(a.item) or GLYPH.Attune, title = a.title, detail = a.detail, trailing = a.have and L["Done"] or amber(L["Missing"]) }
+        local row = { id = "a" .. i, glyph = a.item and A.itemIcon(a.item) or GLYPH.Attune, title = a.title, detail = a.detail, trailing = a.have and L["Done"] or amber(L["Missing"]), missing = not a.have }
         if a.have then row.detail = nil; got[#got + 1] = row
         else
             if not barred then barred = true; head("access", L["Access"]) end
@@ -691,8 +706,8 @@ local function sheetRows()
             detail = heard < others and L["%d members do not share their needs"]:format(others - heard) or nil }
     end
     if #got > 0 then
-        rows[#rows + 1] = { id = "got", title = dim(L["Collected (%d)"]:format(#got)), expand = { title = L["Show what you have"], expanded = U.got == called } }
-        for _, row in ipairs(U.got == called and got or {}) do row.indent = 22; rows[#rows + 1] = row end
+        head("got", L["Collected"]); rows[#rows].quiet = true
+        for _, row in ipairs(got) do rows[#rows + 1] = row end
     end
     return rows
 end
@@ -920,8 +935,8 @@ local function gateText()
 end
 
 local EMPTY = { shop = L["Nothing to buy or bring."], sheet = L["Nothing to prepare."], done = L["Nothing finished yet."], route = L["No stops left."] }
-local SOURCE = { route = function() return finish(routeRows()) end, sheet = function() return finish(sheetRows(), true) end,
-    shop = function() return finish(shopRows(), true) end, done = function() return finish((doneRows())) end }
+local SOURCE = { route = function() return finish(routeRows()) end, sheet = function() return finish(sheetRows(), "sheet") end,
+    shop = function() return finish(shopRows(), "shop") end, done = function() return finish((doneRows())) end }
 
 local function pick(id)
     id = tostring(id)
@@ -930,7 +945,7 @@ local function pick(id)
     local what, faction = id:match("^(%a+):(%d+)$")
     if what == "helps" then U.helps = U.helps ~= faction and faction or nil; U.window.Refresh(); return end
     if what == "earn" or what == "unearn" then U.helps, U.open = nil, nil; E.Earn(tonumber(faction), what == "earn"); return end
-    if id == "got" and U.tab == "sheet" then U.got = U.got ~= U.sheet and U.sheet or nil; U.window.Refresh(); return end
+    if U.heads[U.tab] and U.heads[U.tab][id] then U.folds[U.tab][id] = not U.folds[U.tab][id] or nil; U.window.Refresh(); return end
     local i, route = tonumber(id:match("^s(%d+)$")), U.Route()
     -- A row that does nothing is not left marked.
     if U.tab ~= "route" or not i or not route or not route.stops[i] then U.window.Refresh(); return end
@@ -1291,7 +1306,7 @@ local function render(body, width, _, height)
         for id, rows in pairs(SOURCE) do
             U.lists[id] = assert(l.NewTracker(body, { items = rows, search = false, rowHeight = 34, empty = EMPTY[id], select = pick,
                 selected = function() local _, i = opened(); return id == "route" and i and "s" .. i or nil end,
-                expand = (id == "route" or id == "sheet") and pick or nil, expandIcon = "chevron" }))
+                expand = id ~= "done" and pick or nil, expandIcon = "chevron" }))
         end
         U.goals = assert(l.NewForm(body, goalItems(), function() U.window.Refresh() end, { headings = "rule" }))
         U.snooze = assert(l.NewControl(body, { kind = "button", title = L["Snooze..."], width = 110, disabled = function() if not chosen() then return L["Open a stop on the Route tab."] end end, run = snooze }))

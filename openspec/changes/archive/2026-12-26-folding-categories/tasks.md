@@ -1,0 +1,3 @@
+- [x] Mockup approved
+- [x] Folding headings
+- [x] Tests and docs

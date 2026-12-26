@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.0
+
+- The categories of the **Dungeon checklist** and the **Shopping list** fold and open with a click, like the stops on the Route tab. A folded one still says how many things are missing. Your choice stays until the next `/reload`.
+
 ## 0.23.0
 
 - **Names stand out in the lists:** dungeons are teal, raids are purple and keys are pink.
