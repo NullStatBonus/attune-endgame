@@ -352,7 +352,8 @@ function W.Spare()
     return out
 end
 
-function W.Title(stop)
+-- brief: for the tracker, where the quest an item is for comes second.
+function W.Title(stop, brief)
     if stop.place.instance then return L["Run %s"]:format(stop.place.name) end
     local steps, said = {}, {} -- two versions of one quest count once, as in W.Lines
     for _, s in ipairs(stop.steps) do
@@ -364,7 +365,10 @@ function W.Title(stop)
         local left = s.type == "Earn" and W.Missing(s)
         if left then return L["Earn %d reputation with %s"]:format(left, W.Faction(s)) end
     end
-    if #steps == 1 then return W.Step(steps[1]) end
+    if #steps == 1 then
+        if brief and steps[1].goods then return W.Short(steps[1]) end
+        return W.Step(steps[1])
+    end
     if stop.place.market then return L["Get %d items before you go on"]:format(#steps) end
     local take, give = 0, 0
     for _, s in ipairs(steps) do
@@ -378,9 +382,10 @@ end
 -- The numbered instructions of a stop: how to get there, then what to do.
 -- Second: { [number] = "For: <goals>" } when the steps of a stop serve different goals.
 -- Third: the number of the current one. Those before it are done.
+-- Fourth: how many of them lead there.
 -- brief: without the places, for the tracker, which shows the place on a line of its own.
 function W.Lines(stop, brief)
-    if stop.lines then return stop.lines, {}, 1 end
+    if stop.lines then return stop.lines, {}, 1, stop.walk or 1 end
     local E = ns.Engine
     local trip = E.trip and E.route and stop == E.route.stops[1] and E.trip.key == stop.key and E.trip or nil
     local out, whom, now = {}, {}, nil
@@ -397,7 +402,7 @@ function W.Lines(stop, brief)
             if trip and i == trip.now and not trip.there then now = #out end
         end
     end
-    local said = {} -- two versions of one quest at the same person are one line
+    local walk, said = #out, {} -- two versions of one quest at the same person are one line
     local door = stop.place and stop.place.instance
     local area = not brief and (door and stop.place.approximate or not door and stop.approximate) and L["The waypoint marks the area, not the exact spot"]
     if area and #out > 0 then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
@@ -425,7 +430,7 @@ function W.Lines(stop, brief)
         if not now and not (trip and E.done[s.id]) then now = first or #out end
     end
     -- All done: none is the current one until the new plan is there.
-    return out, whom, now or trip and #out + 1 or 1
+    return out, whom, now or trip and #out + 1 or 1, walk
 end
 
 -- The steps a goal still needs. Kept while the finished steps are the same table.
@@ -541,7 +546,7 @@ function W.HelpNote(stop, next)
     if A.groupSize() > 1 or not stop then return end
     local here, kind = W.Help(stop), next and W.Help(next)
     if here == "group" then return L["Needs a group"] end -- the way there is the time to find one
-    local ahead = kind == "group" and L["Next stop needs a group: %s"]:format(next.place.name) or nil
+    local ahead = kind == "group" and L["Next stop needs a group"] or nil
     if here == "elite" then return L["Elite: bring help"] .. (ahead and "\n" .. ahead or "") end
     return ahead or kind == "elite" and L["Next stop is elite: bring help"] or nil
 end
@@ -718,6 +723,14 @@ end
 function W.Item(id) return A.itemName(id) or L["item %d"]:format(id) end
 
 -- The same as W.Step for the tracker: how many to buy or to take from the bank.
+-- What to get in few words, and the quest it is for.
+function W.Short(step)
+    local item, bags, all, count, choice = W.Item(step.ref), A.inBags(step.ref) or 0, A.itemCount(step.ref) or 0, total(step)
+    if bags >= count then return W.Step(step) end
+    local text = all >= count and L["Take %s from your bank (%d of %d)"] or step.goods == "craft" and L["Craft or buy %s (%d of %d)"] or L["Buy or gather %s (%d of %d)"]
+    text = text:format(item, math.min(bags, count), count)
+    return choice and L["%s, one of several ways"]:format(text) or text, step.quest and A.questName(step.quest)
+end
 function W.Buy(step)
     local item, bags, all, count, choice = W.Item(step.ref), A.inBags(step.ref) or 0, A.itemCount(step.ref) or 0, total(step)
     if bags >= count then return W.Step(step) end

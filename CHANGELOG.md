@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0
+
+- **The tracker is cleaner and smaller.** The dungeon or raid you work toward is the title, in its color, with your progress and whether you are ready.
+- The way to your next stop is a line of dots: steps done, the current step, the next one, how many more, and the stop at the end. Once you are there, its tasks take their place.
+- Nothing is numbered twice any more. The travel time of the whole goal is no longer on the tracker; the Goals tab has it.
+- **Needs a group** and **Elite: bring help** are now below the bar, next to whether you are ready.
+
 ## 0.24.0
 
 - The categories of the **Dungeon checklist** and the **Shopping list** fold and open with a click, like the stops on the Route tab. A folded one still says how many things are missing. Your choice stays until the next `/reload`.

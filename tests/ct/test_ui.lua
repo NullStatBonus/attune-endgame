@@ -27,7 +27,7 @@ local function shown(list) local o = {}; for i, r in ipairs(list) do o[i] = bare
 ct.test("the tracker shows the current step in words", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.ok(ns.UI.hud:IsVisible(), "tracker visible")
-    ctx.eq(ns.UI.hud.title:GetText(), "1. Accept Quest 1001")
+    ctx.eq(ns.UI.hud.title:GetText(), "Accept Quest 1001")
     ctx.ok(not ns.UI.FlightNote(), "at 60 every flight point counts as known")
     ns.Adapter.level = function() return 50 end
     ctx.ok(ns.UI.FlightNote(), "below 60 it says flight points are unknown")
@@ -129,11 +129,11 @@ ct.test("the goal table sorts, filters, and puts a goal first", { failOnError = 
     U.Choose("brd"); ctx.advance(3)
     ctx.eq(ns.db.char.pin, "brd")
     ctx.ok(not U.goalTable.frame:IsShown() and U.bar:IsShown() and U.clear.frame:IsShown(), "the bar shows above the stops")
-    ctx.ok(U.hud.first:IsShown() and U.hud.first:GetText():find("First: Blackrock Depths", 1, true), tostring(U.hud.first:GetText()))
+    ctx.ok(U.hud.clear.frame:IsShown() and bare(U.hud.name:GetText()) == "Blackrock Depths", U.hud.name:GetText())
     U.clear.buttons[1]:Click(); ctx.advance(3)
     ctx.eq(ns.db.char.pin, nil)
     ctx.ok(not U.bar:IsShown() and not U.hud.clear.frame:IsShown(), "cleared")
-    ctx.ok(U.hud.bar:IsShown() and U.hud.first:GetText():find("Next: ", 1, true), "the tracker goes on with the next dungeon")
+    ctx.ok(U.hud.bar:IsShown() and bare(U.hud.name:GetText()) ~= "Attune Endgame", "the tracker goes on with the next dungeon")
 end)
 
 ct.test("a dungeon says ready to enter once its quests are collected", { failOnError = true }, function(ctx)
@@ -259,7 +259,8 @@ end)
 ct.test("tracker and route name the place and the dungeon, and Route opens the route", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.ok(ns.UI.hud.where:GetText():find("(40, 50)", 1, true), ns.UI.hud.where:GetText())
-    ctx.eq(ns.UI.hud.whom:GetText(), "Dungeon quests: Blackrock Depths")
+    ctx.eq(ns.UI.hud.name:GetText(), "|cff5ce0ccBlackrock Depths|r")
+    ctx.ok(not ns.UI.hud.whom:IsShown(), "the dungeon at the top is not named again")
     ns.UI.hud.list.buttons[1]:Click()
     ctx.ok(ns.UI.window.frame:IsVisible(), "opened")
     local first = ns.UI.lists.route.items[1]
@@ -284,9 +285,9 @@ ct.test("the tracker always shows how far the next dungeon is", { failOnError = 
     ctx.eq(ns.db.char.pin, nil)
     local goal, p, first = U.Ahead()
     ctx.eq(goal.entry, run.place.instance, "the dungeon itself, not another goal of that run"); ctx.eq(first, false)
-    ctx.ok(h.bar:IsShown() and h.first:IsShown() and not h.clear.frame:IsShown(), "nothing to clear")
-    ctx.ok(h.first:GetText():find("Next: " .. ns.Words.Goal(goal.entry), 1, true), h.first:GetText())
-    ctx.ok(h.first:GetText():find(("%d done · %d in your log · %d in all"):format(p.done, p.log, p.all), 1, true), h.first:GetText())
+    ctx.ok(h.bar:IsShown() and h.count:IsShown() and not h.clear.frame:IsShown(), "nothing to clear")
+    ctx.eq(bare(h.name:GetText()), ns.Words.Goal(goal.entry))
+    ctx.eq(bare(h.count:GetText()), ("%d of %d done"):format(p.done, p.all) .. (p.log > 0 and (" · %d in your log"):format(p.log) or ""))
     -- No dungeon left: what the route is for.
     local stops, left = E.route.stops, {}
     for _, s in ipairs(stops) do if not s.place.instance then left[#left + 1] = s end end
@@ -295,7 +296,7 @@ ct.test("the tracker always shows how far the next dungeon is", { failOnError = 
     E.route.stops = stops
     -- A goal that the player put first wins.
     U.Choose("ony"); ctx.advance(3)
-    ctx.ok(h.first:GetText():find("First: ", 1, true) and h.clear.frame:IsShown(), h.first:GetText())
+    ctx.ok(h.name:GetText() == "|cffc294ffOnyxia's Lair|r" and h.clear.frame:IsShown(), h.name:GetText())
     -- Nothing to show it for.
     U.Demo(); ctx.ok(not h.bar:IsShown(), "not in the sample"); ctx.advance(16)
     E.route = nil; E.failed = "x"; U.Refresh(); ctx.ok(not h.bar:IsShown(), "not next to a message")
@@ -308,7 +309,7 @@ ct.test("the tracker closes with its button, stays closed, and comes back from t
     ctx.ok(not U.show.frame:IsShown(), "nothing to bring back")
     ctx.ok(U.hud.list.frame:GetRight() <= U.hud.gear.frame:GetLeft() and U.hud.gear.frame:GetRight() <= U.hud.close:GetLeft(), "side by side")
     U.Choose("brd"); ctx.advance(3)
-    ctx.ok(U.hud.clear.frame:GetTop() <= U.hud.list.frame:GetBottom() + 0.1, "Clear below Route")
+    ctx.ok(U.hud.clear.frame:GetRight() <= U.hud.list.frame:GetLeft() and U.hud.name:GetRight() <= U.hud.clear.frame:GetLeft(), "Clear between the name and Route")
     U.moving = true; U.Refresh(); ctx.ok(not U.hud.close:IsShown(), "not while it is being moved")
     U.moving = nil; U.Refresh(); ctx.ok(U.hud.close:IsShown(), "back")
     local stop, status = ns.Engine.route.stops[1].key, ns.Settings.Status()
@@ -539,15 +540,15 @@ ct.test("a stop that needs others says so, one stop ahead, and not in a group", 
     local U, E, W, A = ns.UI, ns.Engine, ns.Words, ns.Adapter
     local size, stops = 0, E.route.stops
     A.groupSize = function() return size end
-    local function note() U.Refresh(); return U.hud.note:IsShown() and U.hud.note:GetText() or "" end
+    local function note() U.Refresh(); return U.hud.help:IsShown() and U.hud.help:GetText() or "" end
     local run
     for i, s in ipairs(stops) do if s.place.instance then run = i end end
     -- The dungeon is next.
     local first, dungeon = stops[1], stops[run]
     E.route.stops = { first, dungeon }
-    ctx.ok(note():find("Next stop needs a group: Blackrock Depths", 1, true), note())
+    ctx.ok(note():find("Next stop needs a group", 1, true), note())
     size = 5; ctx.fire("GROUP_ROSTER_UPDATE")
-    ctx.ok(not (U.hud.note:IsShown() and U.hud.note:GetText():find("group", 1, true)), "gone as soon as there is a group")
+    ctx.ok(not U.hud.help:IsShown(), "gone as soon as there is a group")
     size = 0; ctx.fire("GROUP_ROSTER_UPDATE"); ctx.ok(note():find("needs a group", 1, true), "back")
     -- The dungeon is the current stop: the player is still on the way there.
     E.route.stops = { dungeon, first }; ctx.eq(note(), "|cffffb347Needs a group|r")
@@ -558,9 +559,9 @@ ct.test("a stop that needs others says so, one stop ahead, and not in a group", 
     E.route.stops = { kill, first }; ctx.ok(note():find("Elite: bring help", 1, true), note())
     -- With a dungeon after it, both are said: the elite is the last chance to hear of it.
     E.route.stops = { kill, dungeon }
-    ctx.ok(note():find("Elite: bring help", 1, true) and note():find("Next stop needs a group: Blackrock Depths", 1, true), note())
+    ctx.ok(note():find("Elite: bring help", 1, true) and note():find("Next stop needs a group", 1, true), note())
     -- A route that may be old is still said to be old.
-    E.failed = "x"; ctx.ok(note():find("The last update failed", 1, true) and note():find("Elite: bring help", 1, true), note()); E.failed = nil
+    E.failed = "x"; ctx.ok(note():find("Elite: bring help", 1, true) and U.hud.note:GetText():find("The last update failed", 1, true), note()); E.failed = nil
     -- The window is drawn after those who left are forgotten.
     local real, heard = U.Refresh, nil
     size = 3; ctx.fire("GROUP_ROSTER_UPDATE"); ns.Party.others = { a = { brd = true }, b = { brd = true } }
@@ -989,21 +990,43 @@ ct.test("the tracker keeps the stop, its steps and what comes next apart", { fai
     E.trip = { key = stop.key, now = 3, since = 0, steps = stop.steps, legs = { leg("walk", "Here", "fly"), leg("fly", "There"), leg("walk", stop.place.name) } }
     U.Refresh()
     ctx.ok(h.was:GetText():find("2 steps done", 1, true) and not h.was:GetText():find("\n", 1, true), "finished steps are one line: " .. h.was:GetText())
-    ctx.ok(h.dividers[1]:IsShown() and h.dividers[2]:IsShown() and h.dividers[3]:IsShown(), "a line between all parts")
-    ctx.ok(top(h.whom) > top(h.dividers[2]) and top(h.dividers[2]) > top(h.was), "between the stop and its steps")
-    ctx.ok(top(h.next) > top(h.dividers[3]) and top(h.dividers[3]) > top(h.after), "between the steps and what comes next")
-    ctx.ok(left(h.where) > left(h.title), "the place belongs to the stop")
-    ctx.eq(left(h.now), left(h.next)); ctx.eq(left(h.now), left(h.was))
-    U.Choose("brd"); ctx.advance(3)
-    ctx.ok(h.dividers[1]:IsShown() and top(h.dividers[1]) > top(h.title), "the goal stands apart too")
-    -- The lines have the color of the LibThatThat theme.
+    local function dots() local o = {}; for _, d in ipairs(h.dots) do if d:IsShown() then o[#o + 1] = d.means end end; return table.concat(o, " ") end
+    ctx.eq(dots(), "done now stop"); ctx.ok(h.links[2]:IsShown() and not h.links[3]:IsShown(), "a line from dot to dot")
+    ctx.ok(top(h.state) > top(h.divider) and top(h.divider) > top(h.was), "the goal stands apart")
+    ctx.ok(top(h.was) > top(h.now) and top(h.now) > top(h.title) and top(h.title) > top(h.where), "the way leads down to the stop")
+    ctx.eq(left(h.now), left(h.title)); ctx.eq(left(h.now), left(h.was)); ctx.eq(left(h.where), left(h.title))
+    -- At the start: the next step, and how many more there are.
+    E.trip.now = 1; table.insert(E.trip.legs, 2, leg("walk", "Between")); U.Refresh()
+    ctx.eq(dots(), "now later later stop"); ctx.eq(h.rest:GetText(), "2 more steps"); ctx.ok(h.next:IsShown() and not h.was:IsShown(), "nothing done yet")
+    -- No line has a number in front, and no step has a picture.
+    for _, s in ipairs({ h.now, h.next, h.title }) do ctx.ok(not s:GetText():find("^%d+%.") and not s:GetText():find("|T", 1, true), s:GetText()) end
+    -- There: its tasks take the place of the way.
+    E.trip.now, E.trip.there = 4, true; U.Refresh()
+    ctx.ok(not h.title:IsShown() and h.now:IsShown() and h.was:IsShown(), "the task itself is the current step: " .. dots())
+    ctx.ok(h.where:IsShown() and not h.where:GetText():find("away", 1, true), h.where:GetText())
+    -- What an auction house stop is for comes second, and the place is not said twice.
+    local text, quest = ns.Words.Title({ place = { name = "Auction house", market = true }, steps = { { id = "g", type = "Item", goods = "buy", ref = 5001, count = 4, quest = 1001, needs = {} } } }, true)
+    ctx.eq(text, "Buy or gather Item 5001 (0 of 4)"); ctx.eq(quest, "Quest 1001")
+    -- All done, and no new plan yet: the stop does not come back as a place to go to.
+    E.trip.steps = {}; U.Refresh()
+    ctx.eq(dots(), "done"); ctx.ok(not h.title:IsShown() and not h.where:GetText():find("away", 1, true), "nothing left here"); E.trip.steps = stop.steps
+    -- In a dungeon that is not the goal at the top, its name is still there.
+    local run; for _, s in ipairs(E.route.stops) do if s.place.instance and s.place.instance.key == "brd" then run = s end end
+    local stops, trip = E.route.stops, E.trip
+    U.Choose("ony"); ctx.advance(3)
+    E.route.stops, E.trip = { run }, { key = run.key, now = 1, since = 0, there = true, steps = run.steps, legs = { leg("walk", "Blackrock Mountain") } }
+    U.Refresh()
+    ctx.ok(h.where:IsShown() and h.where:GetText():find("Blackrock Depths", 1, true), tostring(h.where:GetText()))
+    E.route.stops, E.trip = stops, trip; U.Choose(nil); ctx.advance(3)
+    E.trip = { key = E.route.stops[1].key, now = 1, since = 0, steps = E.route.stops[1].steps, legs = { leg("walk", "Here") } }; U.Refresh()
+    -- The line has the color of the LibThatThat theme.
     local edge = ns.Dress({}).style.edge
-    local color, set = nil, h.dividers[1].SetColorTexture
-    h.dividers[1].SetColorTexture = function(self, r, g, b, a) color = r; return set(self, r, g, b, a) end
+    local color, set = nil, h.divider.SetColorTexture
+    h.divider.SetColorTexture = function(self, r, g, b, a) color = r; return set(self, r, g, b, a) end
     U.Look(); ctx.eq(color, edge and edge[1] or 0.35)
     -- A message has nothing to keep apart.
     E.failed = "x"; E.route = nil; U.Refresh()
-    ctx.ok(h.title:IsShown() and not h.dividers[1]:IsShown() and not h.dividers[2]:IsShown() and not h.dividers[3]:IsShown() and not h.band:IsShown(), "one sentence")
+    ctx.ok(h.title:IsShown() and dots() == "" and not h.divider:IsShown() and not h.band:IsShown(), "one sentence")
 end)
 ct.test("nothing is planned from the air, and the tracker shows which step is done and which is next", { failOnError = true }, function(ctx)
     local ns, world = stage(ctx)
@@ -1016,17 +1039,16 @@ ct.test("nothing is planned from the air, and the tracker shows which step is do
     local function leg(kind, name, secs, to) return { kind = kind, name = name, secs = secs, to = to, at = { 0, -4821, -1155 } } end
     E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { leg("walk", "Here, Somewhere", 60, "fly"), leg("fly", "There, Elsewhere", 90), leg("walk", stop.place.name, 40) } }
     U.Refresh()
-    ctx.ok(U.hud.now:GetText():find("1. Go to the flight master at Here", 1, true), U.hud.now:GetText())
-    ctx.ok(not U.hud.was:IsShown() and U.hud.band:IsShown() and U.hud.next:GetText():find("2. Fly to There", 1, true), "current and next")
+    ctx.ok(U.hud.now:GetText():find("Go to the flight master at Here", 1, true), U.hud.now:GetText())
+    ctx.ok(not U.hud.was:IsShown() and U.hud.band:IsShown() and U.hud.next:GetText():find("Fly to There", 1, true), "current and next")
     air = true
     local plans, planned = 0, E.planned
     E.OnChange(function() plans = plans + 1 end)
     world.at = { 0, -2000, -1800 }
     E.events.ZONE_CHANGED_NEW_AREA(); ctx.advance(20)
     ctx.eq(E.planned, planned)
-    ctx.ok(U.hud.now:GetText():find("2. Fly to There", 1, true), "the flight is the current step: " .. U.hud.now:GetText())
+    ctx.ok(U.hud.now:GetText():find("Fly to There", 1, true), "the flight is the current step: " .. U.hud.now:GetText())
     ctx.ok(U.hud.was:GetText():find("1 step done", 1, true), "the walk is ticked")
-    ctx.ok(U.hud.after:GetText():find("Step 2 of", 1, true), U.hud.after:GetText())
     -- Goals off and on again in flight: the flight stays the way there.
     local goals = E.Enabled
     E.Enabled = function() return false end; E.Refresh("goals"); ctx.advance(3)
@@ -1063,7 +1085,7 @@ ct.test("the right flight is ticked at takeoff", { failOnError = true }, functio
     fly(2)
     ctx.eq(E.trip.now, 3); ctx.eq(E.planned, planned, "nothing new to plan")
     ctx.ok(U.hud.was:GetText():find("2 steps done", 1, true), "ticked: " .. tostring(U.hud.was:GetText()))
-    ctx.ok(U.hud.now:GetText():find("3. ", 1, true), "the next one is current: " .. U.hud.now:GetText())
+    ctx.eq(U.hud.now:GetText(), (select(1, ns.Words.Lines(E.route.stops[1], true)))[3])
     ctx.advance(30); ctx.eq(E.trip.now, 3, "it stays so in the air")
     land(71)
     ctx.ok(E.planned ~= planned, "planned within a second of landing")
@@ -1085,7 +1107,6 @@ ct.test("another flight than the planned one leads on from where it lands", { fa
     ctx.eq(E.planned[2], n[2], "planned from Stormwind while in the air")
     ctx.eq(E.trip.now, 1); ctx.ok(E.trip.legs[1].name ~= n[5], "the wrong flight is no step")
     ctx.ok(not U.hud.was:IsShown(), "nothing is ticked: " .. tostring(U.hud.was:GetText()))
-    ctx.ok(U.hud.now:GetText():find("1. ", 1, true), U.hud.now:GetText())
     E.Budget(60); ctx.eq(E.timed[2], n[2], "a time limit in the air counts from there too"); E.Budget(nil)
     local first = E.route.stops[1].key
     land(2); ctx.advance(3)
@@ -1171,9 +1192,9 @@ ct.test("a step is ticked by the deed itself, not by the next plan", { failOnErr
     stop = E.route.stops[1]
     E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { leg("walk", "Here, Somewhere", 20, "fly", { 0, -4500, -1155 }), leg("fly", "There, Elsewhere", 90), leg("walk", "Smith", 40) } }
     U.Refresh()
-    ctx.ok(U.hud.now:GetText():find("1. Go to the flight master at Here", 1, true), U.hud.now:GetText())
+    ctx.ok(U.hud.now:GetText():find("Go to the flight master at Here", 1, true), U.hud.now:GetText())
     ctx.fire("TAXIMAP_OPENED", 0)
-    ctx.ok(U.hud.now:GetText():find("2. Fly to There", 1, true), "it says where to fly: " .. U.hud.now:GetText())
+    ctx.ok(U.hud.now:GetText():find("Fly to There", 1, true), "it says where to fly: " .. U.hud.now:GetText())
     -- Walked off without flying: looked at within seconds, but never in a fight.
     local timed, retime, fight = 0, E.Retime, true
     E.Retime = function() timed = timed + 1 end

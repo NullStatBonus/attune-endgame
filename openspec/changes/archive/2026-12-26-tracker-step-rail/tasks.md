@@ -1,0 +1,3 @@
+- [x] Mockup approved
+- [x] Step rail
+- [x] Tests and docs

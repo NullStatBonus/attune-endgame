@@ -48,13 +48,12 @@ function U.FlightNote()
     if not U.demo and not ns.db.char.flights and (A.level() or 0) < ns.Travel.MAX then return L["Flight points unknown. Open any flight master's map once. Riding times are shown until then."] end
 end
 
--- What the tracker adds below the step: a full quest log and a stop that needs others first, then missing flight points, then active filters.
-function U.TrackerNote(stop, next)
+-- What the tracker adds at its bottom: a full quest log first, then missing flight points, then active filters.
+function U.TrackerNote()
     local notes = {}
     if not U.demo then
         notes[1] = E.route and W.Full(E.route) or nil
         if E.failed then notes[#notes + 1] = U.FlightNote() end -- an old route must never go unsaid
-        notes[#notes + 1] = W.HelpNote(stop, next)
     end
     if #notes > 0 then return amber(table.concat(notes, "\n")) end
     return U.FlightNote() or not U.demo and E.Filtered() and not ns.Personas.Kept() and dim(L["Your filters hide some steps."]) or nil
@@ -232,8 +231,10 @@ function U.Tracker()
     h:SetScript("OnDragStart", function() if not profile().hud.locked or U.moving then h:StartMoving(); U.dragged = true end end)
     h:SetScript("OnDragStop", function() h:StopMovingOrSizing(); if not U.moving then keep() end end)
     h:SetScript("OnMouseUp", function() if U.dragged then U.dragged = nil else U.Open("route") end end)
-    h.name = label(h, "GameFontNormalSmall", 1, 0.82, 0); h.name:SetPoint("TOPLEFT", 10, -8); h.name:SetText(L["Attune Endgame"])
-    h.first = label(h, "GameFontHighlightSmall", 1, 0.81, 0.48)
+    h.name = label(h, "GameFontNormal", 1, 0.82, 0); h.name:SetPoint("TOPLEFT", 10, -8); h.name:SetText(L["Attune Endgame"])
+    h.count = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
+    h.state = label(h, "GameFontHighlightSmall", 1, 1, 1)
+    h.help = label(h, "GameFontHighlightSmall", 1, 0.7, 0.28)
     h.bar = newBar(h)
     h.clear = assert(l.NewControl(h, { kind = "button", title = L["Clear"], tip = L["No goal comes before the others"], width = 48, minWidth = 24, emphasis = "quiet", run = function() U.Choose(nil) end }))
     h.ready = label(h, "GameFontHighlightSmall", 1, 1, 1)
@@ -244,13 +245,14 @@ function U.Tracker()
     h.after = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     -- The current step stands on a gold band, between the one just done and the one after it.
     h.band = h:CreateTexture(nil, "ARTWORK"); h.band:SetColorTexture(1, 0.82, 0, 0.16)
-    h.edge = h:CreateTexture(nil, "ARTWORK"); h.edge:SetColorTexture(1, 0.82, 0, 1); h.edge:SetWidth(3)
-    h.edge:SetPoint("TOPLEFT", h.band); h.edge:SetPoint("BOTTOMLEFT", h.band)
     h.was = label(h, "GameFontHighlightSmall", 0.55, 0.55, 0.55)
     h.next = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
-    -- Thin lines between the goal, the stop, its steps and what comes next.
-    h.dividers = {}
-    for i = 1, 3 do h.dividers[i] = h:CreateTexture(nil, "ARTWORK"); h.dividers[i]:SetSize(280, 1) end
+    h.rest = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
+    h.divider = h:CreateTexture(nil, "ARTWORK"); h.divider:SetSize(280, 1)
+    -- The rail: a dot for each line of the way, and a short line from one to the next. LibThatThat has no part for this.
+    h.dots, h.links = {}, {}
+    for i = 1, 5 do h.dots[i] = h:CreateTexture(nil, "ARTWORK"); h.dots[i]:SetSize(10, 10) end
+    for i = 1, 4 do h.links[i] = h:CreateTexture(nil, "ARTWORK"); h.links[i]:SetWidth(2) end
     h.note = label(h, "GameFontHighlightSmall", 1, 0.7, 0.28)
     h.gear = assert(l.NewControl(h, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = function() ns.OpenSettings("home") end }))
     h.gear.frame:SetPoint("TOPRIGHT", -30, -4); h.gear.Refresh(24)
@@ -315,11 +317,14 @@ function U.Look()
         local style = ns.Dress({}).style or {}
         local function paint(s, color, r, g, b) if type(color) == "table" then s:SetTextColor(color[1], color[2], color[3]) else s:SetTextColor(r, g, b) end end
         for _, s in ipairs({ U.hud.name, U.hud.title }) do paint(s, style.heading, 1, 0.82, 0) end
-        for _, s in ipairs({ U.hud.where, U.hud.whom, U.hud.after, U.hud.was, U.hud.next }) do paint(s, style.muted, 0.67, 0.67, 0.67) end
+        for _, s in ipairs({ U.hud.count, U.hud.where, U.hud.whom, U.hud.after, U.hud.was, U.hud.next, U.hud.rest }) do paint(s, style.muted, 0.67, 0.67, 0.67) end
         paint(U.hud.now, style.text, 1, 1, 1); paint(U.hud.note, style.warning, 1, 0.7, 0.28)
         -- LibThatThat has no line of its own for this: these take the line color of its theme.
         local c = style.edge or { 0.35, 0.35, 0.35 }
-        for _, line in ipairs(U.hud.dividers) do line:SetColorTexture(c[1], c[2], c[3], 1) end
+        U.hud.divider:SetColorTexture(c[1], c[2], c[3], 1)
+        for _, link in ipairs(U.hud.links) do link:SetColorTexture(c[1], c[2], c[3], 1) end
+        local tone = { done = { 0.5, 0.83, 0.55 }, now = style.heading or { 1, 0.82, 0 }, stop = style.heading or { 1, 0.82, 0 }, later = style.muted or { 0.67, 0.67, 0.67 } }
+        for _, dot in ipairs(U.hud.dots) do local d = tone[dot.means or "later"]; dot:SetVertexColor(d[1], d[2], d[3]) end
         U.hud:SetScale(t.scale / 100)
         l.ApplySurface(U.surface, t.background / 100, 1, 1)
     end
@@ -360,88 +365,151 @@ function U.Cover(id, parent, on)
 end
 
 local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
+-- What the tracker says about the current stop. The way there ends at the stop. Once there, its tasks take the place of the way.
+local function trail(route, stop, next, goal)
+    local lines, _, at, walk = W.Lines(stop, true)
+    local now, inside = lines[at], stop.place.instance
+    local here, own = at > walk, goal == nil or goal.entry == inside or inside ~= nil and goal.entry == inside.of
+    local last = here and #lines or walk
+    local more, title, quest = last - at - 1, W.Title(stop, true)
+    local o = { now = now, coming = at < last and lines[at + 1] or nil, title = not here and title or nil }
+    if at > 1 then o.was = at == 2 and L["1 step done"] or L["%d steps done"]:format(at - 1) end
+    if more > 0 then o.rest = more == 1 and L["1 more step"] or L["%d more steps"]:format(more) end
+    if not here then
+        o.where = L["%s · %s away"]:format(W.Where(stop), W.Time(stop.travel))
+        if inside and W.Run(stop) then o.where = L["%s · %s"]:format(o.where, W.Run(stop)) end
+    elseif not inside then o.where = W.Where(stop)
+    else -- the dungeon is only named when it is not the goal at the top
+        o.where = not own and W.Run(stop) and L["%s · %s"]:format(stop.place.name, W.Run(stop)) or not own and stop.place.name or W.Run(stop)
+    end
+    -- "Buy 2 of it" would not say that it can be crafted too.
+    if here and now and #stop.steps == 1 and stop.steps[1].goods == "craft" then o.now = title end
+    -- The goal at the top is not named again.
+    local name = goal and W.Goal(goal.entry)
+    if quest then o.whom = L["For %s"]:format(quest) end
+    if W.Goals(stop) ~= name and W.For(stop) then o.whom = (o.whom and o.whom .. "\n" or "") .. W.For(stop) end
+    if next and name and next.place.instance and next.place.name == name then o.after = next.place.instance.kind == "raid" and L["Then: enter the raid"] or L["Then: enter the dungeon"]
+    elseif next then
+        local what, for_ = W.Title(next, true)
+        o.after = L["Then: %s"]:format(for_ and L["%s, for %s"]:format(what, for_) or what)
+    end
+    if inside and not U.demo then
+        local text, yes = W.Ready(route, stop)
+        o.ready = text and (yes and green(L["Ready to enter"]) or amber(text)) -- how many are in the log is said above
+        o.own = own
+    end
+    return o
+end
+-- How ready the goal at the top is.
+local function readiness(goal, p)
+    local _, _, kind = W.Status(goal, E.route, p)
+    if kind == "open" and p.collect > 0 then return amber(p.collect == 1 and L["Collect 1 more quest"] or L["Collect %d more quests"]:format(p.collect)) end
+    return state(goal, p)
+end
+
+local DOT = { done = "dot", now = "dot", later = "ring", stop = "ring" }
 function U.DrawTracker()
     if not U.ready then return end
     if not profile().tracker and not U.moving then if U.hud then U.hud:Hide() end; return end
     local h = U.Tracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
-    local title, where, now, after = U.Message()
-    local late, whom, ready, was, coming, step, here, ahead
-    if title then
-        now, where = where, nil
-    else
-        local stop, next
+    local title, where = U.Message()
+    local o, late, stop, next
+    if not title then
         for _, s in ipairs(route.stops) do
             if not s.beyond then if not stop then stop = s elseif not next then next = s end end
         end
-        if stop then
-            here, ahead = stop, next
-            local lines, _, at = W.Lines(stop, true)
-            title = L["%d. %s"]:format(stop.number, W.Title(stop))
-            where = L["%s · about %s away"]:format(W.Where(stop), W.Time(stop.travel))
-            whom = W.For(stop)
-            if not U.demo then
-                local text, yes = W.Ready(route, stop)
-                ready = text and (yes and green(text) or amber(text))
-            end
-            if stop.place.instance and W.Run(stop) then where = L["%s · %s"]:format(where, W.Run(stop)) end
-            step = at
-            now = lines[at] and L["%d. %s"]:format(at, lines[at])
-            if at > 1 then was = TICK .. (at == 2 and L["1 step done"] or L["%d steps done"]:format(at - 1)) end
-            coming = lines[at + 1] and L["%d. %s"]:format(at + 1, lines[at + 1])
-            after = L["Step %d of %d"]:format(math.min(at, #lines), #lines)
-            if next then after = L["%s · Then: %s"]:format(after, W.Title(next)) end
-        else
-            late, stop = true, route.stops[1]
-            title, where = L["No more stops fit your travel limit."], L["Next would be: %s, %s away."]:format(W.Title(stop), W.Time(stop.travel))
+        if not stop then
+            late = true
+            title, where = L["No more stops fit your travel limit."], L["Next would be: %s, %s away."]:format(W.Title(route.stops[1]), W.Time(route.stops[1].travel))
         end
     end
     local waiting = U.Waiting() and ns.LTTProvider(20, "NewLoading") ~= nil
-    if waiting then title, now, was, coming = nil, nil, nil, nil end -- the cover says it
-    local y = -28
+    if waiting then title = nil end -- the cover says it
     local goal, p, first = U.Ahead()
     if waiting then goal = nil end
-    h.first:SetShown(goal ~= nil); h.bar:SetShown(goal ~= nil); h.clear.frame:SetShown(goal ~= nil and first)
+    if stop and not waiting then o = trail(route, stop, next, goal) end
+    for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.after, h.note }) do s:Hide() end
+    for _, s in ipairs(h.dots) do s:Hide() end
+    for _, s in ipairs(h.links) do s:Hide() end
+    h.clear.frame:SetShown(goal ~= nil and first)
     h.close:SetShown(not U.moving)
+
+    -- At the top: the goal in its color, how far it is, and what it still needs.
+    h.name:SetWidth(goal and first and 126 or 176) -- a long name takes two lines beside the buttons
+    h.name:SetText(goal and (KINDS_TINT[goal.entry.kind] or "|cffffd100") .. W.Goal(goal.entry) .. "|r" or L["Attune Endgame"])
+    local y = -math.max(30, h.name:GetStringHeight() + 14)
+    local function put(s, text, inset, gap)
+        if not text then return end
+        s:ClearAllPoints(); s:SetPoint("TOPLEFT", inset, y); s:SetWidth(290 - inset); s:SetText(text); s:Show()
+        y = y - s:GetStringHeight() - (gap or 3)
+    end
     if goal then
-        y = y - 4 -- LibThatThat's buttons are 28 high: Clear starts below Route
-        h.first:ClearAllPoints(); h.first:SetPoint("TOPLEFT", 10, y); h.first:SetWidth(first and 228 or 280)
-        h.first:SetText((first and L["First: %s"] or L["Next: %s"]):format(W.Goal(goal.entry)) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") .. "\n" .. L["%d done · %d in your log · %d in all"]:format(p.done, p.log, p.all) .. " · " .. state(goal, p))
-        h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -4, y)
-        y = y - h.first:GetStringHeight() - 4
-        h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p)
+        h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -110, -4)
+        h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p); h.bar:Show()
+        y = y - 11
+        put(h.count, gold(L["%d of %d done"]:format(p.done, p.all)) .. (p.log > 0 and " · " .. blue(L["%d in your log"]:format(p.log)) or ""), 10)
+    end
+    if o then
+        -- Always here: ready or not on the left, whether to bring others on the right. Below each other when they are too long.
+        local top, help = y, not U.demo and W.HelpNote(stop, next)
+        put(h.state, o.own and o.ready or goal and readiness(goal, p) or nil, 10)
+        if help then
+            local under = y
+            h.help:SetWidth(280); h.help:SetText(amber(help))
+            local beside = not h.state:IsShown() or h.state:GetStringWidth() + h.help:GetStringWidth() <= 268
+            if beside then y = top end
+            put(h.help, amber(help), 10)
+            h.help:SetJustifyH(beside and "RIGHT" or "LEFT")
+            y = math.min(y, under)
+        end
+        h.divider:ClearAllPoints(); h.divider:SetPoint("TOPLEFT", 10, y - 4); h.divider:Show()
         y = y - 14
     end
-    -- { label, text, which group it is in, whether it belongs to the line above the group }. A status message has no groups.
-    local group = goal and 0 or 1
-    for _, line in ipairs(h.dividers) do line:Hide() end
-    for _, row in ipairs({ { h.title, title, 1 }, { h.where, where, 1, true }, { h.ready, ready, 1, true }, { h.whom, whom, 1, true },
-        { h.was, was, 2, true }, { h.now, now, 2 }, { h.next, coming, 2, true }, { h.after, after, 3 }, { h.note, not waiting and U.TrackerNote(here, ahead) or nil, 3 } }) do
-        local s, text = row[1], row[2]
-        s:SetShown(text ~= nil)
-        if text then
-            if row[3] > group and step then
-                local line = h.dividers[row[3]]
-                line:ClearAllPoints(); line:SetPoint("TOPLEFT", 10, y - 4); line:Show()
-                y = y - 13
+    if o then
+        -- The rail. at: the middle of each dot, beside the first line of its text.
+        local n, at = 0, nil
+        local function dot(kind, s)
+            n = n + 1
+            local d, _, size = h.dots[n], s:GetFont()
+            local middle = y - (size or 12) / 2
+            d.means = kind; d:SetTexture("Interface\\AddOns\\AttuneEndgame\\Media\\" .. DOT[kind])
+            d:ClearAllPoints(); d:SetPoint("CENTER", h, "TOPLEFT", 15, middle); d:Show()
+            if at then
+                local link = h.links[n - 1]
+                link:ClearAllPoints(); link:SetPoint("TOPLEFT", 14, at - 6); link:SetHeight(math.max(1, at - middle - 12)); link:Show()
             end
-            group = math.max(group, row[3])
-            local band = s == h.now and step ~= nil
-            local inset = step and (row[4] or band) and 22 or 10
-            if band then y = y - 4 end
-            s:ClearAllPoints(); s:SetPoint("TOPLEFT", inset, y); s:SetWidth(290 - inset); s:SetText(text)
-            local tall = s:GetStringHeight()
-            if band then h.band:ClearAllPoints(); h.band:SetPoint("TOPLEFT", 6, y + 4); h.band:SetSize(288, tall + 8); y = y - 4 end
-            y = y - tall - (step and 3 or 5)
+            at = middle
         end
+        if o.was then dot("done", h.was); put(h.was, o.was, 30, 5) end
+        if o.now then
+            y = y - 5; dot("now", h.now)
+            local top = y
+            put(h.now, o.now, 30, 0)
+            h.band:ClearAllPoints(); h.band:SetPoint("TOPLEFT", 24, top + 5); h.band:SetSize(270, top - y + 10); h.band:Show()
+            y = y - 11
+        end
+        if o.coming then dot("later", h.next); put(h.next, o.coming, 30, 5) end
+        if o.rest then dot("later", h.rest); put(h.rest, o.rest, 30, 5) end
+        if o.title then dot("stop", h.title); put(h.title, o.title, 30) end
+        local inset = o.title and 30 or 10
+        put(h.where, o.where, inset)
+        if not o.own then put(h.ready, o.ready, inset) end
+        put(h.whom, o.whom, inset)
+        y = y - 3
+        put(h.after, o.after, 10)
+    else
+        put(h.title, title, 10, 5); put(h.where, title and where, 10, 5)
     end
-    h.band:SetShown(step ~= nil and now ~= nil); h.edge:SetShown(step ~= nil and now ~= nil)
+    put(h.note, not waiting and U.TrackerNote() or nil, 10)
     h.more.frame:SetShown(late == true)
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
-    h:SetHeight(waiting and 110 or -y + 5)
+    h:SetHeight(waiting and 110 or -y + 6)
     U.Look()
-    for _, s in ipairs({ h.name, h.first, h.bar, h.ready, h.title, h.where, h.whom, h.was, h.now, h.next, h.after, h.note, h.dividers[1], h.dividers[2], h.dividers[3] }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.count, h.bar, h.state, h.help, h.divider, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs(h.dots) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs(h.links) do s:SetAlpha(t.text / 100) end
     if not U.dragged then place() end
     h:Show()
     U.Cover("tracker", h, waiting)
@@ -1462,7 +1530,7 @@ end
 -- A safe sample. It changes no setting, step or waypoint.
 function U.Demo()
     U.demo = { seconds = 720, blocked = {}, stops = {
-        { number = 1, key = "demo1", place = { name = L["Ironforge"], zone = L["Ironforge"] }, steps = { { type = "Click", text = L["the sample map"], needs = {} } }, goals = { brd = true }, travel = 120, work = 60, lines = { L["Speak with the sample guide"], L["Accept two sample quests"] } },
+        { number = 1, key = "demo1", walk = 0, place = { name = L["Ironforge"], zone = L["Ironforge"] }, steps = { { type = "Click", text = L["the sample map"], needs = {} } }, goals = { brd = true }, travel = 120, work = 60, lines = { L["Speak with the sample guide"], L["Accept two sample quests"] } },
         { number = 2, key = "demo2", place = { name = W.Goal(ns.Instances[2]), instance = ns.Instances[2] }, steps = {}, goals = { brd = true }, travel = 600, work = 5400, lines = { L["Go to %s"]:format(L["Blackrock Mountain"]), L["Finish the sample run"] } } } }
     U.open = nil
     U.Refresh(); U.Open("route")
