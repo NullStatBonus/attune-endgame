@@ -353,6 +353,13 @@ ct.test("the minimap button shows and hides the tracker, and can be hidden", { f
     click(); ctx.ok(ns.UI.hud and ns.UI.hud:IsShown(), "opens the tracker")
     ctx.ok(not (ns.UI.window and ns.UI.window.frame:IsShown()), "not the route")
     click(); ctx.ok(not ns.UI.hud:IsShown(), "and hides it again"); ctx.eq(ns.Settings.Get("tracker"), false)
+    -- Another addon keeps the button in a drawer of its own: a click leaves it there.
+    local drawer, b = CreateFrame("Frame", nil, UIParent), ns.UI.button
+    b:SetParent(drawer); b:ClearAllPoints(); b:SetPoint("TOPLEFT", drawer, "TOPLEFT", 3, -4)
+    click(); ns.UI.Minimap()
+    local point, to, _, x, y = b:GetPoint(1)
+    ctx.eq(b:GetNumPoints(), 1); ctx.eq(point, "TOPLEFT"); ctx.ok(to == drawer and x == 3 and y == -4, "the drawer still places it"); ctx.ok(b:IsShown())
+    b:SetParent(Minimap); ns.UI.Minimap(); ctx.eq((b:GetPoint(1)), "CENTER"); click()
     ctx.slash("/aeg set minimap-button off")
     ctx.ok(not ns.UI.button:IsShown(), "hidden")
 end)

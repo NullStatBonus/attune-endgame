@@ -1361,9 +1361,10 @@ function U.Minimap()
         end) end)
         b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     end
+    b:Show()
+    if b:GetParent() ~= Minimap then return end -- in the drawer of another addon, which places it
     local angle, r = math.rad(profile().minimapAngle), Minimap:GetWidth() / 2 + 6
     b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
-    b:Show()
 end
 
 -- A safe sample. It changes no setting, step or waypoint.
