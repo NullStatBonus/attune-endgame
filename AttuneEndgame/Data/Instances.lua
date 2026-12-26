@@ -10,7 +10,7 @@
 --   only     quests that serve nothing but this raid: while it is not open, no other goal asks for them
 --   more     quests Attune leaves out because only some crafters are offered them, see ns.Trades
 --   wings    parts with a door of their own. The goal is the whole dungeon, but each wing is a run. What a wing does not say, the dungeon says.
---   pass     what opens its doors, a goal or an item. One in the group is enough. An attunement of a raid is for each player.
+--   pass     what opens its doors, a goal or an item. One in the group is enough. An attunement of a raid is for each player. from: the wing where the key drops.
 --   optional true: off until the player turns it on
 local _, ns = ...
 ns.Instances = {
@@ -20,8 +20,8 @@ ns.Instances = {
     { key = "ubrs", kind = "dungeon", name = "Upper Blackrock Spire", levels = "59-60", attune = { Alliance = "365", Horde = "366" }, map = 229, at = { 0, -7523, -1233 }, minutes = 60, pass = { item = 12344 }, more = { 5127 } },
     { key = "dm", kind = "dungeon", name = "Dire Maul", levels = "55-60", attune = { Alliance = "340", Horde = "341" }, map = 429, at = { 1, -3908, 1130 }, minutes = 60, wings = {
         { key = "dmeast", name = "Dire Maul East", at = { 1, -3730, 934 } },
-        { key = "dmwest", name = "Dire Maul West", at = { 1, -3838, 1250 }, pass = { item = 18249 } },
-        { key = "dmnorth", name = "Dire Maul North", at = { 1, -3521, 1069 }, pass = { item = 18249 } } } },
+        { key = "dmwest", name = "Dire Maul West", at = { 1, -3838, 1250 }, pass = { item = 18249, from = "dmeast" } },
+        { key = "dmnorth", name = "Dire Maul North", at = { 1, -3521, 1069 }, pass = { item = 18249, from = "dmeast" } } } },
     { key = "scholo", kind = "dungeon", name = "Scholomance", levels = "58-60", attune = { Alliance = "410", Horde = "420" }, map = 289, at = { 0, 1275, -2553 }, minutes = 75, pass = { goal = "scholokey" } },
     { key = "strat", kind = "dungeon", name = "Stratholme", levels = "58-60", attune = { Alliance = "360", Horde = "361" }, map = 329, at = { 0, 3392, -3378 }, minutes = 60, wings = {
         { key = "stratlive", name = "Stratholme Live", at = { 0, 3392, -3378 }, pass = { item = 7146 } },
@@ -53,6 +53,14 @@ for _, e in ipairs(ns.Instances) do
         if w ~= e then w.of = e; setmetatable(w, { __index = e }) end
         ns.Runnable[#ns.Runnable + 1] = w
     end
+end
+-- The wings that wait for a key from another wing: { [stop key] = { from = stop key, item = key } }. has: whether the player has an item.
+function ns.Locked(has)
+    local out = {}
+    for _, e in ipairs(ns.Runnable) do
+        if e.pass and e.pass.from and not has(e.pass.item) then out["in:" .. e.key] = { from = "in:" .. e.pass.from, item = e.pass.item } end
+    end
+    return out
 end
 -- Which wing a step is in: by quest, by item, and by quest for the work alone when that is in another wing.
 ns.Wings = {

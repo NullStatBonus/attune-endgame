@@ -61,7 +61,7 @@ Click the minimap button to show or hide the tracker, right-click it for setting
 
 - **[Player Guide](docs/guide.md)** — How route planning, travel, the tracker, dungeon checklists, goals, route controls, party needs, and profiles work.
 - **[Commands & Settings](docs/commands.md)** — Every `/aeg` slash command, every settings key and default, and all settings pages.
-- **[How it works](docs/how-it-works.md)** — Two diagrams: from your quests to the next step, and how the next dungeon is chosen.
+- **[How it works](docs/how-it-works.md)** — Two diagrams: your way through, and how the next dungeon is chosen.
 - **[FAQ & Troubleshooting](docs/faq.md)** — Common questions, known limits, and how to report a problem.
 - **[Changelog](CHANGELOG.md)** — Release history.
 - **[Roadmap](docs/roadmap.md)** — Planned features and known gaps.

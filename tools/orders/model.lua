@@ -31,6 +31,13 @@ function M.Load(side, persona, class, route)
             for _, id in ipairs(keep and step.needs or {}) do if id ~= keep then gone[id] = true end end
         end
         C.Cut(g, gone)
+        -- A wing whose key drops in another one comes after it: its first steps wait for the items there.
+        for _, step in ipairs(g.order) do
+            local pass = step.place and step.place.instance and step.place.instance.pass
+            for _, s in ipairs(pass and pass.from and g.order or {}) do
+                if s.type == "Item" and s.place and s.place.key == "in:" .. pass.from then step.also = step.also or {}; step.also[#step.also + 1] = s.id end
+            end
+        end
         every[#every + 1] = g
         local on = e.key == who.extra or not e.optional and not (who.noraids and e.kind == "raid")
         if e.open ~= false and on and who.show[g.class] then goals[#goals + 1] = g end

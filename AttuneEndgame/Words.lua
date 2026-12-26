@@ -241,11 +241,13 @@ function W.Why(v, all)
     local best, base, out = all.best, all.base, {}
     if v == best then
         local fewest = true
-        for _, x in ipairs(all.list) do if x.all < v.all then fewest = false end end
+        for _, x in ipairs(all.list) do if x.all < v.all and not x.locked then fewest = false end end
         local where, n = ns.Runs.More(base, v)
-        if v ~= base and where and v.all < base.all then out[1] = (SAVES[n] or L["Saves another visit to %s."]):format(where)
+        if v.locked then out[1] = L["Someone in your group needs the %s."]:format(W.Item(v.locked))
+        elseif v ~= base and where and v.all < base.all then out[1] = (SAVES[n] or L["Saves another visit to %s."]):format(where)
         elseif not fewest then out[1] = L["Fewer dungeon visits would cost much more travel."]
         else out[1] = L["No other choice needs fewer dungeon visits."] end
+    elseif v.locked then out[1] = L["Someone in your group needs the %s."]:format(W.Item(v.locked))
     else
         local where, n = ns.Runs.More(v, best)
         if v.all > best.all and where then out[1] = (NEEDS[n] or L["Needs another visit to %s."]):format(where)

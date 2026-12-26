@@ -5,6 +5,7 @@
 - The **wings of Dire Maul** (East, West, North) and the two sides of **Stratholme** (Live, Undead) are runs of their own: on the route, in the Dungeon checklist, and when the next dungeon is compared.
 - The waypoint leads to the door of the right wing.
 - The checklist names the Crescent Key, the Scarlet Key and the Key to the City where they are needed. One in your group is enough.
+- Without the Crescent Key the route goes to Dire Maul East first, where it drops. You can still choose another wing when someone in your group has the key.
 - New prepared orders, made for wings.
 
 ## 0.20.0

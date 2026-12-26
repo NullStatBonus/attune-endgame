@@ -338,10 +338,10 @@ ct.test("the door tells which wing the player is in", { failOnError = true }, fu
     local west; for _, e in ipairs(ns.Runnable) do if e.key == "dmwest" then west = e end end
     local real = A.instance
     A.instance = function() return map end
-    E.last = { west.at[1], west.at[2] + 20, west.at[3] }; E.Entered(); ctx.eq(E.Wing(), west)
-    E.last = nil; E.Entered(); ctx.eq(E.Wing(), west, "kept after a reload inside")
+    E.seen = { west.at[1], west.at[2] + 20, west.at[3] }; E.Entered(); ctx.eq(E.Wing(), west)
+    E.seen = nil; E.Entered(); ctx.eq(E.Wing(), west, "kept after a reload inside")
     map = nil; E.Entered(); ctx.eq(E.Wing(), nil)
-    map = 429; E.last = { west.at[1], west.at[2] + 2000, west.at[3] }; E.Entered(); ctx.eq(E.Wing(), nil, "summoned from far away: not known")
+    map = 429; E.seen = { west.at[1], west.at[2] + 2000, west.at[3] }; E.Entered(); ctx.eq(E.Wing(), nil, "summoned from far away: not known")
     A.instance = real
 end)
 

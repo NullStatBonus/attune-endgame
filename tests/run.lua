@@ -420,6 +420,13 @@ test("a step in a dungeon with wings belongs to one wing, with its own door", fu
     C.Mark(g[1])
     local o = { goals = g, done = {}, start = wings.dmeast.at, travel = T.New { faction = "Alliance", known = {} }, order = R.Order("Q5528 I18261"), log = { have = 0, max = 40 }, onQuest = function() return false end, inside = 429 }
     for _, key in ipairs { "in:dmeast", "in:dmnorth" } do o.wing = key; eq(R.Build(o).stops[1].key, key) end
+    -- Without the key the wing where it drops comes first, unless the player chooses.
+    o.inside, o.wing = nil, nil; eq(R.Build(o).stops[1].key, "in:dmnorth")
+    o.locked = ns.Locked(function() return false end); eq(R.Build(o).stops[1].key, "in:dmeast"); eq(R.Build(o).stops[2].key, "in:dmnorth")
+    local c = ns.Runs.Compare(o); eq(c.best.key, "in:dmeast"); eq(c.list[2].key, "in:dmnorth"); eq(c.list[2].locked, 18249)
+    o.pin = "dm"; eq(R.Build(o).stops[1].key, "in:dmeast", "also when this goal comes first"); o.pin = nil
+    o.run = { key = "in:dmnorth" }; eq(R.Build(o).stops[1].key, "in:dmnorth"); o.run = nil
+    o.skip = { ["Item:18261:"] = true }; eq(R.Build(o).stops[1].key, "in:dmnorth", "nothing to do there: no waiting")
 end)
 test("every open dungeon with quests has an entrance, and one that is not confirmed says so", function()
     for _, e in ipairs(ns.Instances) do if e.map and e.open ~= false then assert(e.at, e.name .. " has no entrance") end end

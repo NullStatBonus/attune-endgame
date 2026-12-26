@@ -386,7 +386,10 @@ local function nextDungeon()
     local inside = ns.Adapter.instance()
     if inside then
         local e = stop.place.instance
-        if e and e.map == inside and not (e.of and E.Wing() and E.Wing() ~= e) then return L["Dungeon now"], L["%s. The next one is chosen when you leave."]:format(stop.place.name) end
+        if e and e.map == inside and not (e.of and E.Wing() and E.Wing() ~= e) then
+            -- Nobody saw the door: only the dungeon is known, not the wing.
+            return L["Dungeon now"], L["%s. The next one is chosen when you leave."]:format(e.of and not E.Wing() and W.Goal(e.of) or stop.place.name)
+        end
         return
     end
     if not all or not all.now and E.ask and all.sign ~= E.ask.sign then if E.ask then return L["Best next dungeon"], L["Comparing..."] end return end
@@ -426,7 +429,7 @@ local function nextRows(rows)
     if not U.choices or not select(3, U.Next()) or all.now ~= all.best then U.choices = nil; return end
     if #all.list + #all.no > 1 then rows[#rows + 1] = { id = "choices", title = L["Other choices"], separator = true } end
     for _, v in ipairs(all.list) do
-        if v ~= all.best and n < CHOICES then
+        if v ~= all.best and (n < CHOICES or v.locked) then -- a wing that needs a key is last, but someone may have it
             n = n + 1
             rows[#rows + 1] = { id = "next:" .. v.key, title = v.name, detail = W.Why(v, all), trailing = link(L["Go here next"]) }
         end
