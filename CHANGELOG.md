@@ -1,10 +1,16 @@
 # Changelog
 
+## 0.23.0
+
+- **Names stand out in the lists:** dungeons are teal, raids are purple and keys are pink.
+- The **Dungeon checklist** and the **Shopping list** have gold headings that say how many entries follow. Each entry is set in below its heading and has a picture: the item, the enemy, or a quest mark.
+- A click on an entry that does nothing no longer leaves it marked.
+- The minimap button stays where it is when another addon keeps it in a drawer. It vanished after a click.
+
 ## 0.22.0
 
 - **Goals** shows dungeons and raids as **picture cards**, in two groups. A card says how many quests are done, and whether it is next on your route. Click a card to turn it on or off.
 - Raids that are not open yet are one line of text. Keys and optional chains stay checkboxes.
-- The minimap button stays where it is when another addon keeps it in a drawer. It vanished after a click.
 - Ready for **Attune 16001-54**, which took out chains that are not in the game yet. Aqual Quintessence is no longer listed until Molten Core opens.
 
 ## 0.21.0

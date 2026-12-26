@@ -1,0 +1,3 @@
+- [x] Mockup chosen
+- [x] Names, headings and pictures
+- [x] Tests and docs

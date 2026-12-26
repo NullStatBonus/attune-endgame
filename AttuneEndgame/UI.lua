@@ -82,6 +82,81 @@ local function newBar(parent)
     end
     return f
 end
+-- Names of dungeons, raids and keys have a color of their own in the lists. None of them is used for a state.
+local KINDS_TINT = { dungeon = "|cff5ce0cc", raid = "|cffc294ff", key = "|cfff2859b" }
+local function named()
+    local out, seen = {}, {}
+    local function add(name, kind)
+        if name and name ~= "" and KINDS_TINT[kind] and not seen[name] then seen[name] = true; out[#out + 1] = { name, KINDS_TINT[kind] } end
+    end
+    for _, e in ipairs(ns.Instances) do add(W.Goal(e), e.kind) end
+    for _, e in ipairs(ns.Runnable) do
+        add(W.Goal(e), e.kind)
+        if e.pass and e.pass.item then add(A.itemName(e.pass.item), "key") end
+    end
+    table.sort(out, function(a, b) if #a[1] ~= #b[1] then return #a[1] > #b[1] end return a[1] < b[1] end) -- Scholomance Key before Scholomance
+    return out
+end
+-- Colors the names in a text that can have colors and pictures already. Gray text stays gray.
+function U.Names(text, list)
+    if not text then return end
+    list = list or named()
+    local out, now, at = {}, nil, 1
+    local function plain(part)
+        while part ~= "" do
+            local from, to, tint
+            for _, n in ipairs(now ~= "|cff808080" and list or {}) do
+                local a, b = part:find(n[1], 1, true)
+                while a and (part:sub(b + 1, b + 1):find("%w") or a > 1 and part:sub(a - 1, a - 1):find("%w")) do a, b = part:find(n[1], b + 1, true) end -- whole words only
+                if a and (not from or a < from) then from, to, tint = a, b, n[2] end
+            end
+            if not from then out[#out + 1] = part; return end
+            out[#out + 1] = part:sub(1, from - 1) .. tint .. part:sub(from, to) .. "|r" .. (now or "")
+            part = part:sub(to + 1)
+        end
+    end
+    while at <= #text do
+        local bar = text:find("|", at, true)
+        plain(text:sub(at, (bar or #text + 1) - 1))
+        if not bar then break end
+        local code = text:match("^|c%x%x%x%x%x%x%x%x", bar) or text:match("^|r", bar) or text:match("^|T.-|t", bar) or text:match("^|A.-|a", bar) or text:sub(bar, bar + 1)
+        if code:sub(1, 2) == "|c" then now = code elseif code == "|r" then now = nil end
+        out[#out + 1] = code
+        at = bar + #code
+    end
+    return table.concat(out)
+end
+-- The picture of a checklist entry: the item itself, the one Attune shows for it, or one for its kind.
+local GLYPH = { ["Pick Up"] = "Interface\\GossipFrame\\AvailableQuestIcon", Quest = "Interface\\GossipFrame\\ActiveQuestIcon", ["Turn In"] = "Interface\\GossipFrame\\ActiveQuestIcon",
+    Work = "Interface\\Icons\\INV_Scroll_03", Kill = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", Earn = "Interface\\Icons\\INV_Jewelry_Talisman_07", Attune = "Interface\\Icons\\INV_Misc_Key_08", Gold = "Interface\\Icons\\INV_Misc_Coin_01" }
+function U.Glyph(step)
+    local own = step.type == "Item" and step.ref and A.itemIcon(step.ref)
+    if own then return own end
+    if ns.Chains.QUEST[step.type] then return GLYPH[step.type] end
+    return type(step.icon) == "string" and step.icon:match("^[%w_\\/%-]+$") or GLYPH[step.type] or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+local BLANK = "|TInterface\\AddOns\\AttuneEndgame\\Media\\blank:1:18|t  "
+-- The last touch on the rows of a list: gold headings, entries set in below them, pictures and colored names. count: headings say how many follow.
+local function finish(rows, count)
+    local list, head, n = named(), nil, 0
+    for _, row in ipairs(rows) do
+        if row.separator then
+            head, n = row, 0
+            row.title = gold(row.title)
+        else
+            n = n + 1
+            if head and count and not row.expand and row.indent == nil then head.trailing = tostring(n) end
+            if head and not row.expand then row.indent = row.indent or 12 end
+            if row.glyph then
+                row.title = ("|T%s:18:18|t  "):format(row.glyph) .. row.title
+                row.detail = row.detail and BLANK .. row.detail
+                row.glyph = nil
+            end
+        end
+        row.title, row.detail = U.Names(row.title, list), U.Names(row.detail, list)
+    end
+    return rows
+end
 local TINT = { ready = green, open = blue, wait = amber, later = blue }
 local PREP = { ready = green, wait = amber, done = dim, none = dim }
 local function goalOf(key) for _, g in ipairs(E.active or {}) do if g.key == key then return g end end end
@@ -580,7 +655,7 @@ local function sheetRows()
         for i, n in ipairs(list) do
             local have = W.Have(n)
             if have and n.step.goods then have = (A.inBags(n.step.ref) or 0) >= n.step.count end
-            local row = { id = id .. i, title = W.Step(n.step), detail = n.step.place and W.Place(n.step) or n.step.where,
+            local row = { id = id .. i, glyph = U.Glyph(n.step), title = W.Step(n.step), detail = n.step.place and W.Place(n.step) or n.step.where,
                 trailing = have and L["Done"] or n.stop and L["stop %d"]:format(n.stop) or chosen.number and amber(L["Not on the route"]) or absent(chosen) }
             if have then got[#got + 1] = row
             else
@@ -591,7 +666,7 @@ local function sheetRows()
     end
     local barred
     for i, a in ipairs(W.Access(chosen.place.instance)) do
-        local row = { id = "a" .. i, title = a.title, detail = a.detail, trailing = a.have and L["Done"] or amber(L["Missing"]) }
+        local row = { id = "a" .. i, glyph = a.item and A.itemIcon(a.item) or GLYPH.Attune, title = a.title, detail = a.detail, trailing = a.have and L["Done"] or amber(L["Missing"]) }
         if a.have then row.detail = nil; got[#got + 1] = row
         else
             if not barred then barred = true; head("access", L["Access"]) end
@@ -607,7 +682,7 @@ local function sheetRows()
     need("n", never, L["Not on your route: this run goes without it"])
     need("b", sheet.bring, L["Bring"])
     if #sheet.run > 0 then head("h2", L["Inside"]) end
-    for i, s in ipairs(sheet.run) do rows[#rows + 1] = { id = "r" .. i, title = W.Step(s) } end
+    for i, s in ipairs(sheet.run) do rows[#rows + 1] = { id = "r" .. i, glyph = U.Glyph(s), title = W.Step(s) } end
     local want, heard, others = ns.Party.Count((chosen.place.instance.of or chosen.place.instance).key)
     if others > 0 and profile().party then
         head("h3", L["Your party"])
@@ -623,7 +698,6 @@ local function sheetRows()
 end
 
 local function coins(copper) return math.floor((copper or 0) / 10000) end
-local function icon(id) return id and "|T" .. id .. ":18:18|t " or "" end
 local function shopRows()
     local rows = {}
     -- Also without a stop: missing gold can be what holds the rest up.
@@ -632,7 +706,7 @@ local function shopRows()
     local function add(id, title, items, trailing)
         if #items > 0 then rows[#rows + 1] = { id = id, title = title, separator = true } end
         for _, n in ipairs(items) do
-            rows[#rows + 1] = { id = id .. n.ref, title = icon(A.itemIcon(n.ref)) .. W.Item(n.ref), detail = W.Use(n), trailing = trailing(n) }
+            rows[#rows + 1] = { id = id .. n.ref, glyph = A.itemIcon(n.ref) or "Interface\\Icons\\INV_Misc_QuestionMark", title = W.Item(n.ref), detail = W.Use(n), trailing = trailing(n) }
         end
     end
     local function count(n) return L["%d of %d"]:format(math.min(n.bags, n.count), n.count) end
@@ -643,7 +717,7 @@ local function shopRows()
     if list.gold then
         local n = list.gold
         rows[#rows + 1] = { id = "gold", title = L["Gold"], separator = true }
-        rows[#rows + 1] = { id = "coins", title = icon("Interface\\Icons\\INV_Misc_Coin_01") .. L["%d gold"]:format(math.ceil(n.count / 10000)), detail = W.Use(n),
+        rows[#rows + 1] = { id = "coins", glyph = GLYPH.Gold, title = L["%d gold"]:format(math.ceil(n.count / 10000)), detail = W.Use(n),
             trailing = n.bags >= n.count and green(L["Ready"]) or amber(L["You have %d"]:format(coins(n.bags))) }
     end
     add("ready", L["Ready in your bags"], list.ready, function(n) return green(count(n)) end)
@@ -846,7 +920,8 @@ local function gateText()
 end
 
 local EMPTY = { shop = L["Nothing to buy or bring."], sheet = L["Nothing to prepare."], done = L["Nothing finished yet."], route = L["No stops left."] }
-local SOURCE = { route = routeRows, sheet = sheetRows, shop = shopRows, done = doneRows }
+local SOURCE = { route = function() return finish(routeRows()) end, sheet = function() return finish(sheetRows(), true) end,
+    shop = function() return finish(shopRows(), true) end, done = function() return finish((doneRows())) end }
 
 local function pick(id)
     id = tostring(id)
@@ -857,7 +932,8 @@ local function pick(id)
     if what == "earn" or what == "unearn" then U.helps, U.open = nil, nil; E.Earn(tonumber(faction), what == "earn"); return end
     if id == "got" and U.tab == "sheet" then U.got = U.got ~= U.sheet and U.sheet or nil; U.window.Refresh(); return end
     local i, route = tonumber(id:match("^s(%d+)$")), U.Route()
-    if U.tab ~= "route" or not i or not route or not route.stops[i] then return end
+    -- A row that does nothing is not left marked.
+    if U.tab ~= "route" or not i or not route or not route.stops[i] then U.window.Refresh(); return end
     local _, open = opened()
     U.open = open ~= i and nameOf(route, i)
     U.window.Refresh()
@@ -1139,7 +1215,7 @@ local function drawCard(body, width, y, screen)
     U.head:SetText(title)
     if button then
         local room = width - left - right - (goal and 70 or 0)
-        U.pick.SetText(gold(title))
+        U.pick.SetText(U.Names(gold(title)))
         put(U.pick, math.min(room, U.head:GetStringWidth() + 48), "left")
         if goal then put(U.clear, 64, "left") end
     else U.head:ClearAllPoints(); U.head:SetPoint("TOPLEFT", U.card, "TOPLEFT", left + 4, top - 8) end
@@ -1334,7 +1410,7 @@ end
 
 function U.Minimap()
     local b = U.button
-    if not profile().minimap then if b then b:Hide() end; return end
+    if not profile().minimap then if b then b:Hide(); b.off = true end; return end
     if not b then
         b = CreateFrame("Button", name .. "MinimapButton", Minimap)
         U.button = b
@@ -1354,6 +1430,7 @@ function U.Minimap()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", function()
+            if self:GetParent() ~= Minimap then return end
             local x, y = GetCursorPosition()
             local scale, cx, cy = Minimap:GetEffectiveScale(), Minimap:GetCenter()
             profile().minimapAngle = math.deg(math.atan2(y / scale - cy, x / scale - cx))
@@ -1361,8 +1438,8 @@ function U.Minimap()
         end) end)
         b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     end
-    b:Show()
-    if b:GetParent() ~= Minimap then return end -- in the drawer of another addon, which places it
+    if b.off then b.off = nil; b:Show() end
+    if b:GetParent() ~= Minimap then return end -- in the drawer of another addon, which shows and places it
     local angle, r = math.rad(profile().minimapAngle), Minimap:GetWidth() / 2 + 6
     b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
 end
