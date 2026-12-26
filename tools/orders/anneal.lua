@@ -6,7 +6,7 @@ local ffi = require("ffi")
 local M = dofile("tools/orders/model.lua")
 local side, persona, class, seed, seconds = arg[1], arg[2], arg[3] or "WARRIOR", tonumber(arg[4] or 1), tonumber(arg[5] or 60)
 local from, tele, first = tonumber(arg[6] or 1), arg[7] or "none", arg[8]
-local RUN, EARLY, OWN, ROOM, OVER = 3600, 1.0, 5, 20, 3000
+local RUN, EARLY, OWN, ROOM, OVER = 5400, 1.0, 5, 20, 3000
 local W = M.Load(side, persona, class)
 local C, T, goals = W.C, W.T, W.goals
 local start = M.START[side][from]
@@ -126,7 +126,7 @@ do
     for k = 1, N do order[k] = out[k]; pos[out[k]] = k end
 end
 
--- 5. The price: travel, 3600 for each visit to a dungeon, the mean travel time at the hand-ins, and a fine for a full log.
+-- 5. The price: travel, 5400 for each visit to a dungeon (Runs.lua uses the same), the mean travel time at the hand-ins, and a fine for a full log.
 -- Sums up to each deed are kept, so that a move only looks at the piece it changes.
 local sRoad, sRuns, sEarly, sHand, sLoad, sOver = ffi.new("double[?]", N + 2), ffi.new("int[?]", N + 2), ffi.new("double[?]", N + 2), ffi.new("int[?]", N + 2), ffi.new("int[?]", N + 2), ffi.new("int[?]", N + 2)
 sLoad[0] = OWN

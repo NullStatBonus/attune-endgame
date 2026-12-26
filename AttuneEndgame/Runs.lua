@@ -9,9 +9,11 @@ X.SAME = 0.05 -- travel that differs by less than this share is called the same
 X.RUN = 5400 -- the travel in seconds that one dungeon run less may cost: runs take 45 minutes to 3 hours
 X.GAIN = 900 -- seconds another dungeon has to save before the route changes
 
-local function sum(route)
+X.KEY = 1e6 -- a wing nobody may be able to open comes last
+
+local function sum(route, locked)
     local v = { all = 0, by = {}, secs = route.seconds, over = route.over ~= nil, steps = 0, route = route, names = {} }
-    function v.price() return v.all * X.RUN + v.secs end
+    function v.price() return v.all * X.RUN + v.secs + (v.locked and X.KEY or 0) end
     local seen, last = {}, nil
     for i, stop in ipairs(route.stops) do
         for _, s in ipairs(stop.steps) do if not seen[s.same] then seen[s.same] = true; v.steps = v.steps + 1 end end
@@ -19,7 +21,7 @@ local function sum(route)
             v.all, v.by[stop.key], v.names[stop.key] = v.all + 1, (v.by[stop.key] or 0) + 1, stop.place.name
             -- lack: how many quests are too many for the log there.
             if not v.key and route.log and route.log.max then v.lack = math.max(0, stop.load - route.log.max) end
-            if not v.key then v.key, v.stops, v.name, v.map = stop.key, i - 1, stop.place.name, stop.place.instance.map end
+            if not v.key then v.key, v.stops, v.name, v.map = stop.key, i - 1, stop.place.name, stop.place.instance.map; v.locked = locked and locked[v.key] and locked[v.key].item end
         end
         last = stop.key
     end
@@ -50,7 +52,7 @@ function X.Compare(o, keep)
     end
     local first = play()
     if not first.prepared then return end
-    local base = sum(first)
+    local base = sum(first, o.locked)
     if not base.key then return end
     local places, keys, by, no = {}, {}, { [base.key] = base }, {}
     for _, stop in ipairs(first.stops) do
@@ -62,7 +64,7 @@ function X.Compare(o, keep)
     for _, key in ipairs(keys) do
         for _, full in ipairs({ true, false }) do
             local run = { key = key, full = full }
-            local v = sum(play(run))
+            local v = sum(play(run), o.locked)
             pause()
             v.run = run
             -- It has to begin there, finish as much, and fit the quest log as well.

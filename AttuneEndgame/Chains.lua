@@ -513,6 +513,16 @@ end
 --   inside  belongs to a quest that is done or handed in inside a dungeon or raid, or happens there
 --   leads   is needed by such a step, so it stays when only inside quests are wanted
 function C.Mark(goal)
+    -- A dungeon with wings: the step belongs to one of them.
+    local function wing(place, step, work)
+        local e = place and place.instance
+        if not e or not e.wings or e.of then return place end
+        local W = ns.Wings
+        local key = step.type == "Item" and W.item[step.ref] or (work or step.type == "Work") and W.work[step.ref] or QUEST[step.type] and W.quest[step.ref]
+        for _, w in ipairs(e.wings) do if w.key == key then return { key = "in:" .. w.key, at = w.at, name = w.name, instance = w } end end
+        return place
+    end
+    for _, step in ipairs(goal.order) do step.place, step.spot = wing(step.place, step), wing(step.spot, step, true) end
     local quests = {}
     for _, step in ipairs(goal.order) do
         if QUEST[step.type] and step.ref and (step.group == "dungeon" or step.group == "raid" or step.place and step.place.instance or (ns.Quests[step.ref] or {}).inside) then quests[step.ref] = true end

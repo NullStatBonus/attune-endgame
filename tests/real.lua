@@ -12,10 +12,18 @@ local failed, plans = 0, 0
 local function fail(...) failed = failed + 1; print("FAIL", ...) end
 local starts = { Alliance = { { 0, -4821, -1155 }, { 1, 7940, 2500 }, { 1, -7180, -3780 } }, Horde = { { 1, 1600, -4400 }, { 0, -6650, -2150 }, { 1, 6720, -4640 } } }
 
+-- Each start is played by its own process, unless a single run was asked for. PART: side and number of the start.
+local part = os.getenv("PART")
+if not part and not show then
+    local out, bad = dofile("tests/split.lua")("tests/real.lua", { "Alliance 1", "Alliance 2", "Alliance 3", "Horde 1", "Horde 2", "Horde 3" })
+    for _, text in ipairs(out) do local n, f = text:match("SUM (%d+) (%d+)"); plans, failed = plans + (n or 0), failed + (f or 0) end
+    print(("real chains: %d plans, %d failed"):format(plans, math.max(failed, bad)))
+    os.exit(bad == 0 and failed == 0 and 0 or 1)
+end
 local hours = {} -- the live planner's time for each start, to compare the prepared order with
 for _, mode in ipairs(show and { "live" } or { "live", "prepared" }) do for _, side in ipairs { "Alliance", "Horde" } do
     local order = mode == "prepared" and R.Order(ns.Orders[side].completionist) or nil
-    for n, start in ipairs(starts[side]) do
+    for n, start in ipairs(starts[side]) do if not part or part == side .. " " .. n then
         for _, class in ipairs { ({ "WARRIOR", "MAGE", "DRUID" })[n] } do
             for _, extras in ipairs { n == 3 } do
                 local who = ("%s %s %s start %d%s"):format(mode, side, class, n, extras and " with extras" or "")
@@ -32,6 +40,8 @@ for _, mode in ipairs(show and { "live" } or { "live", "prepared" }) do for _, s
                     local told = {}
                     local done = C.Finished(goals, function(s) return C.GATE[s.type] == true or s.type == "Gold" end)
                     for _, g in ipairs(goals) do for _, s in ipairs(g.order) do
+                        local e = s.place and s.place.instance
+                        if e and e.wings and not e.of then fail(who, ("%s: %s %s has no wing in ns.Wings"):format(g.key, s.type, tostring(s.ref))) end
                         if C.QUEST[s.type] and not (s.place and s.place.at) then fail(who, g.key .. ": quest " .. tostring(s.ref) .. " has no place") end
                     end end
                     local travel, at, visits = T.New { faction = side, known = all }, start, 0
@@ -118,7 +128,8 @@ for _, mode in ipairs(show and { "live" } or { "live", "prepared" }) do for _, s
                 if show then return end
             end
         end
-    end
+    end end
 end end
+if part then print(("SUM %d %d"):format(plans, failed)); os.exit(failed == 0 and 0 or 1) end
 print(("real chains: %d plans, %d failed"):format(plans, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0
+
+- The **wings of Dire Maul** (East, West, North) and the two sides of **Stratholme** (Live, Undead) are runs of their own: on the route, in the Dungeon checklist, and when the next dungeon is compared.
+- The waypoint leads to the door of the right wing.
+- The checklist names the Crescent Key, the Scarlet Key and the Key to the City where they are needed. One in your group is enough.
+- Without the Crescent Key the route goes to Dire Maul East first, where it drops. You can still choose another wing when someone in your group has the key.
+- New prepared orders, made for wings.
+
 ## 0.20.0
 
 - The box with the next dungeon says where to **hand in first**, and how many hand-ins wait until your route passes there later. It shows them right after a dungeon, while the next one is still being worked out.

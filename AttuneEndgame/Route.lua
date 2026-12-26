@@ -330,6 +330,28 @@ function R.Build(o)
     -- The saved order is a preference among actions that are open now.
     -- Rebuild keys from current goals. Never import completion or locations.
     -- early_ids: open quests at hand that are taken before their turn. The first look finds them, the second plans with them.
+    -- o.locked = { [stop key] = { from = stop key, item = key } }: a wing whose key drops in another one. It waits until the route was there,
+    -- as long as there is something to do. The player can still choose it: someone else may have the key.
+    local opener = {}
+    local function barred(p, out, n)
+        local l = o.locked and p.instance and o.locked[p.key]
+        if not l then return false end
+        if opener[l.from] == nil then
+            opener[l.from] = false
+            for _, g in ipairs(o.goals) do
+                local want = not Chains.Complete(g, o.done) and Chains.Wanted(g, o.done) or {}
+                for _, s in ipairs(g.order) do
+                    if want[s.id] and not o.done[s.id] and s.place and s.place.key == l.from and not s.shut and not skipped(s) and not (o.hide and o.hide(s)) then opener[l.from] = true end
+                end
+            end
+        end
+        for i = 1, n or #out do if out[i].key == l.from or out[i].key == p.key then return false end end
+        return opener[l.from]
+    end
+    -- Whether the player is in that dungeon now. o.wing: the wing they went into, when it has some.
+    local function home(p)
+        return o.inside and p.instance and p.instance.map == o.inside and not (o.wing and p.instance.of and p.key ~= o.wing) or false
+    end
     local function prepared(keys, early_ids)
         taken, hidden, held, all = {}, {}, {}, {}
         local slots, rank, count, shared, together, spots = {}, {}, 0, {}, {}, {}
@@ -583,7 +605,7 @@ function R.Build(o)
                     local p, r = s.place, rank[s.id]
                     local a = repeated[s.id]
                     if a then r = a[math.min(a.next, #a)] end
-                    if p and p.at and not (shut[p.key] and not (o.inside and p.instance.map == o.inside)) and not (run and p.instance and p.key ~= run.key and p.instance.map ~= o.inside and not (lead and lead.place.key == p.key)) and not s.shut and s.type ~= "Attune" and not Chains.GATE[s.type]
+                    if p and p.at and not (shut[p.key] and not home(p)) and not (run and p.instance and p.key ~= run.key and not home(p) and not (lead and lead.place.key == p.key)) and not s.shut and s.type ~= "Attune" and not Chains.GATE[s.type]
                         and not skipped(s) and not (o.hide and o.hide(s)) then
                         local need = (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref)
                         local tier = o.pin and g.key == o.pin and 0 or #out == 0 and current == p.key and 1 or 2
@@ -618,9 +640,11 @@ function R.Build(o)
                         -- Nobody leaves a dungeon with something open there: that would be one more run.
                         if p.instance and out[#out] and out[#out].key == p.key and not (need and next(shut)) then tier = tier == 0 and -0.5 or tier == 2 and 1.3 or tier end
                         -- Whoever is inside does what is to do there.
-                        if #out == 0 and o.inside and p.instance and p.instance.map == o.inside and tier > 0.4 then tier = 0.4 end
+                        if #out == 0 and home(p) and tier > 0.4 then tier = 0.4 end
                         -- A goal put first waits as well when its dungeon has no room.
                         if lead and o.pin and not o.inside and next(shut) and s.same == lead.same and p.key == lead.place.key then tier = -1 end
+                        if (tier >= 1 or tier == 0) and not (run and p.key == run.key) and barred(p, out) then tier = tier == 0 and 0.2 or 4
+                        elseif tier == 0 and #out == 0 and o.wing and home(p) then tier = -0.1 end
                         local group = together[s.id]
                         if group and #group > 1 and tier == 2 then
                             for _, other in ipairs(group) do
@@ -649,7 +673,7 @@ function R.Build(o)
             local p, places = best and best.place, nil
             if room and p and p.instance and not (out[#out] and out[#out].key == p.key) then places = entry(done, p.key) end
             if not clearing and due and best and priority >= 2 and due < first then clearing = true
-            elseif places and load + places > room and p.instance.map ~= o.inside and not force and not (let[p.key] and let[p.key] <= load) then
+            elseif places and load + places > room and not home(p) and not force and not (let[p.key] and let[p.key] <= load) then
                 -- Room before the door.
                 shut[p.key], clearing = true, true
                 if not room_for or places > goal_room then goal_room, room_for = places, p end
@@ -792,7 +816,7 @@ function R.Build(o)
                 stop.far = cost
                 if cost < math.huge then
                     stop.wait = early(done, stop)
-                    if stop.wait then cost = cost + R.WAIT end
+                    if stop.wait or barred(stop.place, out) then cost = cost + R.WAIT end
                     if full(load, stop) then cost = cost + R.FULL end
                     if focus and need > room and stop.net > 0 and stop.key ~= focus and stop.far >= R.HERE and not leads(stop, focus) then
                         cost = cost + R.FULL / 2
@@ -866,6 +890,7 @@ function R.Build(o)
             if not serve(done, order[i]) then return end
             pause()
             if i > 1 and order[i].turn < order[i - 1].turn and not order[i].leaps then return end
+            if o.locked and barred(order[i].place, order, i - 1) then return end
             if full(load, order[i]) then late = late + R.FULL end
             load = load + order[i].net
             o.travel.Go(at, order[i].place.at, state)

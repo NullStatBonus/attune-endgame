@@ -112,7 +112,7 @@ end
 -- { [dungeon] = { seconds, how many runs } }
 function E.Runs()
     local out = {}
-    for _, e in ipairs(ns.Instances) do
+    for _, e in ipairs(ns.Runnable) do
         local list = times("runs")[e.key]
         if list and #list > 0 then out[e.key] = { N.Value(list, (e.minutes or 60) * 60) } end
     end
@@ -206,12 +206,30 @@ local function asker(db)
     end
 end
 
+-- The wing the player is in, by the door they took. nil elsewhere, and when nobody saw them at a door.
+E.DOOR = 150
+function E.Wing()
+    local map, key = A.instance(), char().wing
+    for _, e in ipairs(map and key and ns.Runnable or {}) do if e.key == key and e.map == map then return e end end
+end
+local function door()
+    local map, near, far = A.instance(), nil, E.DOOR
+    if not map then char().wing = nil; return end
+    -- E.seen: the last look outside, also in a fight. E.last can be older.
+    for _, e in ipairs(E.seen and ns.Runnable or {}) do
+        local d = e.of and e.map == map and ns.Travel.Distance(E.seen, e.at)
+        if d and d < far then near, far = e, d end
+    end
+    if near then char().wing = near.key end
+end
+
 local function start()
     -- In the air the way goes on from where the flight lands.
     if A.onTaxi() and E.flying then return E.flying.at end
     local at = A.position()
     if at then E.last = at; return at end
-    local map = A.instance()
+    local map, wing = A.instance(), E.Wing()
+    if wing then return wing.at end
     for _, e in ipairs(ns.Instances) do
         if map and e.map == map then return shared().entrances and shared().entrances[map] or e.at or E.last end
     end
@@ -363,6 +381,7 @@ function sign(ask)
     out[#out + 1] = n
     local set = {}
     for key in pairs(ask.skip or {}) do set[#set + 1] = key end
+    for key in pairs(ask.locked or {}) do set[#set + 1] = key end
     table.sort(set)
     return table.concat(out, " ") .. " " .. table.concat(set, " ")
 end
@@ -437,9 +456,10 @@ end
 local function left()
     local map = A.instance()
     if map then
-        if E.inside ~= map and E.active then -- after a reload the first plan has to tell what is done
-            E.inside, E.had = map, {}
-            for _, e in ipairs(ns.Instances) do if e.map == map then E.had[#E.had + 1] = { "in:" .. e.key, tally("in:" .. e.key) } end end
+        local wing = E.Wing()
+        if (E.inside ~= map or E.within ~= wing) and E.active then -- after a reload the first plan has to tell what is done
+            E.inside, E.within, E.had = map, wing, {}
+            for _, e in ipairs(ns.Runnable) do if e.map == map and (not wing or e == wing) then E.had[#E.had + 1] = { "in:" .. e.key, tally("in:" .. e.key) } end end
         end
     elseif E.inside and not A.dead() then
         for _, had in ipairs(E.had) do
@@ -497,7 +517,7 @@ local function plan(why)
     E.fresh = nil
     local ask = { goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
         budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), run = not char().pin and char().lead or nil,
-        travel = network(), runs = E.Runs(), log = A.questLog(), clearing = not fresh and E.route and E.route.clearing or nil, onQuest = A.onQuest, inside = A.instance(), hide = hide(),
+        travel = network(), runs = E.Runs(), log = A.questLog(), clearing = not fresh and E.route and E.route.clearing or nil, onQuest = A.onQuest, inside = A.instance(), wing = E.Wing() and "in:" .. E.Wing().key or nil, locked = ns.Locked(function(item) return (A.inBags(item) or 0) > 0 end), hide = hide(),
         pause = pause }
     local route = ns.Route.Build(ask)
     ask.sign = sign(ask)
@@ -606,7 +626,7 @@ local TALK = { ["Pick Up"] = true, ["Turn In"] = true }
 local function ran(run)
     if run.began < (shared().cleared or 0) then return end
     local tally, keys = {}, {}
-    for _, e in ipairs(ns.Instances) do if e.map == run.map then keys[#keys + 1] = e.key end end
+    for _, e in ipairs(ns.Runnable) do if e.map == run.map then keys[#keys + 1] = e.key end end
     for id, key in pairs(run.steps or {}) do
         local t = tally[key] or { 0, 0 }
         tally[key] = t
@@ -661,7 +681,7 @@ function E.Tick()
     A.after(E.TICK, E.Tick)
     learnInn()
     local gone, here = math.min(A.now() - (E.ticked or A.now()), 2 * E.TICK), A.position()
-    E.ticked = A.now()
+    E.ticked, E.seen = A.now(), here or E.seen
     watchRun(); left()
     if A.onTaxi() then E.spot = nil; takeOff(); E.landing = true; return end
     E.flying = nil
@@ -768,6 +788,7 @@ function E.Forget()
 end
 function E.Entered()
     local map = A.instance()
+    door()
     -- The last place outside is the entrance. Learn it once for places the client's data leaves blank.
     if map and E.last then
         for _, e in ipairs(ns.Instances) do
@@ -849,7 +870,7 @@ E.events = {
     -- The game loads item names when they are first asked for.
     GET_ITEM_INFO_RECEIVED = function(_, item)
         local named = ns.Goods[item]
-        for _, e in ipairs(ns.Instances) do named = named or e.pass and e.pass.item == item end
+        for _, e in ipairs(ns.Runnable) do named = named or e.pass and e.pass.item == item end
         if named then ns.UI.Refresh() end
     end,
     BAG_UPDATE_DELAYED = function() E.Soon(); E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,

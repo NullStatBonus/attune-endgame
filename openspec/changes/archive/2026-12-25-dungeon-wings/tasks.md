@@ -1,0 +1,5 @@
+- [x] Entrances and keys of the wings
+- [x] Every step gets its wing
+- [x] Route, checklist and comparison use wings
+- [x] New prepared orders
+- [x] Tests and guardrail
