@@ -159,3 +159,47 @@ ct.test("dungeon runs and trips are measured and used", { failOnError = true }, 
     ctx.eq(ctx.ns.db.char.run, nil)
     ctx.eq(#ctx.ns.Words.Times(), 0) -- a run from before the times were cleared
 end)
+
+ct.test("the pace of finished rides is saved, and later travel times use it", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx, STEPPES)
+    local E, plan, retime = ns.Engine, ns.Engine.Refresh, ns.Engine.Retime
+    local far = { STEPPES[1], STEPPES[2] + 200, STEPPES[3] }
+    local function road()
+        local secs = 0
+        for _, leg in ipairs(E.net.Legs(STEPPES, far, "x")) do ctx.eq(leg.kind, "walk"); secs = secs + leg.secs end
+        return secs
+    end
+    -- A ride to the flight master, estimated at a minute. Most of it is filled in, real ticks add the rest.
+    local spot = 0
+    local function ride(took)
+        E.moved = 1000
+        E.trip = { key = "x", now = 1, since = 0, steps = {}, legs = { { kind = "walk", name = "Flight master", to = "fly", secs = 60, at = STEPPES }, { kind = "fly", name = "Far", secs = 200, at = far } } }
+        E.leg = { trip = E.trip, now = 1, walk = true, secs = 60, moved = E.moved - took + 5 }
+        spot = spot + 40
+        world.at = { STEPPES[1], STEPPES[2] + spot, STEPPES[3] }; ctx.advance(5)
+        ctx.fire("TAXIMAP_OPENED", 0)
+        ctx.eq(E.trip.now, 2, "the walk is over")
+    end
+    local before = road()
+    ctx.eq(E.Roads(), 1)
+    E.Refresh = function() end; E.Retime = function() end
+    for i = 1, 3 do
+        ride(90)
+        local paces = ns.db.global.times.pace.walk
+        ctx.eq(#paces, i); ctx.ok(math.abs(paces[i] - 1.5) < 0.1, tostring(paces[i]))
+    end
+    ride(600)
+    ctx.eq(#ns.db.global.times.pace.walk, 3, "a detour does not count")
+    E.Refresh, E.Retime = plan, retime
+    world.at = STEPPES; E.trip, E.leg = nil, nil
+    E.Refresh("test"); ctx.advance(3)
+    local roads = E.Roads()
+    ctx.ok(math.abs(roads - 1.5) < 0.11, tostring(roads))
+    ctx.ok(math.abs(road() / before - roads) < 0.01, before .. " to " .. road())
+    ctx.ok(table.concat(ns.Words.Times(), " "):find("rides measured: 3", 1, true), "said in words")
+    -- The next ride is compared with the estimate from before, so that a pace is not learned twice.
+    local leg = E.trip.legs[E.trip.now]
+    ctx.ok(E.leg.walk and math.abs(E.leg.secs * roads - leg.secs) < 0.01, E.leg.secs .. " of " .. leg.secs)
+    ctx.reload()
+    ctx.eq(ctx.ns.Engine.Roads(), roads, "kept after a reload")
+end)
