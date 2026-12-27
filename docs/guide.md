@@ -66,6 +66,8 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 
 ## Travel and flight points
 
+On foot and mounted, the way between two zones leads through their crossings, and the distances between crossings, flight masters and docks are measured along the roads. Inside a zone the addon takes a straight line and the usual bends of the roads there, so a cliff in the middle of a zone can still make a ride longer than estimated. Stonewrought Pass is left out, because it needs a key.
+
 The planner compares walking or riding at your character's speed, discovered flight paths, boats, zeppelins, the Deeprun Tram, and teleports. Only transport your faction can use is considered.
 
 - **Flight points.** At level 60 the addon counts all flight points on a continent as known until you open a flight map there. From then on it uses the ones you really have. Below level 60, no flights are planned until you open a flight map.

@@ -10,7 +10,7 @@ rm -rf $DIR; mkdir -p $DIR/start $DIR/try $DIR/best
 # The shipped orders are the first start, the live planner's route is the other.
 luajit -e '
     local ns = {}
-    for _, f in ipairs { "Data/Travel", "Data/Orders", "Travel", "Chains", "Route" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
+    for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Orders", "Travel", "Chains", "Route" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
     for side, list in pairs(ns.Orders) do for persona, text in pairs(list) do
         local f = assert(io.open(("%s/start/%s.%s.lua"):format(os.getenv("DIR"), persona, side), "w"))
         f:write("return { order = {\n")

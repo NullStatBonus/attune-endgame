@@ -10,7 +10,7 @@ M.WHO = {
 M.START = { Alliance = { { 0, -4821, -1155 }, { 1, 7940, 2500 }, { 1, -7180, -3780 } }, Horde = { { 1, 1600, -4400 }, { 0, -6650, -2150 }, { 1, 6720, -4640 } } }
 function M.Load(side, persona, class, route)
     local ns = {}
-    for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
+    for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Travel", "Chains" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
     assert(loadfile(route or "AttuneEndgame/Route.lua"))("AttuneEndgame", ns)
     local real, T, C = dofile("build/real.lua"), ns.Travel, ns.Chains
     local words = setmetatable({}, { __index = function(_, k) return k end })

@@ -51,41 +51,91 @@ function T.Inn(name, faction)
     return near
 end
 
--- Ground that cannot be reached on foot from the rest of its continent.
-function T.Region(p)
+-- The zone a point lies in: what one can cross without a gate, a pass or a bridge. Cities belong to the zone around them.
+-- Three places are zones of their own: Sardor Isle, the village below Teldrassil and the inside of Blackrock Mountain.
+function T.Zone(p)
     if p[1] == 1 then
-        if p[2] > 8350 and p[3] > 300 then return "teldrassil" end
+        if p[2] > 8350 and p[3] > 300 then return p[2] < T.TREE and "village" or 1438 end
         if p[2] < -3900 and p[2] > -4900 and p[3] > 2900 then return "sardor" end
-        -- Mountains close Mount Hyjal off. The only road leads through Darkwhisper Gorge.
-        if p[2] > 4000 and p[2] < 5750 and p[3] < -1750 and p[3] > (p[2] < 5200 and -3950 or -4200) then return "hyjal" end
-        -- Winterspring: on foot only through the tunnel of Timbermaw Hold.
-        if p[2] > (p[3] > -5000 and 4200 or 5400) and p[3] < (p[2] > 7100 and -3400 or -2240) then return "winterspring" end
-    end
-    -- The east of Riverglades, with its port and both keeps. Hills close it off: see T.GATES.
-    if p[1] == 0 and p[2] > -9700 and p[2] < -6467 and p[3] < -4600 then return "riverglades" end
-    -- The south of the Eastern Kingdoms and the rest meet only inside Blackrock Mountain.
-    if p[1] == 0 then
-        if p[2] > -7750 and p[2] < -7150 and p[3] > -1350 and p[3] < -900 then return "blackrock" end
-        -- Mountains also close the Burning Steppes off from Elwynn Forest and Redridge, but for one pass.
-        if p[2] < -7400 and p[2] > -8671 and p[3] < -267 and p[3] > -3200 then return "steppes" end
-        if p[2] < (p[3] < -3200 and -7550 or -7400) then return "south" end -- the Badlands reach further south than the Burning Steppes reach north
-    end
-    return p[1]
+    elseif p[1] == 0 and p[2] > -7750 and p[2] < -7150 and p[3] > -1350 and p[3] < -900 then return "blackrock" end
+    local g = ns.Walks.grid[p[1]]
+    if not g then return end
+    -- The map runs from north to south and from west to east, the world the other way round.
+    local row = math.max(1, math.min(g.n, math.floor((g[3] - p[2]) / (g[3] - g[1]) * g.n) + 1))
+    local col = math.max(1, math.min(g.n, math.floor((g[4] - p[3]) / (g[4] - g[2]) * g.n) + 1))
+    local list = g[row + 4] -- the first four are the bounds
+    for i = 1, #list, 2 do if col <= list[i] then return list[i + 1] end end
 end
--- Where one can walk from one region to another: map, x, y and both regions.
--- The roads of Riverglades to Redridge and to the Badlands, the mouths of Blackrock Mountain, and the pass from Redridge to the Burning Steppes.
-T.GATES = {
-    { 2548, 0.157, 0.692, "riverglades", "south" }, { 2548, 0.321, 0.299, "riverglades", 0 },
-    { 1452, 0.510, 0.840, "hyjal", "winterspring" }, -- Darkwhisper Gorge
-    { 1452, 0.275, 0.345, "winterspring", 1 }, -- Timbermaw Hold
-    { 1427, 0.349, 0.839, "blackrock", 0 }, { 1428, 0.291, 0.380, "blackrock", "steppes" },
-    { 1433, 0.413, 0.065, "steppes", "south" }, -- position checked against Mapzeroth, captured on both sides
-}
 
 function T.Distance(a, b)
     if a[1] ~= b[1] then return INF end
     local dx, dy = a[2] - b[2], a[3] - b[3]
     return math.sqrt(dx * dx + dy * dy)
+end
+
+-- Yards on foot from a to b. Inside a zone it is a straight line and the usual bends, between zones it leads through their crossings.
+-- The places in ns.Walks.fixed never move, and their ways were measured along the roads.
+T.NEAR = 200 -- closer than this two points are walked straight to, also over the border of a zone, and a place that was measured counts for what is around it
+T.BESIDE = 60
+local sidesOf, places, spots = nil, nil, setmetatable({}, { __mode = "k" })
+local function index()
+    sidesOf, places = {}, {}
+    for i, side in ipairs(ns.Walks.sides) do for z = 4, #side do
+        sidesOf[side[z]] = sidesOf[side[z]] or {}
+        table.insert(sidesOf[side[z]], i)
+    end end
+    for key, ways in pairs(ns.Walks.fixed) do
+        local c, x, y = key:match("(%-?%d+):(%-?%d+):(%-?%d+)")
+        places[#places + 1] = { tonumber(c), tonumber(x), tonumber(y), key = key, ways = ways }
+    end
+    table.sort(places, function(a, b) return a.key < b.key end)
+end
+local function spot(p)
+    local s = spots[p]
+    if s then return s end
+    if not places then index() end
+    local W, zone = ns.Walks, T.Zone(p)
+    local near, off = nil, T.NEAR
+    for _, place in ipairs(places) do
+        local d = T.Distance(p, place)
+        -- The map of zones is coarse, so right next to a place its own zone counts. Further away the point must lie in the same one.
+        if d < off and (T.Zone(place) == zone or type(zone) == "number" and (place.ways.zone == zone or d < T.BESIDE)) then near, off = place, d end
+    end
+    if near and type(zone) == "number" then zone = near.ways.zone end
+    s = { zone = zone, near = near, off = near and off or 0, bend = W.bends[zone] or T.WIND, sides = sidesOf[zone] or {}, own = {}, far = {} }
+    for _, i in ipairs(s.sides) do
+        local known = near and near.ways[i]
+        s.own[i] = known and (known < 0 and INF or known + off) or T.Distance(p, W.sides[i]) * s.bend
+    end
+    for j, side in ipairs(W.sides) do
+        local best = INF
+        for _, i in ipairs(side[1] == p[1] and s.sides or {}) do
+            local yards = i == j and 0 or i > j and W.far[i][j] or W.far[j][i]
+            if yards >= 0 and s.own[i] + yards < best then best = s.own[i] + yards end
+        end
+        s.far[j] = best
+    end
+    spots[p] = s
+    return s
+end
+function T.Walk(a, b)
+    if a[1] ~= b[1] then return INF end
+    local from, to, best = spot(a), spot(b), INF
+    if from.zone == to.zone then
+        local known = from.near and to.near and from.near ~= to.near and from.near.ways[to.near.key]
+        if known and known >= 0 and (from.off + to.off == 0 or T.Distance(a, b) >= T.NEAR) then return known + from.off + to.off end
+        best = known and INF or T.Distance(a, b) * from.bend
+    elseif from.zone == "village" and to.zone == 1438 or from.zone == 1438 and to.zone == "village" then
+        -- Rut'theran Village lies below the tree: a portal leads up to Darnassus.
+        local low, high = from.zone == "village" and a or b, from.zone == "village" and b or a
+        return (T.Distance(low, T.PORTAL[1]) + T.Distance(T.PORTAL[2], high)) * T.WIND
+    end
+    -- Two zones that nothing joins stay apart, however close they are.
+    if type(from.zone) == "number" and type(to.zone) == "number" and T.Distance(a, b) < T.NEAR and (from.zone == to.zone or from.sides[1] and to.sides[1]) then
+        return T.Distance(a, b) * T.WIND
+    end
+    for _, i in ipairs(to.sides) do best = math.min(best, from.far[i] + to.own[i]) end
+    return best
 end
 
 -- Map position (0-1) to world and back, from the client's own zone rectangles.
@@ -172,41 +222,13 @@ function T.New(o)
     local speed = (o.speed or 11.2) / (o.roads or 1)
     local nodes, edges, taxi = {}, {}, {}
 
-    local gates = {}
-    for i, g in ipairs(T.GATES) do gates[i] = T.ToWorld(g[1], g[2], g[3]); gates[i].to = { [g[4]] = true, [g[5]] = true }; gates[i].by = {} end
-    -- Yards from gate to gate, through one region or several.
-    for i, a in ipairs(gates) do for j, b in ipairs(gates) do
-        local meet = i == j
-        for r in pairs(a.to) do meet = meet or b.to[r] end
-        a.by[j] = meet and T.Distance(a, b) or INF
-    end end
-    for k in ipairs(gates) do for _, a in ipairs(gates) do for j in ipairs(gates) do a.by[j] = math.min(a.by[j], a.by[k] + gates[k].by[j]) end end end
-
     local function add(at, name, kind)
-        nodes[#nodes + 1] = { at[1], at[2], at[3], name = name, kind = kind, region = T.Region(at) }
+        nodes[#nodes + 1] = { at[1], at[2], at[3], name = name, kind = kind }
         edges[#nodes] = {}
         return #nodes
     end
     local function link(a, b, kind, secs) edges[a][#edges[a] + 1] = { b, secs, kind } end
-    local function walk(a, b)
-        local from, to = a.region or T.Region(a), b.region or T.Region(b)
-        if from == to then
-            -- Rut'theran Village lies below the tree: a portal leads up to Darnassus.
-            if from == "teldrassil" and (a[2] < T.TREE) ~= (b[2] < T.TREE) then
-                local low, high = a[2] < T.TREE and a or b, a[2] < T.TREE and b or a
-                return (T.Distance(low, T.PORTAL[1]) + T.Distance(T.PORTAL[2], high)) * T.WIND / speed
-            end
-            return T.Distance(a, b) * T.WIND / speed
-        end
-        if a[1] ~= b[1] then return INF end
-        local best = INF
-        for _, g in ipairs(gates) do
-            for j, h in ipairs(g.to[from] and gates or {}) do
-                if h.to[to] then best = math.min(best, T.Distance(a, g) + g.by[j] + T.Distance(h, b)) end
-            end
-        end
-        return best * T.WIND / speed
-    end
+    local function walk(a, b) return T.Walk(a, b) / speed end
 
     local D = ns.TravelData
     for id, n in pairs(D.nodes) do
@@ -238,6 +260,21 @@ function T.New(o)
     -- The planner lends its pause, for its own coroutine only. Windows ask for times too, and must not yield.
     function self.Slice(pause) self.pause, self.owner = pause, coroutine.running() end
 
+    -- The first look at a place costs the most, so long rows of places pause on the way.
+    local function breathe(i) if i % 5 == 0 and self.pause and coroutine.running() == self.owner then self.pause() end end
+
+    -- Seconds on foot from node to node. They never change, so they are worked out once.
+    local between = {}
+    local function hop(i, j)
+        local row = between[i]
+        if not row then
+            row = {}
+            for k, n in ipairs(nodes) do row[k] = walk(nodes[i], n); breathe(k) end
+            between[i] = row
+        end
+        return row[j]
+    end
+
     -- Shortest times from a point to every node. Kept per point table, so later plans reuse them.
     local vectors = setmetatable({}, { __mode = "k" })
     local function vector(p)
@@ -246,7 +283,10 @@ function T.New(o)
         v = { dist = {}, prev = {}, kind = {},
             best = setmetatable({}, { __mode = "k" }), last = setmetatable({}, { __mode = "k" }) }
         local closed = {}
-        for i, n in ipairs(nodes) do v.dist[i], v.kind[i] = walk(p, n), "walk" end
+        for i, n in ipairs(nodes) do
+            v.dist[i], v.kind[i] = walk(p, n), "walk"
+            breathe(i)
+        end
         while true do
             local at, low = nil, INF
             for i = 1, #nodes do
@@ -259,8 +299,8 @@ function T.New(o)
                 if low + secs < v.dist[to] then v.dist[to], v.prev[to], v.kind[to] = low + secs, at, kind end
             end
             for _, e in ipairs(edges[at]) do relax(e[1], e[2], e[3]) end
-            for i, n in ipairs(nodes) do
-                if not closed[i] then relax(i, walk(nodes[at], n), "walk") end
+            for i in ipairs(nodes) do
+                if not closed[i] then relax(i, hop(at, i), "walk") end
             end
         end
         vectors[p] = v

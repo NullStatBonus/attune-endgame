@@ -121,7 +121,7 @@ end
 -- How long the roads are: 1.2 takes a fifth longer than estimated. In steps, so that one ride does not plan everything anew.
 -- Flights and boats are not measured: they always take the same time, and the game's own data tells it.
 function E.Roads()
-    local value, count = N.Value(times("pace").walk, 1)
+    local value, count = N.Value(times("pace").ride, 1)
     return math.floor(value * 20 + 0.5) / 20, count
 end
 function E.ForgetTimes()
@@ -140,7 +140,8 @@ local function measure()
             local secs = (E.moved or 0) - was.moved
             local pace = was.walk and N.Pace(secs, was.secs)
             if was.walk then log("ride: took %d s, estimated %d s%s", secs, was.secs, pace and "" or ", not counted") end
-            if pace then times("pace").walk = N.Add(times("pace").walk or {}, pace) end
+            -- "walk" held the paces from before 0.26.0, which were measured against rides over mountains.
+            if pace then local all = times("pace"); all.walk, all.ride = nil, N.Add(all.ride or {}, pace) end
         end
         if trip.now == was.now then return end
     end

@@ -1,7 +1,7 @@
 -- luajit tests/run.lua: the plain Lua modules, no game needed.
 local dir = "AttuneEndgame/"
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", "Route", "Runs", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", "Route", "Runs", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
 local fix = dofile("tests/fixture.lua")
 local T, C, R = ns.Travel, ns.Chains, ns.Route
 local passed, failed = 0, 0
@@ -128,7 +128,8 @@ test("Theramore to the Blasted Lands goes by Booty Bay, not Gadgetzan", function
         local names = {}
         for i, l in ipairs(T.New { faction = "Alliance", known = known }.Legs(from, to, "goal")) do names[i] = l.name end
         local text = table.concat(names, ", ")
-        assert(text:find("Booty Bay") and not text:find("Powderfuse"), text)
+        -- Without a flight point in the Eastern Kingdoms the measured walk from Powderfuse Port is the shorter one.
+        assert(text:find("Booty Bay") or known == kalimdor and text:find("Powderfuse"), text)
     end
 end)
 test("known flight points beat walking and join into one flight", function()
@@ -285,15 +286,15 @@ test("the only way on foot between north and south is through Blackrock Mountain
     local function by(to) for _, leg in ipairs(fly.Legs(T.ToWorld(1455, 0.5, 0.5), to, "there", fly.State())) do if leg.kind == "fly" then return leg.name end end end
     assert(by(tinkee):find("Morgan's Vigil", 1, true), by(tinkee)); assert(by(T.ToWorld(1427, 0.39, 0.39)):find("Thorium Point", 1, true))
     -- Riverglades has a road to the Badlands in the north and one to Redridge in the south.
-    eq(T.Region({ 0, -7420, -3449 }), 0); eq(T.Region({ 0, -9200, -2200 }), "south"); eq(T.Region(vigil), "steppes"); eq(T.Region(thorium), 0)
+    eq(T.Zone({ 0, -7000, -3449 }), 1418); eq(T.Zone({ 0, -9200, -2200 }), 1433); eq(T.Zone(vigil), 1428); eq(T.Zone(thorium), 1427)
     -- The dungeons inside can be reached from both sides.
     for _, from in ipairs { thorium, vigil } do assert(foot.Cost(from, { 0, -7523, -1233 }, foot.State()) < math.huge) end
 end)
 test("nobody rides over the mountains from Stormwind to the Burning Steppes", function()
     local n, brd = ns.TravelData.nodes, { 0, -7178, -929 }
     local stormwind, vigil, lakeshire, darkshire = n[2], n[71], n[5], n[12]
-    eq(T.Region(stormwind), "south"); eq(T.Region(lakeshire), "south"); eq(T.Region(darkshire), "south"); eq(T.Region(n[70]), "steppes")
-    eq(T.Region(T.ToWorld(1429, 0.48, 0.42)), "south", "Northshire")
+    eq(T.Zone(stormwind), 1429, "a city belongs to the zone around it"); eq(T.Zone(lakeshire), 1433); eq(T.Zone(darkshire), 1431); eq(T.Zone(n[70]), 1428)
+    eq(T.Zone(T.ToWorld(1429, 0.48, 0.42)), 1429, "Northshire")
     local fly = T.New { faction = "Alliance", known = { [2] = true, [71] = true, [5] = true, [74] = true, [6] = true } }
     local legs = fly.Legs(stormwind, brd, "there", fly.State())
     eq(legs[1].kind, "fly"); assert(#legs == 2 and legs[2].secs < 300, "then a short ride")
@@ -301,6 +302,88 @@ test("nobody rides over the mountains from Stormwind to the Burning Steppes", fu
     local foot = T.New { faction = "Alliance", known = {} }
     assert(foot.Cost(stormwind, brd, foot.State()) > 1.3 * T.Distance(stormwind, brd) * T.WIND / 11.2, "round through Redridge")
     assert(foot.Cost(lakeshire, vigil, foot.State()) < 2 * T.Distance(lakeshire, vigil) * T.WIND / 11.2, "the pass is near Lakeshire")
+end)
+-- Known ways on foot: from, to, the crossings on the way, and the least and most yards.
+local WAYS = {
+    { 2, 71, "Stormwind to Morgan's Vigil", { "elwynn_forest_to_redridge", "redridge_mountains_to_burning" }, 4500, 6000 },
+    { 6, 74, "Ironforge to Thorium Point", { "dun_morogh_to_loch", "loch_modan_to_badlands", "badlands_to_searing" }, 6500, 9000 },
+    { 74, 70, "Thorium Point to Flame Crest", { "searing_gorge_to_burning" }, 3300, 5000 },
+    { 7, 6, "Menethil to Ironforge", { "wetlands_to_loch", "loch_modan_to_dun" }, 6500, 9000 },
+    { 16, 7, "Refuge Pointe to Menethil", { "arathi_highlands_to_wetlands" }, 3500, 5000 },
+    { 65, 52, "Talonbranch Glade to Everlook", { "felwood_to_winterspring" }, 3000, 5000 },
+    { 52, 3242, "Everlook to Tainted Foothills", { "winterspring_to_mount_hyjal" }, 4000, 6000 },
+    { 5, 3276, "Lakeshire to Farholde Keep", { "redridge_mountains_to_riverglades" }, 3500, 5500 },
+    { 28, 64, "Astranaar to Talrendis Post", { "ashenvale_to_azshara" }, 4000, 6500 },
+    { 26, 65, "Auberdine to Talonbranch Glade", { "darkshore_to_ashenvale", "ashenvale_to_felwood" }, 9000, 14500 },
+}
+test("ways on foot lead through the crossings of the zones", function()
+    local n, names = ns.TravelData.nodes, {}
+    for line in io.lines(dir .. "Data/Walks.lua") do
+        local i, name = line:match("^    { .- }, %-%- (%d+) (%S+)$")
+        if i then names[tonumber(i)] = name end
+    end
+    for _, w in ipairs(WAYS) do
+        local a, b, at = n[w[1]], n[w[2]], 0
+        local yards = T.Walk(a, b)
+        assert(yards >= w[5] and yards <= w[6], w[3] .. ": " .. yards)
+        assert(math.abs(yards - T.Walk(b, a)) < 2, w[3] .. " and back")
+        for _, part in ipairs(w[4]) do
+            local on
+            for i, name in pairs(names) do
+                local side = ns.Walks.sides[i]
+                if name:find(part, 1, true) and T.Walk(a, side) + T.Walk(side, b) < yards * 1.12 + 60 then on = true end
+            end
+            assert(on, w[3] .. " misses " .. part)
+        end
+    end
+end)
+test("the walking data is whole", function()
+    local W, n = ns.Walks, ns.TravelData.nodes
+    for i, side in ipairs(W.sides) do
+        assert(W.bends[side[4]] or side[4] == 1430 or side[4] == 1419, "no bends for zone " .. side[4]); eq(#W.far[i], i - 1)
+        for j = 1, i - 1 do assert(W.sides[j][1] ~= side[1] or W.far[i][j] >= 0, "no way between crossings " .. i .. " and " .. j) end
+        local zone = T.Zone(side)
+        local other = false
+        for _, s in ipairs(W.sides) do other = other or s[4] == zone and T.Distance(s, side) < 620 end
+        -- 95 and 96: where the Hinterlands, Hillsbrad and Alterac meet. The map of zones is too coarse there.
+        assert(zone == side[4] or zone == "blackrock" or other or i == 95 or i == 96, "crossing " .. i .. " lies in zone " .. tostring(zone))
+    end
+    for key, ways in pairs(W.fixed) do
+        local c, x, y = key:match("(%-?%d+):(%-?%d+):(%-?%d+)")
+        for to, yards in pairs(ways) do if to ~= "zone" and yards >= 0 then
+            local b = W.sides[to]
+            if not b then local c2, x2, y2 = to:match("(%-?%d+):(%-?%d+):(%-?%d+)"); b = { tonumber(c2), tonumber(x2), tonumber(y2) } end
+            assert(yards >= T.Distance({ tonumber(c), tonumber(x), tonumber(y) }, b), key .. " to " .. to .. " is shorter than a straight line")
+        end end
+    end
+    for id, a in pairs(n) do
+        assert(W.fixed[("%d:%d:%d"):format(a[1], a[2], a[3])], "not measured: " .. a[5])
+        for other, b in pairs(n) do if a[1] == b[1] and other ~= id then
+            local yards = T.Walk(a, b)
+            assert(yards >= T.Distance(a, b) * 0.99, a[5] .. " to " .. b[5] .. " is shorter than a straight line")
+            local island = id == 41 or other == 41 or id == 27 or other == 27
+            assert(island or yards < math.huge, "no way from " .. a[5] .. " to " .. b[5])
+        end end
+    end
+end)
+test("a step to the side changes a ride by no more than that step", function()
+    local n = ns.TravelData.nodes
+    local function moved(p, dx, dy) return { p[1], p[2] + dx, p[3] + dy } end
+    -- The gate of a dungeon in the mountains, a flight master behind a cliff, the landing of the teleport to Ironforge, and the far dock of Menethil.
+    local blackmaw = { 1, 4216, -5229 }
+    for _, s in ipairs { { 0, 1 }, { 1, 0 }, { 0, 60 }, { -60, 0 } } do
+        assert(math.abs(T.Walk(moved(n[559], s[1], s[2]), n[3242]) - T.Walk(n[559], n[3242])) < 65, "Summit of Eternity")
+        assert(math.abs(T.Walk(moved(blackmaw, s[1], s[2]), n[44]) - T.Walk(blackmaw, n[44])) < 65, "Blackmaw Hold")
+    end
+    assert(T.Walk({ 0, -4613, -915 }, n[6]) < 700, "the teleport lands in Ironforge")
+    eq(T.Zone({ 0, -4613, -915 }), 1426)
+    for _, t in ipairs(ns.TravelData.transports) do for _, d in ipairs(t.docks) do
+        if d[4] == "Menethil Harbor" then assert(T.Walk(d, n[8]) < 9000, "out of Menethil Harbor") end
+    end end
+    assert(T.Walk({ 1, 8400, 320 }, { 1, 8400, 280 }) == math.huge or T.Zone({ 1, 8400, 280 }) == 1438, "nobody walks off Teldrassil")
+    assert(T.Walk({ 0, -4831, -1242 }, { 0, -4831, -1243 }) < 5, "between the tram and the flight master of Ironforge")
+    assert(math.abs(T.Walk({ 1, -814, -3955 }, n[23]) - T.Walk({ 1, -814, -3956 }, n[23])) < 5, "Durotar, across the water from Ratchet")
+    eq(ns.Walks.fixed["1:2722:-3881"].zone, 1447, "Talrendis Post is in Azshara")
 end)
 test("a portal leads from Rut'theran Village up to Darnassus", function()
     local foot = T.New { faction = "Alliance", known = {} }
@@ -310,8 +393,8 @@ test("a portal leads from Rut'theran Village up to Darnassus", function()
 end)
 test("nobody rides over the mountains around Mount Hyjal and Winterspring", function()
     local n, foothills, everlook = ns.TravelData.nodes, 3242, 52
-    eq(T.Region(n[559]), "hyjal"); eq(T.Region(n[foothills]), "hyjal"); eq(T.Region(n[everlook]), "winterspring")
-    eq(T.Region(n[65]), 1, "Felwood"); eq(T.Region(n[49]), 1, "Moonglade"); eq(T.Region(n[44]), 1, "Azshara")
+    eq(T.Zone(n[559]), 2482); eq(T.Zone(n[foothills]), 2482); eq(T.Zone(n[everlook]), 1452)
+    eq(T.Zone(n[65]), 1448, "Felwood"); eq(T.Zone(n[49]), 1450, "Moonglade"); eq(T.Zone(n[44]), 1447, "Azshara")
     -- The player stands near the flight master of the foothills and wants to go to the Eastern Kingdoms.
     local fly = T.New { faction = "Alliance", known = { [foothills] = true, [everlook] = true, [65] = true, [26] = true, [27] = true } }
     local legs = fly.Legs({ 1, 4700, -2900 }, n[6], "there", fly.State())

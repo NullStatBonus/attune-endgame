@@ -3,7 +3,7 @@
 -- Prints FAIL lines, then one RESULT line. Exit code 1 when anything failed.
 local file, side, persona, class, from, jump = arg[1], arg[2], arg[3], arg[4] or "WARRIOR", tonumber(arg[5] or 1), arg[6] or "none"
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Travel", "Chains" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Travel", "Chains" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
 assert(loadfile("AttuneEndgame/Route.lua"))("AttuneEndgame", ns)
 local real, Chains, Travel = dofile("build/real.lua"), ns.Chains, ns.Travel
 local fails = 0

@@ -68,4 +68,4 @@ Click the minimap button to show or hide the tracker, right-click it for setting
 
 ## License & notices
 
-Licensed under MIT ([LICENSE](LICENSE)). Quest places come from [MetaForge](https://metaforge.app). See [THIRD_PARTY.md](THIRD_PARTY.md) for third-party notices.
+Licensed under MIT ([LICENSE](LICENSE)). Quest places come from [MetaForge](https://metaforge.app), roads and zone crossings from [Mapzeroth](https://github.com/tr0tsky0/Mapzeroth). See [THIRD_PARTY.md](THIRD_PARTY.md) for third-party notices.
