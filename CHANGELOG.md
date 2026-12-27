@@ -4,7 +4,7 @@
 
 - **Rides follow the real ways.** The addon now knows 56 crossings between zones, among them passes, tunnels and bridges, and the measured distances along the roads between them, the flight masters and the docks. A ride used to be a straight line, also over mountains. Inside a zone, the usual bends of its roads count.
 - Travel times are higher than before, because the old ones were too good. Routes can change.
-- The prepared orders behind **Shortest route** were searched again with the new times.
+- The prepared orders behind **Shortest route** were searched again with the new times. With a nearly full quest log, whole routes of the **Completionist** and the **Dungeon Runner** have about 4% less travel than with the old orders.
 - What the addon had learned about your rides starts again, because it was measured against the old distances. Your dungeon times stay.
 - The ways come from [Mapzeroth](https://github.com/tr0tsky0/Mapzeroth) by tr0tsky, with thanks. You do not need to install it.
 
