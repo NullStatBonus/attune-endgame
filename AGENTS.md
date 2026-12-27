@@ -2,6 +2,7 @@
 
 - Document each piece of work in a GitHub issue, and link its commits.
 - All checks: `make check test plan CT=<checkthat>/tools/ct`. Run them on the test machine, not on the author's computer. `make screens` draws every screen for a visual check.
+- A test in `tests/ct` plays at most 150 simulated seconds (`tests/ct_head.lua`). Test long play in `tests/run.lua`, and fill in the state in the client test.
 - Copy nothing from Attune into this repository, tests included. It has no license. `tests/fixture.lua` is invented data in the same shape.
 - Only `Adapter.lua` and the frame code in `UI.lua` and `Intro.lua` call the game. `Travel`, `Chains`, `Route` and `Runs` stay plain Lua.
 - New files go in both TOC files in the same order. Player text is `L["a whole English sentence"]`.
