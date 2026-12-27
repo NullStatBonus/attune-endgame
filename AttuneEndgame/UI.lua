@@ -231,7 +231,7 @@ function U.Tracker()
     if U.hud then return U.hud end
     local l = lib(17, "NewPanel", "NewControl", "NewCloseButton", "ApplySurface", "FitPosition", "CapturePosition")
     if not l then return end
-    local dress = ns.Dress {}
+    local dress = ns.Dress({}, true)
     local h, surface = l.NewPanel(UIParent, dress.rgb, dress.style)
     U.hud, U.surface = h, surface
     h:SetWidth(300); h:SetFrameStrata("LOW"); h:SetClampedToScreen(true)

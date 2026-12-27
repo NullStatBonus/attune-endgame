@@ -1026,7 +1026,7 @@ ct.test("an update keeps the look that the player chose, once for each profile",
         ns = ctx.ns
         ns.UI.Open("route"); ctx.advance(1)
         near(ns.UI.window.frame:GetScale(), 1.2, what .. " window size"); near(ns.UI.window.surface.fill:GetAlpha(), 0.3, what .. " window background")
-        near(ns.UI.sum:GetAlpha(), 0.5, what .. " window text"); near(ns.UI.hud:GetScale(), 1.2, what .. " tracker size")
+        near(ns.UI.sum:GetAlpha(), 0.5, what .. " window text"); near(ns.Themes().Look().iconOpacity, 0.5, what .. " window icons"); near(ns.UI.hud:GetScale(), 1.2, what .. " tracker size")
         near(ns.UI.surface.fill:GetAlpha(), 0.3, what .. " tracker background")
         ctx.eq(ns.Themes().Selected(), "frostguard", what); ctx.eq(ns.Themes().Joined(), false, what)
         local look = ns.UI.Notices().Look()
@@ -1044,6 +1044,54 @@ ct.test("an update keeps the look that the player chose, once for each profile",
     ctx.reload(); ctx.advance(4); ns = ctx.ns; ns.UI.Open("route"); ctx.advance(1)
     near(ns.UI.window.frame:GetScale(), 1, "reset size"); near(ns.UI.window.surface.fill:GetAlpha(), 1, "reset background")
     ctx.ok(ns.UI.Notices().Look().scale ~= 1.2, "reset notice size"); near(ns.UI.hud:GetScale(), 1.2, "the tracker is not reset")
+end)
+
+ct.test("the Theme tab changes no text of the tracker, only its colors", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.UI.Choose("brd"); ctx.advance(3) -- with its button
+    local function read()
+        local out = {}
+        local function walk(f)
+            for _, r in ipairs({ f:GetRegions() }) do
+                if r.GetTextColor and r:GetText() then out[#out + 1] = ("%s %.2f %.2f"):format(r:GetText(), select(4, r:GetTextColor()) or 1, r:GetAlpha()) end
+            end
+            for _, c in ipairs({ f:GetChildren() }) do walk(c) end
+        end
+        walk(ns.UI.hud)
+        return table.concat(out, "\n")
+    end
+    local before = read()
+    ctx.ok(before:find("Clear", 1, true), before)
+    ctx.ok(ns.Themes().SetLook({ textOpacity = 0.4, iconOpacity = 0.4, opacity = 0.2, scale = 1.5 })); ctx.advance(1)
+    ctx.eq(read(), before)
+    ctx.ok(math.abs(ns.UI.hud:GetScale() - 1) < 0.01 and math.abs(ns.UI.surface.fill:GetAlpha() - 0.8) < 0.01, "nor its size or background")
+    local r1, g1, b1 = ns.UI.hud.title:GetTextColor()
+    ns.Settings.Set("theme", "frostguard"); ctx.advance(2)
+    local r2, g2, b2 = ns.UI.hud.title:GetTextColor()
+    ctx.ok(r1 ~= r2 or g1 ~= g2 or b1 ~= b2, "the colors follow the theme")
+end)
+
+ct.test("the copy window follows the Theme tab, and the confirmation its text and colors", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function find(f, text)
+        for _, r in ipairs({ f:GetRegions() }) do if r.GetText and r.GetTextColor and r:GetText() == text then return r end end
+        for _, c in ipairs({ f:GetChildren() }) do local r = c:IsVisible() and find(c, text); if r then return r end end
+    end
+    ctx.ok(ns.Themes().SetLook({ opacity = 0.3, textOpacity = 0.5, scale = 1.2 })); ctx.advance(1)
+    ns.Report(); ctx.advance(0.5)
+    local title = find(UIParent, "Attune Endgame report"); ctx.ok(title, "the copy window")
+    local f = title:GetParent(); while f:GetParent() ~= UIParent do f = f:GetParent() end
+    ctx.ok(math.abs(f:GetScale() - 1.2) < 0.01, "copy size " .. f:GetScale())
+    ctx.ok(math.abs(f:GetRegions():GetAlpha() - 0.3) < 0.01, "copy background " .. f:GetRegions():GetAlpha())
+    ctx.ok(math.abs(select(4, title:GetTextColor()) - 0.5) < 0.01, "copy text")
+    local r1, g1, b1 = title:GetTextColor()
+    ns.Settings.Set("theme", "frostguard"); ctx.advance(2)
+    local r2, g2, b2 = title:GetTextColor()
+    ctx.ok(r1 ~= r2 or g1 ~= g2 or b1 ~= b2, "copy theme")
+    ns.copy.Close(); ns.AskClear(); ctx.advance(0.5)
+    -- LibThatThat keeps a question at its own size and solid, so that it can always be read.
+    ctx.ok(math.abs(select(4, ns.confirm.total:GetTextColor()) - 0.5) < 0.01, "question text")
+    ctx.ok(math.abs(ns.confirm.frame:GetScale() - 1) < 0.01 and math.abs(ns.confirm.frame:GetRegions():GetAlpha() - 1) < 0.01, "question solid")
 end)
 
 ct.test("the appearance page has the shared tabs, then the tracker", { failOnError = true }, function(ctx)

@@ -1037,6 +1037,7 @@ function lib.NewThemes(o)
         add(theme.id,theme.title,style)
     end
     local themed,covers,waiting,turn=weak(),weak(),false,0
+    local painted -- what applied() got last
     -- With an id, a saved table and a look table, the player can join the theme of all compatible addons.
     local shared=o.id and o.saved and o.look and skin.shared.Join({id=o.id,title=o.addon or o.id,saved=o.saved,
         refresh=function() v.Refresh() end})
@@ -1055,7 +1056,7 @@ function lib.NewThemes(o)
     function v.Selected()
         if not v.Joined() then return ownTheme() end
         local id=shared.Get("theme")
-        return id~=nil and known[id]~=nil and id or "classic"
+        return id~=nil and (known[id]~=nil or skin.themes[id]~=nil) and id or "classic"
     end
     -- all=true reads and changes the look of all compatible addons, false the addon's own one.
     -- Without it, use the one that shows now.
@@ -1071,19 +1072,31 @@ function lib.NewThemes(o)
         if all then look.theme=shared.Get("theme") or "classic" else look.theme=ownTheme() end
         return look
     end
-    function v.SetLook(fields,all)
-        if all==nil then all=v.Joined() end
+    -- Copy the fields that are good. The game can hide a table or a value from addons.
+    local function readLook(fields,clears)
+        local secret=skin.sync.secret
+        if secret(fields) then return nil,"protected" end
         if type(fields)~="table" then return nil,"fields" end
-        local t=mine()
-        if all and not shared then return nil,"shared" end
-        if not all and not t then return nil,"look" end
         local clean={}
         for name,good in pairs(skin.lookFields) do
             local value=fields[name]
-            if value~=nil and value~=false and not good(value) then return nil,name end
+            if secret(value) then return nil,"protected" end
+            if name=="color" and type(value)=="table" then
+                for i=1,3 do if secret(value[i]) then return nil,"protected" end end
+            end
+            if value~=nil and not (clears and value==false) and not good(value) then return nil,name end
             if name=="color" and value then value={value[1],value[2],value[3]} end
             clean[name]=value
         end
+        return clean
+    end
+    function v.SetLook(fields,all)
+        if all==nil then all=v.Joined() end
+        local clean,why=readLook(fields,true)
+        if not clean then return nil,why end
+        local t=mine()
+        if all and not shared then return nil,"shared" end
+        if not all and not t then return nil,"look" end
         if all then return shared.Set(clean) end
         for name,value in pairs(clean) do t[name]=value or nil end
         v.Refresh()
@@ -1094,14 +1107,12 @@ function lib.NewThemes(o)
     function v.Migrate(old)
         local t=mine()
         if not t then return nil,"look" end
-        if old~=nil and type(old)~="table" then return nil,"fields" end
-        for name,good in pairs(skin.lookFields) do
-            if old and old[name]~=nil and not good(old[name]) then return nil,name end
-        end
+        local fields,why={},nil
+        if old~=nil then fields,why=readLook(old) end
+        if not fields then return nil,why end
         if t.migrated then return false,"migrated" end
         t.migrated=true
-        local fields={}
-        for name in pairs(skin.lookFields) do if old and t[name]==nil then fields[name]=old[name] end end
+        for name in pairs(skin.lookFields) do if t[name]~=nil then fields[name]=nil end end
         return v.SetLook(fields,false)
     end
     function v.Join(on)
@@ -1123,16 +1134,18 @@ function lib.NewThemes(o)
         return parts==id.."\n\n\n\n\n" and id or parts
     end
     -- Windows made with this style change with the theme.
-    function v.Style()
+    -- {look=false} leaves out opacity and size, for a panel that has its own settings for them.
+    function v.Style(options)
+        local plain=type(options)=="table" and options.look==false
         local id=v.Selected()
-        local style=skin.copy(known[id] or {})
+        local style=skin.copy(known[id] or skin.themes[id] or {})
         if o.look then
             local look=v.Look()
             if look.color then style.surface,style["surface.panel.fill"]=look.color,look.color end
-            style.look=look
+            style.look=not plain and look or nil
             style=skin.copy(style)
         end
-        skin.themed[style]={id=showing(id),roots=themed,style=v.Style}
+        skin.themed[style]={id=showing(id),roots=themed,style=function() return v.Style(options) end}
         return style
     end
     -- Show the saved theme on every window made with Style(). Lock the open ones while they change.
@@ -1141,7 +1154,8 @@ function lib.NewThemes(o)
         local id,stale=v.Selected(),{}
         local want=showing(id)
         for frame,shown in pairs(themed) do if shown~=want then stale[#stale+1]=frame end end
-        if #stale==0 then return true end
+        -- An addon with a look can have only panels that it draws itself.
+        if #stale==0 and not (o.look and o.applied and painted~=want) then return true end
         for _,frame in ipairs(stale) do
             -- A small change of the look needs no cover, so the player sees it while the slider moves.
             local shown=themed[frame]
@@ -1170,7 +1184,8 @@ function lib.NewThemes(o)
                     if themed[frame]~=nil and themed[frame]~=now then
                         try(function()
                             -- A window that fails tries again with the next choice.
-                            themed[frame],styles[frame]=false,v.Style()
+                            local from=styles[frame] and skin.themed[styles[frame]]
+                            themed[frame],styles[frame]=false,(from and from.style or v.Style)()
                             skin.restyle(frame)
                             skin.fit(frame)
                             if skin.redraw[frame] then skin.redraw[frame]() end
@@ -1179,7 +1194,12 @@ function lib.NewThemes(o)
                     end
                 end
             end)
-            if o.applied and not failed then try(function() o.applied(v.Style()) end) end
+            if o.applied and not failed then
+                try(function()
+                    painted=showing(v.Selected())
+                    o.applied(v.Style())
+                end)
+            end
             if failed then error(failed,0) end
         end)
         return true
@@ -9905,7 +9925,7 @@ end
             end
             if not shared then
                 local function yes() return true end
-                return items(yes,function() return "own" end)
+                return items(yes,function() return tostring(o.look and o.look()) end)
             end
             return gallery.targeted({tr=tr,isOwn=function() return not v.Joined() end,
                 own={title=tr("Use its own theme"),kind="check",look="switch",
@@ -9913,7 +9933,8 @@ end
                     get=function() return not v.Joined() end,set=function(on) return v.Join(not on) end},
                 allText=tr("These settings change every compatible addon that shares this theme."),
                 ownText=tr("These settings change only the windows of this addon."),
-                items=items})
+                -- A color that the player still picks belongs to the profile that was active then.
+                scope=function() return o.look and o.look() end,items=items})
         end)
     end
 end)();
@@ -10779,7 +10800,7 @@ end)();
             values,why=read(old,fields)
             if not values then return nil,why end
             for _,field in ipairs(ownFields) do if values[field[1]]~=nil then styled=true end end
-            placed=not styled or values.point~=nil or values.x~=nil or values.y~=nil
+            placed=values.locked==nil and not styled or values.point~=nil or values.x~=nil or values.y~=nil
             for _,key in ipairs({"point","x","y"}) do
                 if placed and values[key]==nil then return nil,key end
             end
@@ -10791,8 +10812,10 @@ end)();
         -- A choice that the player already made for shared notices wins.
         local free=entry.detached==nil and entry.own==nil
         entry.migrated=true
+        -- Also after an earlier move without a look: in the shared stack the player would not see the look.
+        if free and values then entry.detached=true end
         if first and free and values then
-            entry.detached,entry.locked=true,values.locked or nil
+            entry.locked=values.locked or nil
             if placed then entry.own={point=values.point,x=values.x,y=values.y} end
         end
         if styled then
@@ -11317,6 +11340,7 @@ end)();
     end
     function impl.SetLook(source,fields,all)
         if not source.live then return nil,"released" end
+        if secret(fields) then return nil,"protected" end
         if type(fields)~="table" then return nil,"fields" end
         local clean={}
         for _,field in ipairs(ownFields) do clean[field[1]]=fields[field[1]] end

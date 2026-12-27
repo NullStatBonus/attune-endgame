@@ -31,12 +31,12 @@ function ns.KeepLook()
     if not (S.themes and S.themes.Migrate) then return end
     local h = p().hud
     local function changed(v) return v ~= 100 and v / 100 or nil end
-    S.themes.Migrate({ scale = changed(h.scale), opacity = changed(h.background), textOpacity = changed(h.text) })
+    S.themes.Migrate({ scale = changed(h.scale), opacity = changed(h.background), textOpacity = changed(h.text), iconOpacity = changed(h.text) }) -- the text setting dimmed the icons too
 end
--- Adds the window colors to the options of a window.
-function ns.Dress(options)
+-- Adds the window colors to the options of a window. bare: the colors only, for the tracker, which has its own size and opacity.
+function ns.Dress(options, bare)
     local themes = ns.Themes()
-    if themes then options.style = themes.Style() else options.rgb, options.popupRgb = { 0, 0, 0 }, { 0, 0, 0 } end
+    if themes then options.style = themes.Style(bare and { look = false } or nil) else options.rgb, options.popupRgb = { 0, 0, 0 }, { 0, 0, 0 } end
     return options
 end
 local function apply(what, key)

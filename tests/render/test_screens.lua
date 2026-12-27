@@ -82,4 +82,12 @@ ct.test("screens", {}, function(ctx)
     for _, page in ipairs({ "home", "navigation", "appearance", "advanced", "profiles", "about" }) do ns.OpenSettings(page); ctx.advance(0.2); ctx.capture("settings-" .. page) end
     ns.OpenSettings("appearance"); ctx.advance(0.2)
     for i, tab in ipairs({ "theme", "notices", "tracker" }) do ns.window.tabs.buttons[i]:Click(); ctx.advance(0.3); ctx.capture("settings-appearance-" .. tab) end
+    -- A profile from an older version, with its own theme, size and opacity.
+    local old = ns.db.profile
+    old.theme, old.hud.scale, old.hud.background, old.hud.text = "frostguard", 120, 50, 80
+    for k in pairs(old.look) do old.look[k] = nil end
+    ns.db.global.notices = nil
+    ctx.reload(); ctx.advance(4); ns = ctx.ns
+    ns.OpenSettings("appearance"); ctx.advance(1)
+    for i, tab in ipairs({ "theme", "notices", "tracker" }) do ns.window.tabs.buttons[i]:Click(); ctx.advance(0.3); ctx.capture("settings-existing-" .. tab) end
 end)
