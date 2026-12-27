@@ -78,6 +78,7 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#93 one answer to ready to enter": "a goal is as ready as the checklist of its run",
 	"#32 every open dungeon has an entrance": "every open dungeon with quests has an entrance, and one that is not confirmed says so",
 	"#32 a summon teaches no entrance": "the first visit teaches an entrance that is not confirmed, and a summon does not",
 	"#68 the tracker always shows progress": "the tracker always shows how far the next dungeon is",

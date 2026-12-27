@@ -206,6 +206,12 @@ ct.test("the checklist skips ways not taken and finds quests that goals share", 
     ctx.eq((ns.Words.Ready(route, run)), "Too early for Quest 5: it starts at stop 3")
     ctx.eq((ns.Words.Prep(route, run)), "Too early for Quest 5: it starts at stop 3")
     ctx.eq((select(2, ns.Words.Prep(route, run))), "1 quest not in time")
+    -- The goal says the same as the checklist of its run.
+    local own = run.goals.late
+    run.goals.late = true
+    local head, _, kind = ns.Words.Status(late, route, ns.Words.Progress(late, route))
+    ctx.eq(head, "1 quest not in time"); ctx.eq(kind, "wait")
+    run.goals.late = own
     local plan = ns.Engine.route
     ns.Engine.route = route; route.seconds = 1; ns.UI.Open("sheet"); ns.UI.window.Refresh()
     local rows = shown(ns.UI.lists.sheet.items)
@@ -224,6 +230,40 @@ ct.test("the checklist skips ways not taken and finds quests that goals share", 
     -- A goal that only lists taking a quest still counts it once it is handed in.
     local p = ns.Words.Progress(one, route)
     ctx.eq(p.done, 1); ctx.eq(p.all, 2)
+end)
+
+ct.test("a goal is as ready as the checklist of its run", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local W, E, goal = ns.Words, ns.Engine, nil
+    ns.Adapter.onQuest = function() return true end
+    E.Refresh("test"); ctx.advance(3)
+    for _, g in ipairs(E.goals) do
+        if g.key == "brd" then goal = g end
+        local p = W.Progress(g, E.route)
+        if p.run then ctx.eq(p.ready, select(2, W.Ready(E.route, p.run)) == true, g.key) end
+    end
+    ctx.eq((W.Status(goal, E.route, W.Progress(goal, E.route))), "Ready to enter")
+    -- The run also needs quests of other goals.
+    local ready = W.Ready
+    W.Ready = function() return "Collect 3 more quests before you enter", false, 0, "Collect 3 more", 3, true end
+    local function status(p) p = p or W.Progress(goal, E.route); return table.concat({ W.Status(goal, E.route, p) }, " · ") end
+    ctx.eq(status(), "Collect 3 more · then enter · open")
+    -- One snoozed quest does not hide that others can be collected.
+    local p = W.Progress(goal, E.route); p.slept, p.collect = 1, 1
+    ctx.eq(status(p), "Collect 3 more · then enter · open")
+    ns.db.char.pin = "brd"; ns.UI.Refresh()
+    ctx.ok(ns.UI.hud.state:GetText():find("Collect 3 more quests", 1, true), ns.UI.hud.state:GetText())
+    -- Items are missing too: collecting is not all. What comes too late is named on the tracker.
+    W.Ready = function() return "Collect 3 more quests before you enter", false, 0, "Collect 3 more", 3, false end
+    ctx.eq(status(), "Collect 3 more · Blackrock Depths · open")
+    W.Ready = function() return "Get 1 more item before you enter", false, 0, "1 item to get" end
+    p = W.Progress(goal, E.route); p.slept, p.collect = 1, 1
+    ctx.eq(status(p), "1 item to get · Blackrock Depths · wait")
+    W.Ready = function() return "Too early for Quest 5: it starts at stop 3", false, 0, "1 quest not in time", 0, true end
+    ctx.eq(status(), "1 quest not in time · Blackrock Depths · wait")
+    ns.UI.Refresh()
+    ctx.ok(ns.UI.hud.state:GetText():find("Too early for Quest 5", 1, true), ns.UI.hud.state:GetText())
+    W.Ready = ready
 end)
 
 ct.test("a quest from a drop says kill, loot and use", { failOnError = true }, function(ctx)
