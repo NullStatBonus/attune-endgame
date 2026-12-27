@@ -1507,15 +1507,21 @@ function U.Notices()
     U.KeepToast()
     return notices
 end
--- The old toast never moved, but it had the tracker's size and opacity. Only what the player changed is carried over, once for each profile.
+-- The old toast had one place, and the tracker's size and opacity. When the player changed any of them, all of it is carried over,
+-- once for each profile: a value left out would come from the look of all notices.
 function U.KeepToast()
-    local h, d = profile().hud, ns.DEFAULTS.profile.hud
-    local function changed(key) return h[key] ~= d[key] and h[key] / 100 or nil end
-    local look = { scale = changed("scale"), opacity = changed("background"), textOpacity = changed("text") }
-    notices.Migrate(next(look) and look or nil)
+    local h, d, changed = profile().hud, ns.DEFAULTS.profile.hud, false
+    for _, key in ipairs({ "scale", "background", "text" }) do if h[key] ~= d[key] then changed = true end end
+    notices.Migrate(changed and { point = "TOP", x = 0, y = -150, scale = h.scale / 100, opacity = h.background / 100, textOpacity = h.text / 100, iconOpacity = 1 } or nil)
 end
-function U.NoticeScope()
-    if U.Notices() then notices.SetScope(ns.db:GetCurrentProfile()); U.KeepToast() end
+-- event and other: what AceDB says about the profiles.
+function U.NoticeScope(event, other)
+    if not U.Notices() then return end
+    if event == "OnProfileDeleted" then if notices.ForgetScope then notices.ForgetScope(other) end; return end
+    notices.SetScope(ns.db:GetCurrentProfile())
+    if event == "OnProfileCopied" and notices.CopyScope then notices.CopyScope(other)
+    elseif event == "OnProfileReset" and notices.ForgetScope then notices.ForgetScope() end
+    U.KeepToast()
 end
 
 -- Only for a library from before shared notices.

@@ -301,6 +301,12 @@ function skin.media(region,group,role,path)
     local media=style and style.media
     return media and (media[role] or group and media[group]) or path
 end
+-- An opacity that a widget sets on its text, together with the player's text opacity.
+function skin.see(region,alpha)
+    local style=skin.of(region)
+    local see=style and style.look and style.look.textOpacity
+    return see and alpha*see or alpha
+end
 -- The player's opacity and size for a window. Without them the window keeps what it has.
 skin.windows=lib.styleWindows
 function skin.fit(f)
@@ -2885,7 +2891,7 @@ local function ordinaryRow(pane,row,widget,width)
     row.text:Show()
     row.text:SetWidth(tw)
     row.text:SetText(name)
-    row.text:SetAlpha(widget.disabled and .5 or 1)
+    row.text:SetAlpha(skin.see(row.text,widget.disabled and .5 or 1))
     local bottom=8+row.text:GetStringHeight()
     row.help:Hide()
     if validText(help) then
@@ -3316,8 +3322,8 @@ local function buildWindow(host, gui, registry, dialog, view, navigation, firstA
     local divider = rule(f,1,55,100,1)
     surface.accent = divider
     surface.text = function(alpha)
-        title:SetAlpha(alpha)
-        scope:SetAlpha(alpha)
+        title:SetAlpha(skin.see(title,alpha))
+        scope:SetAlpha(skin.see(scope,alpha))
     end
     view.close = closeButton(f, view, 11, host.closeStyle)
     local actions = {}
@@ -4319,8 +4325,8 @@ local function rowOpacity(b,background,text,icon,edge)
         end
         for _,line in ipairs(b.rim) do line:SetAlpha(edge or 0) end
     end
-    b.title:SetAlpha(text)
-    b.info:SetAlpha(text)
+    b.title:SetAlpha(skin.see(b.title,text))
+    b.info:SetAlpha(skin.see(b.info,text))
     b.icon:SetAlpha(icon)
 end
 
@@ -5312,7 +5318,7 @@ function lib.NewActionMenu(parent,options)
         lib.ApplySurface(surface,background,text,icon,edge)
         for _,b in ipairs(view.buttons) do
             rowOpacity(b,background,text,icon,edge)
-            if b.heading then b.heading:SetAlpha(text) end
+            if b.heading then b.heading:SetAlpha(skin.see(b.heading,text)) end
         end
     end)
     local function clearItem()
@@ -6127,7 +6133,7 @@ local function field(parent,o,inline)
             view.control:SetChecked(not not value)
             view.control:SetEnabled(not reason)
             view.labelButton:SetEnabled(not reason)
-            title:SetAlpha(reason and .5 or 1)
+            title:SetAlpha(skin.see(title,reason and .5 or 1))
         elseif view.slider then
             if o.bind then
                 view.slider:SetMinMaxValues(o.min,o.max)
@@ -6552,7 +6558,7 @@ function lib.NewProgress(parent)
     view.Clear()
     bindOpacity(view,function(bg,text,_,_,reset)
         background=not reset and bg or nil
-        title:SetAlpha(text)
+        title:SetAlpha(skin.see(title,text))
         paintBars()
     end)
     return view
@@ -8766,7 +8772,7 @@ function lib.NewSummaryCard(parent,o)
     local hidden
     local repaint=bindOpacity(v,function(background,text,icon,edge)
         rowOpacity(b,background,text,icon,edge)
-        amount:SetAlpha(text)
+        amount:SetAlpha(skin.see(amount,text))
         local identified=b.icon:IsShown() and b.icon:GetAlpha()>0 and validText(b.tip)
             and (validText(o.icon) or atLeast(o.icon,1))
         hidden=b.title:GetAlpha()==0 and not identified
@@ -9059,7 +9065,7 @@ function lib.NewList(parent,o)
     end
     bindOpacity(v,function(background,text,icon,edge)
         bg,ink,glyph,rim=background,text,icon,not navigation and edge or nil
-        empty:SetAlpha(ink)
+        empty:SetAlpha(skin.see(empty,ink))
         for _,b in ipairs(v.buttons) do if b.boundRow then tint(b) end end
     end)
     local probe
@@ -10778,6 +10784,29 @@ end)();
         end
         return true
     end
+    -- For a deleted, reset or copied profile. The next Migrate starts again for a scope without settings.
+    function impl.ForgetScope(source,scope,from)
+        if not source.live then return nil,"released" end
+        if secret(scope) or secret(from) then return nil,"protected" end
+        if scope==nil then scope=source.scope end
+        if not validText(scope) or from~=nil and not validText(from) then return nil,"scope" end
+        if newerSaved(source) then return nil,newerSaved(source) end
+        if scope==from then return true end
+        local scopes=entryOf(source) and at(source.saved.notices,"scopes")
+        if not scopes then return nil,"protected" end
+        local kept=from and at(scopes,from)
+        scopes[scope]=type(kept)=="table" and not secret(kept) and clone(kept) or nil
+        if scope==source.scope then
+            forget(source)
+            if bus.move and bus.move.place=="own:"..source.id then bus.move.Finish(false) end
+            share()
+        end
+        return true
+    end
+    function impl.CopyScope(source,from)
+        if from==nil then return nil,"scope" end
+        return impl.ForgetScope(source,nil,from)
+    end
     function impl.SetEnabled(source,enabled)
         if not source.live then return nil,"released" end
         if secret(enabled) then return nil,"protected" end
@@ -11336,6 +11365,7 @@ end)();
                 if shown[name]~=nil then look[name]=shown[name] end
             end
         end
+        look.locked=choice(source,"locked")==true
         return look
     end
     function impl.SetLook(source,fields,all)
@@ -11344,8 +11374,24 @@ end)();
         if type(fields)~="table" then return nil,"fields" end
         local clean={}
         for _,field in ipairs(ownFields) do clean[field[1]]=fields[field[1]] end
-        if targetOf(source,all) then return impl.Change(ours(),"look",nil,clean) end
-        return impl.Change(ours(),"addon",source.id,clean)
+        -- The lock belongs to the addon's own group.
+        local lock=fields.locked
+        if secret(lock) then return nil,"protected" end
+        if lock~=nil and type(lock)~="boolean" then return nil,"locked" end
+        if lock~=nil and newerSaved(source) then return nil,newerSaved(source) end
+        if next(clean)~=nil or lock==nil then
+            local ok,why
+            if targetOf(source,all) then ok,why=impl.Change(ours(),"look",nil,clean)
+            else ok,why=impl.Change(ours(),"addon",source.id,clean) end
+            if not ok then return nil,why end
+        end
+        if lock~=nil then
+            local entry=entryOf(source)
+            if not entry then return nil,"protected" end
+            entry.locked=lock or nil
+            share()
+        end
+        return true
     end
     -- The same settings as one row of an addon's own form.
     function impl.NewSettings(source,parent,reflow,options)
@@ -11399,6 +11445,8 @@ end)();
         function v.Send(notice) return bus.impl.Send(source,notice) end
         function v.Cancel(key) return bus.impl.Cancel(source,key) end
         function v.SetScope(scope) return bus.impl.SetScope(source,scope) end
+        function v.CopyScope(from) return bus.impl.CopyScope(source,from) end
+        function v.ForgetScope(scope) return bus.impl.ForgetScope(source,scope) end
         function v.SetEnabled(enabled) return bus.impl.SetEnabled(source,enabled) end
         function v.Migrate(old) return bus.impl.Migrate(source,old) end
         function v.OpenSettings() return bus.impl.OpenSettings(source) end

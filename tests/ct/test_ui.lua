@@ -1046,6 +1046,31 @@ ct.test("an update keeps the look that the player chose, once for each profile",
     ctx.ok(ns.UI.Notices().Look().scale ~= 1.2, "reset notice size"); near(ns.UI.hud:GetScale(), 1.2, "the tracker is not reset")
 end)
 
+ct.test("the look of the notices follows a copied, reset and deleted profile", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local db, notices = ns.db, ns.UI.Notices()
+    local first = db:GetCurrentProfile()
+    local function near(got, want, what) ctx.ok(got and math.abs(got - want) < 0.01, what .. ": " .. tostring(got)) end
+    ctx.eq(db.global.notices.scopes[first].detached, nil, "an unchanged profile stays in the stack of all addons")
+    -- One old value changed: all of the old look and its place come along.
+    db:SetProfile("Old"); db.global.notices.scopes.Old = nil
+    db.profile.hud.scale = 120; for k in pairs(db.profile.look) do db.profile.look[k] = nil end
+    db:SetProfile(first); db:SetProfile("Old"); ctx.advance(1)
+    local look, own = notices.Look(), db.global.notices.scopes.Old.own
+    near(look.scale, 1.2, "size"); near(look.opacity, 0.8, "the old default background"); near(look.textOpacity, 1, "text"); near(look.iconOpacity, 1, "icon")
+    ctx.eq(own.point, "TOP"); near(own.y, -150, "the old place")
+    -- A copy brings what the player set on the Notices tab.
+    ctx.ok(notices.SetLook({ scale = 1.5 }))
+    db:SetProfile("New"); ctx.advance(1); ctx.ok(math.abs(notices.Look().scale - 1.5) > 0.01, "a new profile starts new")
+    db:CopyProfile("Old"); ctx.advance(1); near(notices.Look().scale, 1.5, "copied")
+    db:ResetProfile(); ctx.advance(1)
+    ctx.eq(db.global.notices.scopes.New.detached, nil, "back in the stack of all addons"); ctx.ok(math.abs(notices.Look().scale - 1.5) > 0.01, "reset")
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; db, notices = ns.db, ns.UI.Notices()
+    ctx.eq(db:GetCurrentProfile(), "New"); ctx.ok(math.abs(notices.Look().scale - 1.5) > 0.01, "still reset after a reload")
+    db:SetProfile(first); db:DeleteProfile("Old"); ctx.eq(db.global.notices.scopes.Old, nil, "deleted")
+    ctx.ok(db.global.notices.scopes[first], "the others stay")
+end)
+
 ct.test("the Theme tab changes no text of the tracker, only its colors", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ns.UI.Choose("brd"); ctx.advance(3) -- with its button
