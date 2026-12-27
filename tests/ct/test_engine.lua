@@ -185,11 +185,11 @@ ct.test("the pace of finished rides is saved, and later travel times use it", { 
     E.Refresh = function() end; E.Retime = function() end
     for i = 1, 3 do
         ride(90)
-        local paces = ns.db.global.times.pace.walk
+        local paces = ns.db.global.times.pace.ride
         ctx.eq(#paces, i); ctx.ok(math.abs(paces[i] - 1.5) < 0.1, tostring(paces[i]))
     end
     ride(600)
-    ctx.eq(#ns.db.global.times.pace.walk, 3, "a detour does not count")
+    ctx.eq(#ns.db.global.times.pace.ride, 3, "a detour does not count")
     E.Refresh, E.Retime = plan, retime
     world.at = STEPPES; E.trip, E.leg = nil, nil
     E.Refresh("test"); ctx.advance(3)

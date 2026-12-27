@@ -78,6 +78,7 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#103 zones are left by their crossings": "ways on foot lead through the crossings of the zones",
 	"#102 no ride over the mountains to the Burning Steppes": "nobody rides over the mountains from Stormwind to the Burning Steppes",
 	"#101 another flight is named while it lasts": "on another flight the tracker says where it goes, and what follows after landing",
 	"#93 one answer to ready to enter": "a goal is as ready as the checklist of its run",
@@ -198,7 +199,7 @@ deny contains msg if {
 }
 
 # G4: plain Lua stays plain, so it can be tested without the game.
-plain := {"Travel.lua", "Chains.lua", "Route.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Instances.lua"}
+plain := {"Travel.lua", "Chains.lua", "Route.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Walks.lua", "Data/Instances.lua"}
 
 deny contains msg if {
 	some path in plain

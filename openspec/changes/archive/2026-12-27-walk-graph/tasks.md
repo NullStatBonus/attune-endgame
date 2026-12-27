@@ -1,0 +1,6 @@
+- [x] Generator and data, with the license of Mapzeroth
+- [x] Walking through crossings
+- [x] Known journeys as tests
+- [x] Learned rides start again
+- [x] Prepared orders searched again
+- [x] Guardrail, spec and docs

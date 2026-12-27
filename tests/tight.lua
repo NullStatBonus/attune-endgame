@@ -1,7 +1,7 @@
 -- Plays whole routes with a tight quest log on the chains of an installed Attune: make real ATTUNE=<folder>.
 -- The log is counted as the game does: quests nobody needs, and those the route takes and hands in.
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", arg[1] or "AttuneEndgame/Route", "Learn", "Runs" } do
+for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", arg[1] or "AttuneEndgame/Route", "Learn", "Runs" } do
     assert(loadfile((f:find("/Route$") and f or "AttuneEndgame/" .. f) .. ".lua"))("AttuneEndgame", ns)
 end
 local real, T, C, R = dofile("build/real.lua"), ns.Travel, ns.Chains, ns.Route
