@@ -456,15 +456,6 @@ ct.test("a new next stop is one shared notice, and never in combat", { failOnErr
     ns.Words.Title, ns.Words.Place, E.route = title, place, route
 end)
 
-ct.test("the settings open the window for shared notices", { failOnError = true }, function(ctx)
-    local ns = stage(ctx)
-    local opened, handle = 0, ns.UI.Notices()
-    local real = handle.OpenSettings
-    handle.OpenSettings = function(...) opened = opened + 1; return real(...) end
-    ns.UI.OpenNotices(); ctx.advance(0.1)
-    ctx.eq(opened, 1); handle.OpenSettings = real
-end)
-
 ct.test("demo, report and test settings leave the player's settings alone", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.slash("/aeg set toast off")
@@ -995,19 +986,85 @@ end)
 
 ct.test("every window follows the appearance settings and the theme", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
-    ns.UI.Open("route"); ns.OpenSettings("appearance")
-    ns.Settings.Set("tracker.background-opacity", 30); ns.Settings.Set("tracker.text-opacity", 50); ns.Settings.Set("tracker.scale", 120)
-    ctx.advance(1)
+    local themes = ns.Themes()
+    ns.UI.Open("route"); ns.OpenSettings("appearance"); ctx.advance(1)
+    local function near(got, want, what) ctx.ok(math.abs(got - want) < 0.01, what .. ": " .. tostring(got)) end
+    near(ns.UI.window.surface.fill:GetAlpha(), 0.8, "background before any change")
+    ctx.ok(themes.SetLook({ opacity = 0.3, textOpacity = 0.5, scale = 1.2 })); ctx.advance(1)
     for name, view in pairs({ route = ns.UI.window, settings = ns.window }) do
-        ctx.ok(math.abs(view.surface.fill:GetAlpha() - 0.3) < 0.01, name .. " background " .. tostring(view.surface.fill:GetAlpha()))
+        near(view.surface.fill:GetAlpha(), 0.3, name .. " background"); near(view.frame:GetScale(), 1.2, name .. " size")
     end
-    ctx.ok(math.abs(ns.UI.window.frame:GetScale() - 1.2) < 0.01, "route scale")
-    ctx.ok(math.abs(ns.UI.window.body:GetAlpha() - 0.5) < 0.01, "route text")
-    ctx.eq(ns.Themes().Selected(), "black")
+    near(ns.UI.sum:GetAlpha(), 0.5, "the addon's own text"); near(ns.UI.window.body:GetAlpha(), 1, "text is not dimmed twice")
+    near(ns.UI.hud:GetScale(), 1, "the tracker keeps its size"); near(ns.UI.surface.fill:GetAlpha(), 0.8, "the tracker keeps its background")
+    -- The tracker's own settings leave the windows alone.
+    ns.Settings.Set("tracker.background-opacity", 60); ns.Settings.Set("tracker.scale", 150); ctx.advance(1)
+    near(ns.UI.hud:GetScale(), 1.5, "tracker size"); near(ns.UI.surface.fill:GetAlpha(), 0.6, "tracker background")
+    near(ns.UI.window.frame:GetScale(), 1.2, "route size stays"); near(ns.UI.window.surface.fill:GetAlpha(), 0.3, "route background stays")
+    ctx.eq(themes.Selected(), "black")
     ctx.ok(ns.Settings.Set("theme", "frostguard"), "theme"); ctx.advance(2)
     ctx.eq(ns.db.profile.theme, "frostguard")
-    ctx.ok(math.abs(ns.UI.window.surface.fill:GetAlpha() - 0.3) < 0.01, "opacity stays after a theme change")
+    near(ns.UI.window.surface.fill:GetAlpha(), 0.3, "opacity stays after a theme change")
     ctx.ok(ns.Settings.Set("theme", "nothing") == false, "unknown theme refused")
+    ctx.eq(themes.Joined(), false, "the theme of all addons stays off")
+end)
+
+ct.test("an update keeps the look that the player chose, once for each profile", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local db = ns.db
+    local function near(got, want, what) ctx.ok(got and math.abs(got - want) < 0.01, what .. ": " .. tostring(got)) end
+    -- Two profiles as an older version left them.
+    local function old(theme, scale, background, text)
+        local p = db.profile
+        p.theme, p.hud.scale, p.hud.background, p.hud.text = theme, scale, background, text
+        for k in pairs(p.look) do p.look[k] = nil end
+    end
+    local first = db:GetCurrentProfile()
+    db:SetProfile("Second"); old("black", 100, 80, 100)
+    db:SetProfile(first); old("frostguard", 120, 30, 50)
+    db.global.notices, db.global.sharedTheme = nil, nil
+    local function check(what)
+        ns = ctx.ns
+        ns.UI.Open("route"); ctx.advance(1)
+        near(ns.UI.window.frame:GetScale(), 1.2, what .. " window size"); near(ns.UI.window.surface.fill:GetAlpha(), 0.3, what .. " window background")
+        near(ns.UI.sum:GetAlpha(), 0.5, what .. " window text"); near(ns.UI.hud:GetScale(), 1.2, what .. " tracker size")
+        near(ns.UI.surface.fill:GetAlpha(), 0.3, what .. " tracker background")
+        ctx.eq(ns.Themes().Selected(), "frostguard", what); ctx.eq(ns.Themes().Joined(), false, what)
+        local look = ns.UI.Notices().Look()
+        near(look.scale, 1.2, what .. " notice size"); near(look.opacity, 0.3, what .. " notice background"); near(look.textOpacity, 0.5, what .. " notice text")
+        ctx.eq(ns.Settings.Get("tracker.scale"), 120, what); ctx.eq(ns.Settings.Get("tracker.background-opacity"), 30, what)
+    end
+    ctx.reload(); ctx.advance(4); check("after the update")
+    ctx.reload(); ctx.advance(4); check("after a reload")
+    ns.db:SetProfile("Second"); ctx.advance(2); ns.UI.Open("route"); ctx.advance(1)
+    near(ns.UI.window.frame:GetScale(), 1, "the other profile's size"); near(ns.UI.window.surface.fill:GetAlpha(), 0.8, "the other profile's background")
+    ctx.eq(ns.Themes().Selected(), "black")
+    ns.db:SetProfile(first); ctx.advance(2); check("back again")
+    -- What the player resets stays reset.
+    ctx.ok(ns.Themes().SetLook({ scale = false, opacity = false, textOpacity = false })); ctx.ok(ns.UI.Notices().SetLook({ scale = false }))
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; ns.UI.Open("route"); ctx.advance(1)
+    near(ns.UI.window.frame:GetScale(), 1, "reset size"); near(ns.UI.window.surface.fill:GetAlpha(), 1, "reset background")
+    ctx.ok(ns.UI.Notices().Look().scale ~= 1.2, "reset notice size"); near(ns.UI.hud:GetScale(), 1.2, "the tracker is not reset")
+end)
+
+ct.test("the appearance page has the shared tabs, then the tracker", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function read(frame, out)
+        for _, r in ipairs({ frame:GetRegions() }) do if r.GetText and r:IsVisible() and r:GetText() then out[#out + 1] = r:GetText() end end
+        for _, c in ipairs({ frame:GetChildren() }) do if c:IsVisible() then read(c, out) end end
+        return out
+    end
+    local function shows(text) return table.concat(read(ns.window.frame, {}), "\n"):find(text, 1, true) ~= nil end
+    ns.OpenSettings("home"); ctx.advance(0.5)
+    ctx.ok(not shows("Tell me when the next stop changes"), "the switch is in one place only")
+    ns.OpenSettings("appearance"); ctx.advance(0.5)
+    local tabs = ns.window.tabs
+    ctx.eq(#tabs.buttons, 3)
+    ctx.ok(shows("Theme") and shows("Notices") and shows("Tracker"), table.concat(read(tabs.frame, {}), ", "))
+    ctx.ok(not shows("Tell me when the next stop changes") and not shows("Size, opacity and tracker position"), "the theme is first")
+    tabs.buttons[2]:Click(); ctx.advance(0.5)
+    ctx.ok(shows("Tell me when the next stop changes"), "the switch is on the Notices tab")
+    tabs.buttons[3]:Click(); ctx.advance(0.5)
+    ctx.ok(shows("Size, opacity and tracker position"), "the tracker keeps its own settings")
 end)
 
 ct.test("numbered steps say where a person is", { failOnError = true }, function(ctx)
@@ -1413,13 +1470,13 @@ ct.test("a window never grows larger than the screen", { failOnError = true }, f
     end
     local _, _, wide, high = f:GetResizeBounds()
     ctx.ok(wide > 0 and wide <= UIParent:GetWidth() and high > 0 and high <= UIParent:GetHeight(), "dragging the corner stops at the screen")
-    f:SetSize(600, 700); ns.Settings.Set("tracker.scale", 200); ctx.advance(0.2); fits("doubled")
-    ns.Settings.Set("tracker.scale", 100); ctx.advance(0.2)
+    f:SetSize(600, 700); ns.Themes().SetLook({ scale = 2 }); ctx.advance(0.5); fits("doubled")
+    ns.Themes().SetLook({ scale = false }); ctx.advance(0.5)
     ctx.ok(math.abs(f:GetWidth() - 600) < 1 and math.abs(f:GetHeight() - 700) < 1, "the player's own size comes back: " .. f:GetWidth() .. " x " .. f:GetHeight())
     -- A size saved before there was a limit.
     f:SetSize(5000, 4000); U.window.Close(); U.Open("route"); ctx.advance(0.1); fits("opened again")
-    ns.Settings.Set("tracker.scale", 200); ctx.advance(0.2); fits("at double size")
-    ns.Settings.Set("tracker.scale", 100); ctx.advance(0.2); fits("back again")
+    ns.Themes().SetLook({ scale = 2 }); ctx.advance(0.5); fits("at double size")
+    ns.Themes().SetLook({ scale = false }); ctx.advance(0.5); fits("back again")
 end)
 
 ct.test("windows come back where they were after a reload", { failOnError = true }, function(ctx)
@@ -1440,8 +1497,11 @@ ct.test("windows come back where they were after a reload", { failOnError = true
     ns.UI.window.frame:ClearAllPoints(); ns.UI.window.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 90, -90)
     ns.UI.window.Close(); ns.UI.Open("route")
     ctx.ok(math.abs(ns.UI.window.frame:GetLeft() - 90) < 1, "after close " .. ns.UI.window.frame:GetLeft())
-    ns.Settings.Set("tracker.scale", 80); ctx.advance(1)
-    ctx.ok(math.abs(ns.UI.window.frame:GetLeft() * 0.8 - 90) < 1, "the corner stays when the size changes")
+    local f = ns.UI.window.frame
+    local x, y = f:GetCenter()
+    ns.Themes().SetLook({ scale = 0.8 }); ctx.advance(1)
+    local nx, ny = f:GetCenter()
+    ctx.ok(math.abs(nx * 0.8 - x) < 1 and math.abs(ny * 0.8 - y) < 1, "the middle stays when the size changes")
 end)
 
 ct.test("a full quest log is announced in both windows", { failOnError = true }, function(ctx)

@@ -41,6 +41,7 @@ local function build(body, l)
     local function text(font, r, g, b)
         local s = body:CreateFontString(nil, "OVERLAY", font)
         s:SetJustifyH("LEFT"); s:SetWordWrap(true); s:SetTextColor(r, g, b)
+        U.Own(s)
         return s
     end
     local function button(title, width, run, accent)

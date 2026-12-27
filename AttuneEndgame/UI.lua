@@ -21,9 +21,17 @@ local function green(text) return "|cff7fd48b" .. text .. "|r" end
 local function blue(text) return "|cff8fc4ee" .. text .. "|r" end
 local function link(text) return "|cff8fc7e8" .. text .. "|r" end
 local function dim(text) return "|cff808080" .. text .. "|r" end
+-- LibThatThat dims its own text in a window. These lines are the addon's own.
+local own = setmetatable({}, { __mode = "k" })
+function U.Own(s)
+    own[s] = true
+    local look = ns.WindowLook()
+    s:SetAlpha(look and look.textOpacity or 1)
+end
 local function label(parent, font, r, g, b)
     local s = parent:CreateFontString(nil, "OVERLAY", font)
     s:SetJustifyH("LEFT"); s:SetWordWrap(true); s:SetTextColor(r, g, b)
+    if parent ~= U.hud then U.Own(s) end
     return s
 end
 
@@ -302,14 +310,16 @@ function U.SettleAll() for id, view in pairs(views()) do U.Settle(id, view); if 
 function U.StoreAll() for id, view in pairs(views()) do if view.frame:IsShown() then store(id, view) end end end
 -- A new size keeps the top left corner in its place.
 function U.Scale(id, view)
-    local scale = profile().hud.scale / 100
+    local look = ns.WindowLook()
+    local scale = look and (look.scale or 1) or profile().hud.scale / 100
     if math.abs(view.frame:GetScale() - scale) < 0.001 then return end
     if view.frame:IsShown() then store(id, view) end
     view.frame:SetScale(scale)
     U.Settle(id, view)
 end
 
--- The appearance settings, for every window: background and text opacity, size and the theme's colors.
+-- The tracker has its own size and opacity. The windows have those of the Theme tab, which LibThatThat applies: only what
+-- the addon draws in them itself is left to do here. With an older library they follow the tracker.
 function U.Look()
     local t, l = profile().hud, ns.LTTProvider(17, "ApplySurface")
     if not l then return end
@@ -328,17 +338,22 @@ function U.Look()
         U.hud:SetScale(t.scale / 100)
         l.ApplySurface(U.surface, t.background / 100, 1, 1)
     end
+    local look = ns.WindowLook()
+    local back = look and (look.opacity or 1) or t.background / 100
+    if look then for s in pairs(own) do s:SetAlpha(look.textOpacity or 1) end end
     if U.window then
-        U.Scale("route", U.window)
-        l.ApplySurface(U.window.surface, t.background / 100, t.text / 100, 1)
-        U.window.body:SetAlpha(t.text / 100)
+        if not look then
+            U.Scale("route", U.window)
+            l.ApplySurface(U.window.surface, back, t.text / 100, 1)
+            U.window.body:SetAlpha(t.text / 100)
+        end
         -- The card lies on the window: its fill is light, so that both together stay see-through.
-        if U.card then l.ApplySurface(U.cardSurface, t.background / 300, 1, 1, t.background / 100) end
-        for _, g in ipairs(U.goalCards or {}) do for _, c in ipairs(g.cards) do l.ApplySurface(c.surface, t.background / 300, 1, 1, t.background / 100) end end
+        if U.card then l.ApplySurface(U.cardSurface, back / 3, 1, 1, back) end
+        for _, g in ipairs(U.goalCards or {}) do for _, c in ipairs(g.cards) do l.ApplySurface(c.surface, back / 3, 1, 1, back) end end
     end
-    if ns.window then l.ApplySurface(ns.window.surface, t.background / 100, t.text / 100, 1) end
+    if ns.window and not look then l.ApplySurface(ns.window.surface, t.background / 100, t.text / 100, 1) end
     local intro = ns.Intro.window
-    if intro then
+    if intro and not look then
         U.Scale("intro", intro)
         l.ApplySurface(intro.surface, t.background / 100, t.text / 100, 1)
         intro.body:SetAlpha(t.text / 100)
@@ -1478,7 +1493,7 @@ end
 
 -- Toast ---------------------------------------------------------------------------------------------------
 
--- One stack for the notices of all addons, drawn and placed by LibThatThat. The player sets it up in its own window, Shared notices.
+-- One stack for the notices of all addons, drawn and placed by LibThatThat. The player sets it up under Settings > Appearance > Notices.
 local notices
 function U.Notices()
     if notices then return notices end
@@ -1489,14 +1504,18 @@ function U.Notices()
         -- After a fight a notice only comes back while it is still true.
         valid = function() local stop = E.route and E.route.stops[1]; return profile().toast and stop ~= nil and stop.key == U.last end })
     if not notices then ns.Log("notices: not joined, %s", tostring(why)); return end
-    notices.Migrate(nil) -- the old toast never moved
+    U.KeepToast()
     return notices
 end
-function U.NoticeScope()
-    if U.Notices() then notices.SetScope(ns.db:GetCurrentProfile()); notices.Migrate(nil) end
+-- The old toast never moved, but it had the tracker's size and opacity. Only what the player changed is carried over, once for each profile.
+function U.KeepToast()
+    local h, d = profile().hud, ns.DEFAULTS.profile.hud
+    local function changed(key) return h[key] ~= d[key] and h[key] / 100 or nil end
+    local look = { scale = changed("scale"), opacity = changed("background"), textOpacity = changed("text") }
+    notices.Migrate(next(look) and look or nil)
 end
-function U.OpenNotices()
-    if U.Notices() then notices.OpenSettings() else ns.Say(L["Update LibThatThat to use shared notices."]) end
+function U.NoticeScope()
+    if U.Notices() then notices.SetScope(ns.db:GetCurrentProfile()); U.KeepToast() end
 end
 
 -- Only for a library from before shared notices.

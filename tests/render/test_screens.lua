@@ -65,9 +65,9 @@ ct.test("screens", {}, function(ctx)
     local route = ns.Engine.route
     ns.Engine.route, ns.UI.began = nil, GetTime(); ns.UI.Refresh(); ctx.advance(0.3); ctx.capture("loading")
     ns.Engine.route = route; ns.UI.Refresh()
-    ns.Settings.Set("show.raid-quests", false); ns.Settings.Set("tracker.background-opacity", 45); ns.UI.Open("route"); ctx.advance(3); ctx.capture("window-filtered")
+    ns.Settings.Set("show.raid-quests", false); ns.Themes().SetLook({ opacity = 0.45 }); ns.UI.Open("route"); ctx.advance(3); ctx.capture("window-filtered")
     ns.Settings.Set("theme", "frostguard"); ctx.advance(2); ctx.capture("window-theme")
-    ns.Settings.Set("theme", "black"); ns.Settings.Set("show.raid-quests", true); ns.Settings.Set("tracker.background-opacity", 80); ctx.advance(2)
+    ns.Settings.Set("theme", "black"); ns.Settings.Set("show.raid-quests", true); ns.Themes().SetLook({ opacity = 0.8 }); ctx.advance(2)
     -- The next dungeon, with invented numbers.
     local function pick(key, name, all, secs, stops, quests, by) by = by or {}; return { key = key, name = name, all = all, secs = secs, stops = stops, quests = quests, by = by, names = { a = "Sample Depths" }, visits = { { key = "a", name = "Sample Depths", n = 2, after = { [2] = { type = "Turn In", ref = 1001, same = "x" } } }, { key = "b", name = "Sample Spire", n = 1, after = {} } } } end
     local best, base = pick("in:a", "Sample Hall", 5, 9000, 5, 3, { a = 2 }), pick("in:b", "Sample Depths", 6, 8000, 0, 2, { a = 3 })
@@ -80,4 +80,6 @@ ct.test("screens", {}, function(ctx)
     ns.Engine.next.now, ns.UI.choices = base, nil; ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("next-chosen"); ns.Engine.next = nil
     ns.UI.window.Close()
     for _, page in ipairs({ "home", "navigation", "appearance", "advanced", "profiles", "about" }) do ns.OpenSettings(page); ctx.advance(0.2); ctx.capture("settings-" .. page) end
+    ns.OpenSettings("appearance"); ctx.advance(0.2)
+    for i, tab in ipairs({ "theme", "notices", "tracker" }) do ns.window.tabs.buttons[i]:Click(); ctx.advance(0.3); ctx.capture("settings-appearance-" .. tab) end
 end)

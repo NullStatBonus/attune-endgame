@@ -1,4 +1,7 @@
-- [x] Shared notice, scope for each profile, button, tests, docs
+- [x] Shared notice, scope for each profile, tests, docs
+- [x] Tabs Theme, Notices and Tracker
+- [x] Old size and opacity carried over once for each profile
+- [x] Tested beside another LibThatThat addon, in both load orders
 - [ ] Published LibThatThat 1.0.21: commit and checksum
 - [ ] The owner approves the look
 - [ ] Checked in the game

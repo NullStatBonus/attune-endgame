@@ -57,9 +57,9 @@ Use `/aeg get <key>` to read a value and `/aeg set <key> <value>` to change it. 
 | `show.where` | `both`, `outside`, `inside` | `both` | `outside`: only quests you can finish without entering a dungeon or raid. `inside`: dungeon and raid runs, and every step they need. |
 | `order` | `short`, `attunements` | `short` | What comes first. `short`: the shortest route through everything. `attunements`: attunements and keys, then dungeon quests, then raid quests. |
 | `theme` | `black`, `classic`, `hearthforge`, `frostguard`, `wildgrove`, `arcane-spire`, `tidecaller` | `black` | Colors of the tracker and every window. |
-| `tracker.scale` | `50` to `200` | `100` | Size of the tracker and windows in percent. The settings window changes size when you open it again. |
-| `tracker.background-opacity` | `0` to `100` | `80` | Background opacity of the tracker and windows in percent (`0` draws no background). |
-| `tracker.text-opacity` | `20` to `100` | `100` | Text opacity of the tracker and the route window in percent. |
+| `tracker.scale` | `50` to `200` | `100` | Size of the tracker in percent. |
+| `tracker.background-opacity` | `0` to `100` | `80` | Background opacity of the tracker in percent (`0` draws no background). |
+| `tracker.text-opacity` | `20` to `100` | `100` | Text opacity of the tracker in percent. |
 | `tracker.locked` | `on`, `off` | `off` | Prevents dragging the tracker when on. |
 | `goal.<key>` | `on`, `off` | `on` (`off` for optional chains) | Enables or disables one dungeon, raid, key, or optional chain. |
 
@@ -87,7 +87,7 @@ Open settings with `/aeg settings`, by right-clicking the minimap button, by cli
 
 - **Home.** Shows your persona, with **Choose a persona...** to open the intro. Toggles for **Show the tracker**, **Open the route window at login**, **Show the minimap button**, **Tell me when the next stop changes**, and **Share needs with my party**. Also summarizes disabled goals and provides a **Choose goals** button.
 - **Navigation.** Toggles **Point to the next place**, chooses the **Waypoint** provider (`Automatic`, `TomTom`, `WaypointUI`, `Game waypoint`), toggles **Hearthstone and other teleports** and **Boats and zeppelins**, and reports how many flight points are known on the current character.
-- **Appearance.** Chooses the **Theme**, and controls tracker lock, scale (`50`–`200`), background opacity (`0`–`100`), text opacity (`20`–`100`), interactive **Move**, and **Reset position**.
+- **Appearance.** Three tabs. **Theme** sets the colors, size and opacity of the windows, for this addon or for all compatible addons. **Notices** turns the notice for the next stop on or off and sets the place and look of the notices. **Tracker** has the tracker's lock, scale (`50`–`200`), background opacity (`0`–`100`), text opacity (`20`–`100`), interactive **Move**, and **Reset position**.
 - **Advanced.** Toggles diagnostic **Recording**, opens the **Debug report** copy window, and offers **Clear** (with confirmation) to erase recorded entries.
 - **Profiles.** Switch between your character profile and **Default**, create a new profile (up to 50 characters, no `|` or control characters), copy from an existing profile, reset the active profile, or delete an unused named profile.
 - **About.** The **About** tab shows the addon version, getting-started text, and embedded vs. active library versions. The **CLI** tab lists the slash commands.

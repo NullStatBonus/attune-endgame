@@ -5,7 +5,7 @@ local S = {}
 ns.Settings = S
 
 ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true, show = { true, true, true }, where = "both", order = "short", theme = "black", windows = {},
-    minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 80, text = 100, locked = false } } }
+    minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 80, text = 100, locked = false }, look = {} } }
 
 local function p() return ns.db.profile end
 
@@ -13,12 +13,25 @@ local function p() return ns.db.profile end
 function ns.Themes()
     if S.themes == nil then
         local l = ns.LTTProvider(20, "NewThemes")
-        S.themes = l and l.NewThemes({ get = function() return p().theme end, set = function(id) p().theme = id; return true end,
+        S.themes = l and l.NewThemes({ id = name, addon = L["Attune Endgame"], saved = ns.db.global, look = function() return p().look end, get = function() return p().theme end, set = function(id) p().theme = id; return true end,
             applied = function() ns.UI.Look(); ns.UI.Refresh() end,
             themes = { { id = "black", title = L["Black"], style = { ["surface.panel.fill"] = { 0, 0, 0 }, ["toast.panel.fill"] = { 0, 0, 0 } } } },
             strings = { title = L["Theme"], help = L["Changes the colors of the tracker and every window."], classic = L["Classic"], applying = L["Applying theme"] } }) or false
+        ns.KeepLook()
     end
     return S.themes or nil
+end
+-- Size and opacity of the windows, from the Theme tab. nil with an older library: there the tracker's settings count for the windows too.
+function ns.WindowLook()
+    local themes = ns.Themes()
+    return themes and themes.SettingsTab and themes.Look() or nil
+end
+-- The windows used to follow the tracker's settings. They keep that look, once for each profile. The old values stay for the tracker.
+function ns.KeepLook()
+    if not (S.themes and S.themes.Migrate) then return end
+    local h = p().hud
+    local function changed(v) return v ~= 100 and v / 100 or nil end
+    S.themes.Migrate({ scale = changed(h.scale), opacity = changed(h.background), textOpacity = changed(h.text) })
 end
 -- Adds the window colors to the options of a window.
 function ns.Dress(options)
@@ -152,6 +165,36 @@ S.COMMANDS = {
     { "/aeg log", L["Open the report to copy."] }, { "/aeg log clear", L["Clear the recording."] }, { "/aeg testsettings on", L["For testers: use default settings for a while."] },
 }
 
+-- Whether the library has the two tabs that all addons share.
+local function joined()
+    local notices = ns.UI.Notices()
+    return ns.WindowLook() ~= nil and notices ~= nil and notices.SettingsTab ~= nil
+end
+local function toast(visible)
+    local row = check("toast", L["Tell me when the next stop changes"], L["A short notice, never in combat."])
+    row.visible = visible
+    return row
+end
+
+local function appearance(l)
+    local editor = { create = function(parent, reflow)
+        local a = assert(ns.LTTProvider(17, "NewAppearanceEditor"))
+        return assert(a.NewAppearanceEditor(parent, { scope = scope, reflow = reflow, move = mover(),
+            get = function(k) return MAP[k] and S.Get(MAP[k]) end, set = function(k, v) if MAP[k] then return S.Set(MAP[k], v) end end,
+            resetPosition = function() p().hud.position = nil; ns.UI.DrawTracker() end,
+            fields = { color = false, icon = false, scale = { min = 50, max = 200 }, text = { min = 20, max = 100 } } }))
+    end }
+    if not joined() then
+        return assert(l.NewFormPage({ id = "appearance", title = L["Appearance"], scope = scope, items = {
+            { heading = L["Theme"], rule = true }, theme(), { heading = L["Size, opacity and tracker position"], rule = true }, editor } }))
+    end
+    return assert(l.NewTabbedPage({ id = "appearance", title = L["Appearance"], tabs = {
+        assert(ns.Themes().SettingsTab({ strings = L })),
+        assert(ns.UI.Notices().SettingsTab({ strings = L, before = { toast() } })),
+        assert(l.NewFormPage({ id = "tracker", title = L["Tracker"], scope = scope, items = { { heading = L["Size, opacity and tracker position"], rule = true }, editor } })),
+    } }))
+end
+
 local function pages(l)
     local provider = assert(ns.LTTProvider(16, "NewProfilesPage"))
     local out = {
@@ -169,8 +212,7 @@ local function pages(l)
             check("tracker", L["Show the tracker"], L["Keeps the current step on screen."]),
             check("login-window", L["Open the route window at login"], L["Shows your numbered steps when you enter the game."]),
             check("minimap-button", L["Show the minimap button"], L["Click it to show or hide the tracker, right-click for settings."]),
-            check("toast", L["Tell me when the next stop changes"], L["A short notice, never in combat."]),
-            { actions = { { title = L["Shared notices"], run = function() ns.UI.OpenNotices() end } } },
+            toast(function() return not joined() end), -- else it is on the Notices tab
             check("party", L["Share needs with my party"], L["Sends only which dungeons and raids you need."]),
             { heading = L["Goals"], rule = true },
             live(goalsNow),
@@ -189,18 +231,7 @@ local function pages(l)
             check("boats", L["Boats and zeppelins"], L["Times include an average wait."]),
             live(flightsNow),
         } })),
-        assert(l.NewFormPage({ id = "appearance", title = L["Appearance"], scope = scope, items = {
-            { heading = L["Theme"], rule = true },
-            theme(),
-            { heading = L["Size, opacity and tracker position"], rule = true },
-            { create = function(parent, reflow)
-                local a = assert(ns.LTTProvider(17, "NewAppearanceEditor"))
-                return assert(a.NewAppearanceEditor(parent, { scope = scope, reflow = reflow, move = mover(),
-                    get = function(k) return MAP[k] and S.Get(MAP[k]) end, set = function(k, v) if MAP[k] then return S.Set(MAP[k], v) end end,
-                    resetPosition = function() p().hud.position = nil; ns.UI.DrawTracker() end,
-                    fields = { color = false, icon = false, scale = { min = 50, max = 200 }, text = { min = 20, max = 100 } } }))
-            end },
-        } })),
+        appearance(l),
         assert(l.NewFormPage({ id = "advanced", title = L["Advanced"], scope = scope, items = {
             { heading = L["Report a problem"], rule = true },
             { kind = "check", title = L["Recording"], fieldKey = "debug", help = L["Turn on, repeat the problem, then copy the report."], get = function() return ns.Debug() end, set = function(v) ns.Debug(v) end },
