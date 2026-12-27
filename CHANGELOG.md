@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.25.2
+
+- **Shorter routes.** The prepared orders behind **Shortest route** were searched again for Attune 16001-54. With a nearly full quest log, the whole route of the **Completionist** has about half an hour less travel on average, with the same number of dungeon visits. The orders of the **Dungeon Runner** now hold every quest too; their travel stays about the same.
+
 ## 0.25.1
 
 - **Ready to enter** now means the same everywhere. The tracker and the goal table could say it while the Dungeon checklist still missed a quest, or while a quest came too late for the run.

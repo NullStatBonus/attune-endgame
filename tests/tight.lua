@@ -10,6 +10,9 @@ local words, all = setmetatable({}, { __index = function(_, k) return k end }), 
 for id in pairs(ns.TravelData.nodes) do all[id] = true end
 local starts = { Alliance = { 0, -7523, -1233 }, Horde = { 1, 1600, -4400 } }
 local sums, failed = {}, 0
+-- PERSONA=dungeon or raider plays another prepared order. The Trailblazer enters no dungeon.
+local persona = os.getenv("PERSONA") or "completionist"
+local show = ({ completionist = "123", dungeon = "12", raider = "1" })[persona]
 
 -- The free places a visit needs, counted without the planner: every order of what gives a place back is tried.
 local function needs(goals, done, on, key)
@@ -78,10 +81,10 @@ for _, side in ipairs(part and { only } or {}) do for _, mode in ipairs(arg[3] a
     local goals = {}
     for _, g in ipairs(C.Read { data = real.data, lang = words, faction = side, class = "HUNTER", entries = ns.Instances, zones = real.zones, places = ns.Places, quests = ns.Quests, shut = {}, log = function() end,
         market = { key = "market", at = T.ToWorld(ns.Markets[side][1][2], ns.Markets[side][1][3] / 100, ns.Markets[side][1][4] / 100), name = "auction house", market = true } }) do
-        if g.entry.open ~= false and not g.entry.optional then goals[#goals + 1] = g end
+        if g.entry.open ~= false and not g.entry.optional and show:find(g.class) and not (persona == "dungeon" and g.entry.kind == "raid") then goals[#goals + 1] = g end
     end
     local done = C.Finished(goals, function(s) return C.GATE[s.type] == true or s.type == "Gold" end)
-    local on, carried, order = {}, 0, mode == "prepared" and R.Order(ns.Orders[side].completionist) or nil
+    local on, carried, order = {}, 0, mode == "prepared" and R.Order(ns.Orders[side][persona]) or nil
     -- Somebody who took quests all over the place: every pickup outside that is open, and a share of the work in the order of the chains.
     local outside, n = {}, 0
     for _ = 1, played > 0 and 6 or 0 do for _, g in ipairs(goals) do
@@ -161,5 +164,6 @@ for mode, s in pairs(sums) do print(("tight log, %s: %.1f h travel, %d dungeon v
 -- The prepared order was 22 times without the room before #73. One is left: nothing could be handed in before it.
 if sums.prepared and (sums.prepared[3] > 1 or sums.prepared[4] > 0) then failed = failed + 1; print("FAIL a dungeon is entered without the room for its quests") end
 -- Each wing of Dire Maul and Stratholme counts since #80: 265 visits for these twelve routes. The fewest possible are 258. Without wings it was 217.
-if compare and not arg[5] and sums.prepared[2] > 265 then failed = failed + 1; print("FAIL more dungeon visits than before: " .. sums.prepared[2]) end
+-- The orders of the Dungeon Runner and the Raider have limits of their own since #99.
+if compare and not arg[5] and sums.prepared[2] > ({ completionist = 265, dungeon = 254, raider = 48 })[persona] then failed = failed + 1; print("FAIL more dungeon visits than before: " .. sums.prepared[2]) end
 os.exit(failed == 0 and 0 or 1)

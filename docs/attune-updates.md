@@ -10,6 +10,8 @@ Attune holds every chain this addon plans with, and it changes on its own schedu
 4. Read the lines under "Look at this yourself". They name changes in Attune's code, which the reader cannot compare.
 5. Run `make accept ATTUNE=<folder>` and commit `tools/attune_accepted.json`. It holds the version number and the fingerprints of the files, nothing else.
 
+After `make orders`, run `make real`. The search judges an order with plenty of room in the quest log, so the best one can do worse with a tight log. Compare each order with the shipped one: `PERSONA=dungeon luajit tests/tight.lua AttuneEndgame/Route "" prepared runs Horde`. When it does worse, try the others in `build/orders/try` for that persona and faction, and pack the chosen ones with `tools/build_orders.lua`. Do not raise the limits.
+
 ## Verdicts
 
 | Verdict | What it means | What to do | New version of this addon |
