@@ -43,7 +43,7 @@ Use `/aeg get <key>` to read a value and `/aeg set <key> <value>` to change it. 
 | Key | Valid values | Default | What it controls |
 |---|---|---|---|
 | `tracker` | `on`, `off` | `on` | Shows or hides the on-screen tracker. |
-| `toast` | `on`, `off` | `on` | Shows a short toast when the next stop changes (never in combat). |
+| `toast` | `on`, `off` | `on` | Shows a short notice when the next stop changes (never in combat). |
 | `party` | `on`, `off` | `on` | Shares which dungeons and raids you still need with your group. |
 | `login-window` | `on`, `off` | `off` | Opens the route window automatically when you enter the game. |
 | `minimap-button` | `on`, `off` | `on` | Shows or hides the minimap button. |

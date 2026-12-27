@@ -1,0 +1,5 @@
+- [x] Shared notice, scope for each profile, button, tests, docs
+- [ ] Published LibThatThat 1.0.21: commit and checksum
+- [ ] The owner approves the look
+- [ ] Checked in the game
+- [ ] Version, changelog, spec and archive

@@ -418,6 +418,53 @@ ct.test("every settings page draws", { failOnError = true }, function(ctx)
     end
 end)
 
+ct.test("a new next stop is one shared notice, and never in combat", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E, l = ns.UI, ns.Engine, ns.LTTProvider(21, "RegisterNotices", "ObserveNotices")
+    ctx.ok(l, "minor 21"); ctx.ok(ns.db.global.notices, "saved for the account")
+    local seen, fighting = {}, false
+    local watch = l.ObserveNotices("AttuneEndgameTest", function(event, record) if record.source == "AttuneEndgame" and (event == "shown" or event == "muted") then seen[#seen + 1] = record end end)
+    ns.Adapter.inCombat = function() return fighting end
+    local title, place, route = ns.Words.Title, ns.Words.Place, E.route
+    ns.Words.Title = function(stop) return "Stop " .. stop.key end; ns.Words.Place = function() return "Ironforge" end
+    -- The real first stop under another name.
+    local function go(key)
+        local stop, now = {}, {}
+        for k, v in pairs(route.stops[1]) do stop[k] = v end
+        for k, v in pairs(route) do now[k] = v end
+        stop.key, now.stops = key, { stop }
+        E.route = now; U.Announce(); ctx.advance(0.2)
+    end
+    seen = {}
+    U.last = "a"; go("a"); ctx.eq(#seen, 0, "the same stop says nothing")
+    go("b"); ctx.eq(#seen, 1); ctx.eq(seen[1].type, "next_stop"); ctx.eq(seen[1].title, "Next: Stop b"); ctx.eq(seen[1].detail, "Ironforge"); ctx.eq(seen[1].category, "quests"); ctx.eq(seen[1].temporary, nil)
+    go("c"); ctx.eq(#seen, 2, "a newer stop shows again"); ctx.eq(U.toasts, nil, "the old toast stays away")
+    fighting = true; go("d"); ctx.eq(#seen, 2, "quiet in combat"); fighting = false
+    ns.Settings.Set("toast", false); go("e"); ctx.eq(#seen, 2, "switched off"); ns.Settings.Set("toast", true)
+    ctx.advance(6)
+    ctx.slash("/aeg testsettings on"); U.last = "e"; go("f"); ctx.eq(seen[#seen].temporary, true, "test settings make no history")
+    ctx.slash("/aeg testsettings off"); ctx.advance(6)
+    local handle, join, count = U.Notices(), U.Notices, #seen
+    local send = handle.Send
+    handle.Send = function() return true, "muted" end
+    U.last = "f"; go("g"); ctx.eq(U.toasts, nil, "a muted notice does not come back as a toast"); ctx.eq(#seen, count)
+    handle.Send = send
+    -- A library from before shared notices still gets the old toast.
+    U.Notices = function() end
+    U.last = "g"; go("h"); ctx.ok(U.toasts, "the old toast"); ctx.eq(#seen, count)
+    U.Notices = join; watch.Release(); ctx.advance(6)
+    ns.Words.Title, ns.Words.Place, E.route = title, place, route
+end)
+
+ct.test("the settings open the window for shared notices", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local opened, handle = 0, ns.UI.Notices()
+    local real = handle.OpenSettings
+    handle.OpenSettings = function(...) opened = opened + 1; return real(...) end
+    ns.UI.OpenNotices(); ctx.advance(0.1)
+    ctx.eq(opened, 1); handle.OpenSettings = real
+end)
+
 ct.test("demo, report and test settings leave the player's settings alone", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.slash("/aeg set toast off")

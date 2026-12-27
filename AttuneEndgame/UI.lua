@@ -1478,12 +1478,29 @@ end
 
 -- Toast ---------------------------------------------------------------------------------------------------
 
-function U.Announce()
-    local stop = E.route and E.route.stops[1]
-    local key = stop and stop.key
-    local before = U.last
-    U.last = key
-    if not key or not before or before == key or not profile().toast or A.inCombat() then return end
+-- One stack for the notices of all addons, drawn and placed by LibThatThat. The player sets it up in its own window, Shared notices.
+local notices
+function U.Notices()
+    if notices then return notices end
+    local l = ns.LTTProvider(21, "RegisterNotices")
+    if not l then return end
+    local why
+    notices, why = l.RegisterNotices(name, { title = L["Attune Endgame"], saved = ns.db.global, icon = ICON, category = "quests", scope = ns.db:GetCurrentProfile(),
+        -- After a fight a notice only comes back while it is still true.
+        valid = function() local stop = E.route and E.route.stops[1]; return profile().toast and stop ~= nil and stop.key == U.last end })
+    if not notices then ns.Log("notices: not joined, %s", tostring(why)); return end
+    notices.Migrate(nil) -- the old toast never moved
+    return notices
+end
+function U.NoticeScope()
+    if U.Notices() then notices.SetScope(ns.db:GetCurrentProfile()); notices.Migrate(nil) end
+end
+function U.OpenNotices()
+    if U.Notices() then notices.OpenSettings() else ns.Say(L["Update LibThatThat to use shared notices."]) end
+end
+
+-- Only for a library from before shared notices.
+local function oldToast(title, detail)
     if not U.toasts then
         local l = lib(17, "NewToastQueue")
         if not l then return end
@@ -1494,8 +1511,24 @@ function U.Announce()
             return { color = style["toast.panel.fill"] or style.surface or BLACK, background = t.background / 100, text = t.text / 100, scale = t.scale / 100 }
         end }))
     end
-    U.toasts.Push({ title = L["Next: %s"]:format(W.Title(stop)), subtitle = W.Place(stop), icon = ICON })
-    ns.Log("toast: next stop %s", key)
+    U.toasts.Push({ title = title, subtitle = detail, icon = ICON })
+end
+
+function U.Announce()
+    local stop = E.route and E.route.stops[1]
+    local key = stop and stop.key
+    local before = U.last
+    U.last = key
+    if not key or not before or before == key or not profile().toast or A.inCombat() then return end
+    local title, detail = L["Next: %s"]:format(W.Title(stop)), W.Place(stop)
+    if U.Notices() then
+        notices.Cancel("next") -- a newer stop gets its full time on screen
+        local sent, why = notices.Send({ type = "next_stop", key = "next", title = title, detail = detail, image = ICON, urgency = "normal", duration = 4, temporary = ns.db.global.before ~= nil })
+        ns.Log("toast: next stop %s%s", key, why and ", " .. tostring(why) or sent and "" or ", not sent")
+    else
+        oldToast(title, detail)
+        ns.Log("toast: next stop %s", key)
+    end
 end
 
 -- Minimap button ------------------------------------------------------------------------------------------
@@ -1547,6 +1580,7 @@ function U.Demo()
 end
 
 function U.Start()
+    U.Notices()
     E.OnChange(function() U.Announce(); U.Refresh() end)
     U.Minimap()
     U.began = GetTime()
@@ -1559,4 +1593,5 @@ function U.Stop()
     if U.button then U.button:Hide() end
     if U.window then U.window.Close() end
     if U.toasts then U.toasts.Cancel() end
+    if notices then notices.Cancel() end
 end

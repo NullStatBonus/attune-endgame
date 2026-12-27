@@ -90,7 +90,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 - **Move and customize.** Drag the unlocked tracker to move it. Adjust scale, background opacity, text opacity, lock state, and position reset under **Settings > Appearance**. At `0%` background opacity, only text and icons are drawn.
 - **When to bring others.** A stop outside with an elite target says **Elite: bring help**. A dungeon or raid says **Needs a group**, and the tracker says so one stop ahead too, below the bar, next to whether you are ready. The tracker leaves these notes out while you are in a group. No note does not mean that you can do a step alone: the rank of some targets is not known.
 - **When a step is ticked.** As soon as you do it: opening the flight map ends the walk to the flight master, taking off ends the flight step, talking to the right person ends the walk to them, and a quest you take, finish or hand in is ticked at once.
-- **Toast notifications.** When enabled under **Settings > Home**, a short toast names the new next stop whenever it changes. Toasts never appear in combat.
+- **Toast notifications.** When enabled under **Settings > Home**, a short notice names the new next stop whenever it changes, never in combat. It shares one stack with the notices of other addons that use LibThatThat. **Shared notices** on the same page opens the window where you set its place, size and what may show.
 
 ---
 
