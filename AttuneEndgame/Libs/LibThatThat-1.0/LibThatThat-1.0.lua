@@ -309,7 +309,7 @@ function skin.see(region,alpha)
 end
 -- The player's opacity and size for a window. Without them the window keeps what it has.
 skin.windows=lib.styleWindows
-function skin.fit(f)
+function skin.fit(f,now)
     local surface=skin.windows[f]
     if not surface then return end
     local look=styles[f] and styles[f].look or {}
@@ -319,7 +319,7 @@ function skin.fit(f)
     end
     if not look.scale and not surface.scale or f:GetParent()~=UIParent then return end
     -- The window can hold the slider that the player drags. Wait until the button is up.
-    if IsMouseButtonDown and IsMouseButtonDown("LeftButton") then
+    if now~=true and IsMouseButtonDown and IsMouseButtonDown("LeftButton") then
         if not surface.waits then
             surface.waits=true
             C_Timer.After(.1,function() surface.waits=nil; skin.fit(f) end)
@@ -3256,6 +3256,8 @@ local function windowFrame(host,view,minimum)
     f:SetResizeBounds(340,minimum)
     f:SetSize(math.max(340,math.min(host.width or 940,UIParent:GetWidth()-32)),
         math.max(minimum,math.min(host.height or 620,UIParent:GetHeight()-32)))
+    -- Before the host restores a saved place, else the window moves at each login.
+    skin.fit(f,true)
     local grip = CreateFrame("Button",nil,f)
     grip:SetPoint("BOTTOMRIGHT",-2,2)
     grip:SetSize(18,18)
@@ -9814,12 +9816,19 @@ end
     function gallery.settingsTab(options,id,title,create,scope)
         if options~=nil and type(options)~="table" then return nil,"options" end
         local o=options or {}
-        for name,kind in pairs({before="table",after="table",strings="table",visible="function",scope="function"}) do
+        for name,kind in pairs({before="table",after="table",strings="table",visible="function",scope="function",sample="boolean"}) do
             if o[name]~=nil and type(o[name])~=kind then return nil,name end
         end
         for _,name in ipairs({"id","title"}) do if o[name]~=nil and not validText(o[name]) then return nil,name end end
         local items={}
         for _,item in ipairs(o.before or {}) do items[#items+1]=item end
+        -- Keep the addon's own rows apart from the shared ones.
+        if #items>0 then
+            items[#items+1]={visible=o.visible,create=function(parent)
+                local gap=CreateFrame("Frame",nil,parent)
+                return {frame=gap,Refresh=function(width) gap:SetSize(width,8); return 8 end}
+            end}
+        end
         items[#items+1]={visible=o.visible,create=function(parent,reflow) return assert(create(parent,reflow,o.strings)) end}
         for _,item in ipairs(o.after or {}) do items[#items+1]=item end
         return lib.NewFormPage({id=o.id or id,title=o.title or gallery.reader(o.strings)(title),items=items,
@@ -10122,12 +10131,9 @@ end)();
     end
     local function scaleOf(place) return look(place,"scale") or 1 end
     local function limit(place)
-        local rows=look(place,"rows") or 3
-        -- An addon in its own group shows one notice until the player asks for more.
-        if place:find("^own:") then
-            rows=at(lookOf(place),"rows")
-            if rows==nil or not good.rows(rows) then rows=1 end
-        end
+        -- Each group has its own number. It does not follow the main group.
+        local rows=at(place=="shared" and bus.settings or lookOf(place),"rows")
+        if rows==nil or not good.rows(rows) then rows=3 end
         return math.max(1,math.min(rows,math.floor((UIParent:GetHeight()/scaleOf(place)+8)/64)))
     end
     local function spotOf(t)
@@ -11171,7 +11177,7 @@ end)();
         h.changed=function() bus.impl.Redraw() end
         return h
     end
-    local function panelItems(sources,embedded,strings)
+    local function panelItems(sources,embedded,strings,sample)
         local tr=gallery.reader(strings)
         -- An addon keeps its settings page when a newer copy loads, so always ask the newest copy.
         local impl=setmetatable({},{__index=function(_,key) return bus.impl[key] end})
@@ -11250,7 +11256,7 @@ end)();
                     get=function() return mine().maximum or "emergency" end,
                     set=function(v) return choose("maximum",v~="emergency" and v or nil) end},
                 check(tr("Mute"),"muted",gone),
-                {actions={{title=tr("Show a sample"),disabled=function()
+                {visible=function() return sample~=false end,actions={{title=tr("Show a sample"),disabled=function()
                     return gone() or mine().muted and tr("This addon is muted.") or nil
                 end,run=function()
                     impl.Send(now(),{type="ltt.sample",key="ltt.sample",title=now().title,detail=tr("This is a sample notice."),
@@ -11259,7 +11265,7 @@ end)();
             function p.read(key)
                 local set=mine()
                 if set[key]~=nil then return set[key] end
-                if key=="rows" then return 1 end
+                if key=="rows" then return 3 end
                 if key=="iconOpacity" and set.textOpacity then return set.textOpacity end
                 return get(key)
             end
@@ -11360,12 +11366,12 @@ end)();
             local name=field[1]
             look[name]=from[name]
             if not all then
-                if name=="rows" then look.rows=1 end
+                if name=="rows" then look.rows=3 end
                 if name=="iconOpacity" and shown.textOpacity then look[name]=shown.textOpacity end
                 if shown[name]~=nil then look[name]=shown[name] end
             end
         end
-        look.locked=choice(source,"locked")==true
+        look.locked,look.shared=choice(source,"locked")==true,not detached(source)
         return look
     end
     function impl.SetLook(source,fields,all)
@@ -11396,12 +11402,14 @@ end)();
     -- The same settings as one row of an addon's own form.
     function impl.NewSettings(source,parent,reflow,options)
         if not source.live then return nil,"released" end
-        return gallery.settingsRow(parent,reflow,options,bus.views,function(strings) return panelItems({source},true,strings) end)
+        return gallery.settingsRow(parent,reflow,options,bus.views,function(strings)
+            return panelItems({source},true,strings,options and options.sample)
+        end)
     end
     function impl.SettingsTab(source,options)
         if not source.live then return nil,"released" end
         return gallery.settingsTab(options,"notices","Notices",function(parent,reflow,strings)
-            return bus.impl.NewSettings(source,parent,reflow,{strings=strings})
+            return bus.impl.NewSettings(source,parent,reflow,{strings=strings,sample=options and options.sample})
         end,function() return source.scope end)
     end
 

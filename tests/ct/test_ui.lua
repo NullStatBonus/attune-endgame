@@ -1058,6 +1058,7 @@ ct.test("the look of the notices follows a copied, reset and deleted profile", {
     db:SetProfile(first); db:SetProfile("Old"); ctx.advance(1)
     local look, own = notices.Look(), db.global.notices.scopes.Old.own
     near(look.scale, 1.2, "size"); near(look.opacity, 0.8, "the old default background"); near(look.textOpacity, 1, "text"); near(look.iconOpacity, 1, "icon")
+    ctx.eq(own.rows, nil, "how many show at once is not carried over")
     ctx.eq(own.point, "TOP"); near(own.y, -150, "the old place")
     -- A copy brings what the player set on the Notices tab.
     ctx.ok(notices.SetLook({ scale = 1.5 }))
