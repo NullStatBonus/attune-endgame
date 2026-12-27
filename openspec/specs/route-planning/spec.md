@@ -152,7 +152,7 @@ Items that a quest asks for and that are crafted, gathered or bought SHALL be a 
 - **THEN** the route does not ask for them again
 
 ### Requirement: Shortest route follows a prepared order
-With Shortest route, the planner SHALL follow the order prepared for the player's faction and filters, and SHALL respect prerequisites, snoozes, a goal put first and the quest log limit. A step the prepared order does not know SHALL still be planned. Without a prepared order that fits, the live planner SHALL decide.
+With Shortest route, the planner SHALL follow the order prepared for the player's faction and filters, and SHALL respect prerequisites, snoozes, a goal put first and the quest log limit. A step the prepared order does not know SHALL still be planned. Without a prepared order that fits, the live planner SHALL decide. A new prepared order SHALL replace an old one only when whole routes with a tight quest log need no more dungeon visits with it.
 
 #### Scenario: Much is done already
 - **WHEN** the player has done many steps in another order
@@ -165,6 +165,10 @@ With Shortest route, the planner SHALL follow the order prepared for the player'
 #### Scenario: Set Collector
 - **WHEN** the player follows only the Dungeon Set 2 chain and keys
 - **THEN** the live planner orders the route
+
+#### Scenario: An order that is shorter only on paper
+- **WHEN** a new order has less travel with plenty of room in the quest log, and more dungeon visits with a nearly full one
+- **THEN** it is not used
 
 ### Requirement: A missing reputation can be earned on the route
 When a quest waits for a reputation, the Route tab SHALL say how much is missing, from the game's own number, and how many quests wait. Where the addon knows a way to earn it, a click SHALL show what helps, and another SHALL put it on the route as a stop. It SHALL never be added by itself, and the player SHALL be able to take it off. The stop SHALL end when the standing is reached. No time and no number of kills SHALL be given.
