@@ -296,7 +296,7 @@ local function takeOff()
         end
         E.flying, E.trip = { kind = "fly", name = n[5], at = n, secs = 0, other = not chosen.planned }, nil
         log("flight: another one, planning from where it lands")
-        E.Refresh("flight")
+        E.Refresh("flight"); changed()
         return
     end
     -- A flight nobody chose on the map, such as one of a quest, may go anywhere.

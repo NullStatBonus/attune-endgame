@@ -285,9 +285,22 @@ test("the only way on foot between north and south is through Blackrock Mountain
     local function by(to) for _, leg in ipairs(fly.Legs(T.ToWorld(1455, 0.5, 0.5), to, "there", fly.State())) do if leg.kind == "fly" then return leg.name end end end
     assert(by(tinkee):find("Morgan's Vigil", 1, true), by(tinkee)); assert(by(T.ToWorld(1427, 0.39, 0.39)):find("Thorium Point", 1, true))
     -- Riverglades has a road to the Badlands in the north and one to Redridge in the south.
-    eq(T.Region({ 0, -7420, -3449 }), 0); eq(T.Region({ 0, -9200, -2200 }), "south"); eq(T.Region(vigil), "south"); eq(T.Region(thorium), 0)
+    eq(T.Region({ 0, -7420, -3449 }), 0); eq(T.Region({ 0, -9200, -2200 }), "south"); eq(T.Region(vigil), "steppes"); eq(T.Region(thorium), 0)
     -- The dungeons inside can be reached from both sides.
     for _, from in ipairs { thorium, vigil } do assert(foot.Cost(from, { 0, -7523, -1233 }, foot.State()) < math.huge) end
+end)
+test("nobody rides over the mountains from Stormwind to the Burning Steppes", function()
+    local n, brd = ns.TravelData.nodes, { 0, -7178, -929 }
+    local stormwind, vigil, lakeshire, darkshire = n[2], n[71], n[5], n[12]
+    eq(T.Region(stormwind), "south"); eq(T.Region(lakeshire), "south"); eq(T.Region(darkshire), "south"); eq(T.Region(n[70]), "steppes")
+    eq(T.Region(T.ToWorld(1429, 0.48, 0.42)), "south", "Northshire")
+    local fly = T.New { faction = "Alliance", known = { [2] = true, [71] = true, [5] = true, [74] = true, [6] = true } }
+    local legs = fly.Legs(stormwind, brd, "there", fly.State())
+    eq(legs[1].kind, "fly"); assert(#legs == 2 and legs[2].secs < 300, "then a short ride")
+    -- On foot the pass is the way, also from Redridge, which lies right below it.
+    local foot = T.New { faction = "Alliance", known = {} }
+    assert(foot.Cost(stormwind, brd, foot.State()) > 1.3 * T.Distance(stormwind, brd) * T.WIND / 11.2, "round through Redridge")
+    assert(foot.Cost(lakeshire, vigil, foot.State()) < 2 * T.Distance(lakeshire, vigil) * T.WIND / 11.2, "the pass is near Lakeshire")
 end)
 test("a portal leads from Rut'theran Village up to Darnassus", function()
     local foot = T.New { faction = "Alliance", known = {} }
@@ -572,7 +585,7 @@ test("a dungeon is entered with room for every quest that starts inside", functi
             row(40, "Pick Up", "Burning Steppes", 1001), row(50, "Turn In", "Burning Steppes", 1001, "40"),
             { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "15&20&30&50", STAGE = "60" } }
         local g = goals({ brd = true }, nil, { data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = rows } })
-        local o = { start = SW, order = R.Order("P2001 T2001 P2002 P2003 T1001"), log = { have = have, max = 40 }, onQuest = function(id) return id == 1001 end }
+        local o = { start = { 0, -7523, -1233 }, order = R.Order("P2001 T2001 P2002 P2003 T1001"), log = { have = have, max = 40 }, onQuest = function(id) return id == 1001 end }
         for k, v in pairs(more or {}) do o[k] = v end
         return build(g, { ["Pick Up1001"] = true }, o)
     end

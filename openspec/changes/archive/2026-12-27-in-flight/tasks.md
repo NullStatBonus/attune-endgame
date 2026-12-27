@@ -1,0 +1,3 @@
+- [x] The current step names the flight
+- [x] The pass from Redridge to the Burning Steppes
+- [x] Test, guardrail and docs
