@@ -399,6 +399,9 @@ test("nobody rides over the mountains around Mount Hyjal and Winterspring", func
     local fly = T.New { faction = "Alliance", known = { [foothills] = true, [everlook] = true, [65] = true, [26] = true, [27] = true } }
     local legs = fly.Legs({ 1, 4700, -2900 }, n[6], "there", fly.State())
     assert(legs[1].name:find("Tainted Foothills", 1, true), "the flight master in Hyjal, not the one in Felwood: " .. legs[1].name); eq(legs[2].kind, "fly")
+    -- From the south-west corner the first step was once the boat in Auberdine, straight over the mountains.
+    legs = fly.Legs({ 1, 4582, -1653 }, n[6], "there", fly.State())
+    assert(legs[1].name:find("Tainted Foothills", 1, true), "not the dock in Auberdine: " .. legs[1].name); eq(legs[1].to, "fly"); eq(legs[2].kind, "fly")
     -- On foot the way out is the gorge and then the tunnel.
     local foot = T.New { faction = "Alliance", known = {} }
     local out = foot.Cost(n[foothills], n[65], foot.State())
