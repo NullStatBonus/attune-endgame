@@ -101,26 +101,37 @@ ct.test("dungeon runs and trips are measured and used", { failOnError = true }, 
     local function work() for _, s in ipairs(E.route.stops) do if s.place.instance and s.place.instance.key == "brd" and not s.talk then return s end end end
     local guess = work().work
     ctx.eq(W.Run(work()), nil) -- no time is shown before it is measured
+    -- Long runs are proven in tests/run.lua. Here real ticks begin, feed and end them, and the hours between are filled in.
+    local function enter()
+        inside, world.at = 230, nil; ctx.advance(6)
+        return ns.db.char.run
+    end
+    local function leave(run, count)
+        inside, world.at = nil, STEPPES
+        run.secs, run.left = 1500, ns.Learn.OUT - 1; ctx.advance(6)
+        ctx.eq(ns.db.char.run, nil); ctx.eq(#ns.db.global.times.runs.brd, count)
+    end
     for i = 1, 3 do
-        inside, world.at = 230, nil
-        ctx.advance(1500)
+        local run = enter()
+        if i == 1 then
+            local was = run.secs; ctx.advance(10)
+            ctx.ok(run.secs - was >= 9 and run.secs - was <= 11, "ticks add play time: " .. run.secs - was)
+            inside, world.at = nil, STEPPES; ctx.advance(6)
+            ctx.eq(ns.db.char.run, run, "not over at once"); ctx.ok(run.left > 0, "ticks count the time outside")
+            inside, world.at = 230, nil; ctx.advance(6)
+            ctx.eq(ns.db.char.run, run, "back in time: the same run")
+        end
         for _ = 1, 3 do ctx.fire("ENCOUNTER_END", 1, "Boss", 1, 5, 1, {}) end
         ctx.fire("ENCOUNTER_END", 2, "Wipe", 1, 5, 0, {})
-        ctx.eq(ns.db.char.run.bosses, 3)
-        inside, world.at = nil, STEPPES
-        ctx.advance(140)
-        ctx.eq(ns.db.char.run, nil); ctx.eq(#ns.db.global.times.runs.brd, i)
+        ctx.eq(run.bosses, 3)
+        leave(run, i)
     end
     -- No boss this time: the tasks of the route tell, also when a hand-in takes the items away right after.
-    inside, world.at = 230, nil
-    ctx.advance(1500)
-    ctx.ok(next(ns.db.char.run.steps), "tasks noted")
-    for id in pairs(ns.db.char.run.steps) do E.done[id] = true end
-    ctx.advance(5)
-    inside, world.at = nil, STEPPES
-    ctx.advance(8); E.done = {}; E.Refresh("test")
-    ctx.advance(140)
-    ctx.eq(#ns.db.global.times.runs.brd, 4)
+    local run = enter()
+    ctx.ok(next(run.steps), "tasks noted")
+    for id in pairs(run.steps) do E.done[id] = true end
+    ctx.advance(6); E.done = {}
+    leave(run, 4)
     table.remove(ns.db.global.times.runs.brd); E.Refresh("test"); ctx.advance(3)
     local own = work()
     ctx.ok(math.abs(own.work - 1500) < 30 and own.work < guess and own.runs == 3, tostring(own.work))
@@ -134,9 +145,9 @@ ct.test("dungeon runs and trips are measured and used", { failOnError = true }, 
     E.leg = { trip = E.trip, now = 1, walk = true, secs = 100, moved = 0 }
     local plan = E.Refresh
     E.Refresh = function() end; E.Retime = function() end
-    for i = 1, 24 do world.at = { here[1], here[2] + i * 40, here[3] }; ctx.advance(5) end
-    ctx.advance(60)
-    ctx.ok(E.moved >= 110 and E.moved <= 130, tostring(E.moved))
+    for i = 1, 4 do world.at = { here[1], here[2] + i * 40, here[3] }; ctx.advance(5) end
+    ctx.advance(10)
+    ctx.ok(E.moved >= 15 and E.moved <= 25, tostring(E.moved))
     E.Refresh = plan
     ctx.reload()
     ctx.eq(#ctx.ns.db.global.times.runs.brd, 3)
@@ -145,5 +156,6 @@ ct.test("dungeon runs and trips are measured and used", { failOnError = true }, 
     ctx.ns.Engine.ForgetTimes()
     ctx.eq(#ctx.ns.Words.Times(), 0)
     ctx.ns.db.char.run = late; ctx.advance(6)
+    ctx.eq(ctx.ns.db.char.run, nil)
     ctx.eq(#ctx.ns.Words.Times(), 0) -- a run from before the times were cleared
 end)

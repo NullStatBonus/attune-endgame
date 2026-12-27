@@ -78,6 +78,15 @@ test("a run goes on after a death or a reload, and breaks do not count", functio
     over = nil; look(700, 230); look(120, nil); assert(not over); look(5, 230); eq(over.secs, 695, "back too late"); eq(run.secs, 0)
     over = nil; look(10, 230); look(5, 329); eq(over.map, 230); eq(run.map, 329, "another dungeon is another run")
 end)
+test("25 minutes of play count to the second, and two minutes outside do not end the run", function()
+    local run, over
+    local clock = 1000
+    local function look(secs, map)
+        for _ = 1, secs / 5 do clock = clock + 5; run, over = N.Run(run, map, clock, false, false) end
+    end
+    look(1505, 230); eq(run.secs, 1500); look(120, nil); assert(run and not over)
+    look(5, nil); assert(not run); eq(over.secs, 1500)
+end)
 test("a run counts for the dungeon whose tasks were done there", function()
     local run = { secs = 3600, bosses = 0 }
     eq(N.Which(run, { brd = { 2, 4 } }, { "brd" }), "brd"); eq(N.Which(run, { brd = { 1, 4 } }, { "brd" }), nil, "left early")
