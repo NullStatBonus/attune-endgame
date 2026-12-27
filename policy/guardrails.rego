@@ -78,6 +78,8 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#102 no ride over the mountains to the Burning Steppes": "nobody rides over the mountains from Stormwind to the Burning Steppes",
+	"#101 another flight is named while it lasts": "on another flight the tracker says where it goes, and what follows after landing",
 	"#93 one answer to ready to enter": "a goal is as ready as the checklist of its run",
 	"#32 every open dungeon has an entrance": "every open dungeon with quests has an entrance, and one that is not confirmed says so",
 	"#32 a summon teaches no entrance": "the first visit teaches an entrance that is not confirmed, and a summon does not",

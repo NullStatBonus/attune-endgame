@@ -1153,6 +1153,28 @@ ct.test("another flight than the planned one leads on from where it lands", { fa
     ctx.eq(E.route.stops[1].key, first, "landing does not change the directions")
 end)
 
+ct.test("on another flight the tracker says where it goes, and what follows after landing", { failOnError = true }, function(ctx)
+    local ns, _, fly, land = airport(ctx)
+    local E, U, n = ns.Engine, ns.UI, ns.TravelData.nodes[2]
+    local plan = E.Refresh
+    E.Refresh = function() end
+    fly(3)
+    ctx.eq(U.hud.now:GetText(), "Flying to " .. n[5], "at once, before the new plan")
+    E.Refresh = plan; E.Refresh("flight"); ctx.advance(3)
+    local lines, _, at, walk = ns.Words.Lines(E.route.stops[1], true)
+    ctx.eq(U.hud.now:GetText(), "Flying to " .. n[5])
+    ctx.eq(U.hud.next:GetText(), lines[at]); ctx.ok(U.hud.next:IsShown(), "the way on from there")
+    local left = walk - at
+    ctx.eq(U.hud.rest:IsShown() and U.hud.rest:GetText() or nil, left == 1 and "1 more step" or left > 1 and left .. " more steps" or nil)
+    -- A plan from before the takeoff that ends in the air is not shown.
+    local from = E.planned
+    E.planned = { 0, -4821, -1155 }; U.Refresh()
+    ctx.eq(U.hud.now:GetText(), "Flying to " .. n[5]); ctx.ok(not U.hud.next:IsShown() and not U.hud.rest:IsShown(), "no steps of the old way")
+    E.planned = from; land(2); ctx.advance(3)
+    ctx.ok(not U.hud.now:GetText():find("Flying to", 1, true), "over after landing: " .. U.hud.now:GetText())
+    ctx.ok(E.trip.now == 1, "nothing is ticked")
+end)
+
 ct.test("a plan from before the takeoff does not give the way on", { failOnError = true }, function(ctx)
     local ns, _, fly = airport(ctx)
     local E, n = ns.Engine, ns.TravelData.nodes[2]

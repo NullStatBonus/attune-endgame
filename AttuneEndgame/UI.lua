@@ -384,6 +384,13 @@ local function trail(route, stop, next, goal)
     end
     -- "Buy 2 of it" would not say that it can be crafted too.
     if here and now and #stop.steps == 1 and stop.steps[1].goods == "craft" then o.now = title end
+    -- On a flight of the player's own choice the way starts where it lands. A plan from another place says nothing about it.
+    if E.flying and E.flying.other and not U.demo then
+        local known = E.trip and E.planned and ns.Travel.Distance(E.planned, E.flying.at) < 1
+        local left = known and last - at or 0
+        o.now, o.coming, o.rest = L["Flying to %s"]:format(E.flying.name), known and o.now or nil, nil
+        if left > 0 then o.rest = left == 1 and L["1 more step"] or L["%d more steps"]:format(left) end
+    end
     -- The goal at the top is not named again.
     local name = goal and W.Goal(goal.entry)
     if quest then o.whom = L["For %s"]:format(quest) end

@@ -66,17 +66,20 @@ function T.Region(p)
     -- The south of the Eastern Kingdoms and the rest meet only inside Blackrock Mountain.
     if p[1] == 0 then
         if p[2] > -7750 and p[2] < -7150 and p[3] > -1350 and p[3] < -900 then return "blackrock" end
+        -- Mountains also close the Burning Steppes off from Elwynn Forest and Redridge, but for one pass.
+        if p[2] < -7400 and p[2] > -8671 and p[3] < -267 and p[3] > -3200 then return "steppes" end
         if p[2] < (p[3] < -3200 and -7550 or -7400) then return "south" end -- the Badlands reach further south than the Burning Steppes reach north
     end
     return p[1]
 end
 -- Where one can walk from one region to another: map, x, y and both regions.
--- The roads of Riverglades to Redridge and to the Badlands, and the mouths of Blackrock Mountain.
+-- The roads of Riverglades to Redridge and to the Badlands, the mouths of Blackrock Mountain, and the pass from Redridge to the Burning Steppes.
 T.GATES = {
     { 2548, 0.157, 0.692, "riverglades", "south" }, { 2548, 0.321, 0.299, "riverglades", 0 },
     { 1452, 0.510, 0.840, "hyjal", "winterspring" }, -- Darkwhisper Gorge
     { 1452, 0.275, 0.345, "winterspring", 1 }, -- Timbermaw Hold
-    { 1427, 0.349, 0.839, "blackrock", 0 }, { 1428, 0.291, 0.380, "blackrock", "south" },
+    { 1427, 0.349, 0.839, "blackrock", 0 }, { 1428, 0.291, 0.380, "blackrock", "steppes" },
+    { 1433, 0.413, 0.065, "steppes", "south" }, -- position checked against Mapzeroth, captured on both sides
 }
 
 function T.Distance(a, b)

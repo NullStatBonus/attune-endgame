@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.3
+
+- When you take another flight than the planned one, the tracker says where you are **flying to**, and shows the way on from there below it. It used to show the first step after landing as the current one.
+- The route no longer rides over the mountains from Stormwind to the Burning Steppes. It takes a flight near the goal, or the pass from Redridge.
+
 ## 0.25.2
 
 - **Shorter routes.** The prepared orders behind **Shortest route** were searched again for Attune 16001-54. With a nearly full quest log, the whole route of the **Completionist** has about half an hour less travel on average, with the same number of dungeon visits. The orders of the **Dungeon Runner** now hold every quest too; their travel stays about the same.
