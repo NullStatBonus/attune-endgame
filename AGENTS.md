@@ -1,14 +1,20 @@
 # Attune Endgame
 
 - Document each piece of work in a GitHub issue, and link its commits.
-- All checks: `make check test plan CT=<checkthat>/tools/ct`. Run them on the test machine, not on the author's computer. `make screens` draws every screen for a visual check.
+- Run checks on the test machine. During edits, run only affected cases. Test affected player flows on simulated Era and Forever within the time limit.
+- Start with the affected route, adapter or UI test. For tracker changes follow the [single-case example](docs/maintainers/agent-guide.md#one-tracker-case).
+  Confirm one result per client. Keep missing results pending.
+- After a failure, check the prerequisite, failed case or plan first. Preserve the exit code through log filtering.
+- Set `CT_BIN` to the pinned `tools/ct` executable. When the change is complete and focused checks pass,
+  run `make check test plan CT="${CT_BIN:?}"` once. Repeat only on request or for a mandatory gate.
+  Use `make screens` for a complete visual review. Wait on the existing job for long route searches.
 - A test in `tests/ct` plays at most 150 simulated seconds (`tests/ct_head.lua`). Test long play in `tests/run.lua`, and fill in the state in the client test.
 - Copy nothing from Attune into this repository, tests included. It has no license. `tests/fixture.lua` is invented data in the same shape.
 - Only `Adapter.lua` and the frame code in `UI.lua` and `Intro.lua` call the game. `Travel`, `Chains`, `Route` and `Runs` stay plain Lua.
 - New files go in both TOC files in the same order. Player text is `L["a whole English sentence"]`.
 - Resolve LibThatThat with `ns.LTTProvider(minor, ...)` where it is used, and handle `nil, reason`.
 - This addon has a minimap button, on purpose. Keep the switch that hides it.
-- Never log or report a character name.
+- Never log character names or chat text. Never report a character name.
 - Change `README.md`, `docs/commands.md` and `CHANGELOG.md` with the behavior they describe.
 
 ## Guardrails
