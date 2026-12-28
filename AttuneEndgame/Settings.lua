@@ -299,6 +299,7 @@ local function pages(l)
     local about
     out[#out + 1] = assert(l.NewTabbedPage({ id = "about", title = L["About"], help = L["See the version, how to start, and every chat command."], tabs = {
         { id = "summary", title = L["About"], render = function(body, width)
+            width = math.min(width, 600) -- a tab that draws itself gets the full width
             about = about or assert(l.NewAbout(body, width, ns.LibThatThatPins, { heading = L["Attune Endgame · Version %s"]:format(tostring(ns.Adapter.version(name))),
                 purpose = L["Plans the best route through your level 60 attunements, dungeons and raids. Quest chains come from Attune by CixiDelmont. Quest places come from MetaForge, https://metaforge.app"],
                 gettingStarted = L["Getting started"], guide = L["Open a flight master's map once, then follow the tracker. Type /aeg for the full route."],
@@ -320,7 +321,7 @@ function ns.OpenSettings(page)
     if not ns.window then
         local l, why = ns.LTTProvider(17, "NewSettingsWindow", "NewFormPage", "NewTabbedPage", "NewAbout", "NewCommandList")
         if not l then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
-        ns.window = assert(l.NewSettingsWindow(ns.Dress { app = name, title = L["Attune Endgame"], addonTitle = L["Addon"], native = true,
+        ns.window = assert(l.NewSettingsWindow(ns.Dress { app = name, title = L["Attune Endgame"], addonTitle = L["Addon"], native = true, icon = "Interface/AddOns/AttuneEndgame/Media/icon.tga",
             formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, scope = function() return L["Profile: %s"]:format(ns.db:GetCurrentProfile()) end, pages = pages(l) }))
         local launch = ns.LTTProvider(17, "NewSettingsLauncher")
         if launch then S.launcher = launch.NewSettingsLauncher(ns.window, { app = name, title = L["Attune Endgame"], action = L["Open settings"], open = ns.OpenSettings }) end

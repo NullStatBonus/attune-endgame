@@ -1181,6 +1181,12 @@ ct.test("every settings page has a line of help and its heading in the sidebar",
     has("navigation", "Choose who shows the way, and how you travel.")
     has("advanced", "Record a problem and copy a report about it.", "Recording", "Enable debug recording", "Debug report", "Show debug report", "Clear", "Clear recording")
     has("about", "See the version, how to start, and every chat command.", "Compare the included versions with the ones loaded for this session.")
+    local function find(frame, text)
+        for _, r in ipairs({ frame:GetRegions() }) do if r.GetText and r:IsVisible() and r:GetText() == text then return r end end
+        for _, c in ipairs({ frame:GetChildren() }) do local r = c:IsVisible() and find(c, text); if r then return r end end
+    end
+    ctx.eq(math.floor(find(ns.window.frame, "Compare the included versions with the ones loaded for this session."):GetWidth() + 0.5), 600, "as wide as the other pages")
+    ctx.ok(tostring(ns.window.surface.icon:GetTexture()):find("AttuneEndgame/Media/icon", 1, true), "the addon's icon: " .. tostring(ns.window.surface.icon:GetTexture()))
     ns.window.tabs.buttons[2]:Click(); ctx.advance(0.5)
     has("about", "Commands", "Enter commands in chat. Replace text in angle brackets with your own value.")
 end)
