@@ -1,6 +1,6 @@
 local _, ns = ...
 ns.LibThatThatPins = {
-    {major="LibThatThat-1.0", minor=21, sha256="5ce7750962ff80ea2a2720a671293c137b60cf1702849ec17a4a755425d1adce", revision="380bfa12f6e0941875bdc699a0b4deae8f2bdaa2"},
+    {major="LibThatThat-1.0", minor=21, sha256="c2ce04e08ba256851faba83913bd32465927b7714e69a598289d7577d4c6f764", revision="102093382f1b1a2659e2a3e22c52f2cfc0545cc4"},
     {major="CallbackHandler-1.0", minor=8, sha256="24f7342068e0d1b8d38ee1b8c7ceeea625bea079a01f0222e341660c7b104432", revision="ac3d1225037e0dc74e025a72342c0f7824aae147"},
     {major="AceDB-3.0", minor=40, sha256="eb264524d978a457b926a38337ff82df3c86e86dc15cfe72518b13198ee69a6b", revision="ac3d1225037e0dc74e025a72342c0f7824aae147"},
 }

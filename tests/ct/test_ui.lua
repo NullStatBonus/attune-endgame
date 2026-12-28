@@ -989,18 +989,18 @@ ct.test("every window follows the appearance settings and the theme", { failOnEr
     local themes = ns.Themes()
     ns.UI.Open("route"); ns.OpenSettings("appearance"); ctx.advance(1)
     local function near(got, want, what) ctx.ok(math.abs(got - want) < 0.01, what .. ": " .. tostring(got)) end
-    near(ns.UI.window.surface.fill:GetAlpha(), 0.8, "background before any change")
+    near(ns.UI.window.surface.fill:GetAlpha(), 1, "background before any change")
     ctx.ok(themes.SetLook({ opacity = 0.3, textOpacity = 0.5, scale = 1.2 })); ctx.advance(1)
     for name, view in pairs({ route = ns.UI.window, settings = ns.window }) do
         near(view.surface.fill:GetAlpha(), 0.3, name .. " background"); near(view.frame:GetScale(), 1.2, name .. " size")
     end
     near(ns.UI.sum:GetAlpha(), 0.5, "the addon's own text"); near(ns.UI.window.body:GetAlpha(), 1, "text is not dimmed twice")
-    near(ns.UI.hud:GetScale(), 1, "the tracker keeps its size"); near(ns.UI.surface.fill:GetAlpha(), 0.8, "the tracker keeps its background")
+    near(ns.UI.hud:GetScale(), 1, "the tracker keeps its size"); near(ns.UI.surface.fill:GetAlpha(), 1, "the tracker keeps its background")
     -- The tracker's own settings leave the windows alone.
     ns.Settings.Set("tracker.background-opacity", 60); ns.Settings.Set("tracker.scale", 150); ctx.advance(1)
     near(ns.UI.hud:GetScale(), 1.5, "tracker size"); near(ns.UI.surface.fill:GetAlpha(), 0.6, "tracker background")
     near(ns.UI.window.frame:GetScale(), 1.2, "route size stays"); near(ns.UI.window.surface.fill:GetAlpha(), 0.3, "route background stays")
-    ctx.eq(themes.Selected(), "black")
+    ctx.eq(themes.Selected(), "classic")
     ctx.ok(ns.Settings.Set("theme", "frostguard"), "theme"); ctx.advance(2)
     ctx.eq(ns.db.profile.theme, "frostguard")
     near(ns.UI.window.surface.fill:GetAlpha(), 0.3, "opacity stays after a theme change")
@@ -1017,6 +1017,7 @@ ct.test("an update keeps the look that the player chose, once for each profile",
         local p = db.profile
         p.theme, p.hud.scale, p.hud.background, p.hud.text = theme, scale, background, text
         for k in pairs(p.look) do p.look[k] = nil end
+        db.global.start = nil
     end
     local first = db:GetCurrentProfile()
     db:SetProfile("Second"); old("black", 100, 80, 100)
@@ -1044,6 +1045,91 @@ ct.test("an update keeps the look that the player chose, once for each profile",
     ctx.reload(); ctx.advance(4); ns = ctx.ns; ns.UI.Open("route"); ctx.advance(1)
     near(ns.UI.window.frame:GetScale(), 1, "reset size"); near(ns.UI.window.surface.fill:GetAlpha(), 1, "reset background")
     ctx.ok(ns.UI.Notices().Look().scale ~= 1.2, "reset notice size"); near(ns.UI.hud:GetScale(), 1.2, "the tracker is not reset")
+    -- One old text opacity is now two settings.
+    ctx.eq(ns.Settings.Get("tracker.text-opacity"), 50); ctx.eq(ns.Settings.Get("tracker.icon-opacity"), 50)
+end)
+
+ct.test("a new player starts with Classic at 100%, and an older profile keeps its look without a saved value", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function near(got, want, what) ctx.ok(got and math.abs(got - want) < 0.01, what .. ": " .. tostring(got)) end
+    local function look(what, theme, back)
+        ns.UI.Open("route"); ctx.advance(1)
+        ctx.eq(ns.Themes().Selected(), theme, what); ctx.eq(ns.Settings.Get("theme"), theme, what)
+        near(ns.UI.surface.fill:GetAlpha(), back, what .. " tracker background"); near(ns.UI.window.surface.fill:GetAlpha(), back, what .. " window background")
+        near(ns.UI.hud:GetScale(), 1, what .. " tracker size"); near(ns.UI.window.frame:GetScale(), 1, what .. " window size")
+        for _, key in ipairs({ "text", "icon" }) do ctx.eq(ns.Settings.Get("tracker." .. key .. "-opacity"), 100, what) end
+        ctx.ok(not ns.UI.Notices().Look().scale or ns.UI.Notices().Look().scale == 1, what .. " notices")
+    end
+    look("new player", "classic", 1)
+    ns.OpenSettings("home"); ctx.advance(0.5)
+    near(ns.window.frame:GetWidth(), 940, "settings width"); near(ns.window.frame:GetHeight(), 620, "settings height"); ns.window.Close()
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; look("new player after a reload", "classic", 1)
+    -- As 0.26 left it when nothing was changed: only the character's profile name, and the window's old size.
+    local db = ns.db
+    local first = db:GetCurrentProfile()
+    db:ResetProfile(); db.global.start, db.global.notices = nil, nil
+    for k in pairs(db.profile.look) do db.profile.look[k] = nil end
+    db.profile.windows.settings = { point = "TOPLEFT", x = 100, y = -100, width = 760, height = 520 }
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; look("older player", "black", 0.8)
+    ctx.eq(ns.db.global.notices.scopes[first].detached, nil, "the unchanged notice stays in the stack of all addons")
+    ns.OpenSettings("home"); ctx.advance(0.5); near(ns.window.frame:GetWidth(), 940, "the old size was not a choice"); ns.window.Close()
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; look("older player after a reload", "black", 0.8)
+    ns.db:SetProfile("Fresh"); ctx.advance(2); look("new profile", "classic", 1)
+    ns.db:SetProfile(first); ctx.advance(2); look("back", "black", 0.8)
+    ns.db:ResetProfile(); ctx.advance(2); look("reset", "classic", 1)
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; look("reset after a reload", "classic", 1)
+end)
+
+ct.test("profiles that saved nothing are known by their characters", { failOnError = true }, function(ctx)
+    local ns = ctx.ns
+    local saved = { profileKeys = { A = "Default" }, profiles = { Other = { theme = "frostguard", hud = { background = 100, text = 60 } } } }
+    ns.KeepStart(saved)
+    ctx.eq(saved.profiles.Default.theme, "black"); ctx.eq(saved.profiles.Default.hud.background, 80); ctx.eq(saved.profiles.Default.hud.icon, nil)
+    ctx.eq(saved.profiles.Other.theme, "frostguard"); ctx.eq(saved.profiles.Other.hud.background, 100); ctx.eq(saved.profiles.Other.hud.icon, 60)
+    saved.profiles.Default = {}; ns.KeepStart(saved); ctx.eq(saved.profiles.Default.theme, nil, "only once")
+end)
+
+ct.test("the tracker has a sample, a move mode and a default look", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, S = ns.UI, ns.Settings
+    S.Set("tracker", false); ctx.advance(0.5); ctx.ok(not U.hud:IsShown(), "off")
+    U.Sample(); ctx.advance(1); ctx.ok(U.hud:IsShown(), "the sample shows"); ctx.ok(not U.window or not U.window.frame:IsShown(), "without the route window")
+    ctx.advance(10); U.Sample(); ctx.advance(10); ctx.ok(U.hud:IsShown(), "a second click starts again")
+    ctx.advance(6); ctx.ok(not U.hud:IsShown(), "and it ends"); ctx.eq(ns.Settings.Get("tracker"), false)
+    S.Move(); ctx.advance(0.5)
+    ctx.ok(U.hud:IsShown() and U.hud.placing[1].frame:IsShown() and U.hud.placing[2].frame:IsShown(), "Done and Cancel")
+    U.hud:ClearAllPoints(); U.hud:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 200, -200)
+    U.hud.placing[2].buttons[1]:Click(); ctx.advance(0.5); ctx.eq(ns.db.profile.hud.position, nil, "Cancel"); ctx.ok(not U.hud:IsShown(), "off again")
+    S.Move(); ctx.advance(0.5); U.dragged = true; U.hud:ClearAllPoints(); U.hud:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 200, -200)
+    U.hud.placing[1].buttons[1]:Click(); ctx.advance(0.5)
+    ctx.ok(ns.db.profile.hud.position and math.abs(ns.db.profile.hud.position.x - 200) < 1, "Done keeps the place"); ctx.ok(not U.moving, "over")
+    S.Set("tracker", true); ctx.advance(0.5); ctx.ok(U.hud:IsShown() and not U.hud.placing[1].frame:IsShown(), "no buttons left")
+    -- Its own color, and the theme's again.
+    local t = ns.db.profile.hud
+    t.color = { 0.5, 0.2, 0.1 }; U.Look(); ctx.ok(U.tinted, "own color")
+    t.color = nil; U.Look(); ctx.ok(not U.tinted, "the theme's color")
+    S.Set("tracker.icon-opacity", 40); ctx.advance(0.5)
+    ctx.ok(math.abs(U.hud.divider:GetAlpha() - 0.4) < 0.01, "icons"); ctx.ok(math.abs(U.hud.title:GetAlpha() - 1) < 0.01, "text stays")
+end)
+
+ct.test("every settings page has a line of help and its heading in the sidebar", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function texts(frame, out)
+        for _, r in ipairs({ frame:GetRegions() }) do if r.GetText and r:IsVisible() and r:GetText() then out[#out + 1] = r:GetText() end end
+        for _, c in ipairs({ frame:GetChildren() }) do if c:IsVisible() then texts(c, out) end end
+        return out
+    end
+    local function has(page, ...)
+        ns.OpenSettings(page); ctx.advance(0.5)
+        local all = "\n" .. table.concat(texts(ns.window.frame, {}), "\n") .. "\n"
+        for _, want in ipairs({ ... }) do ctx.ok(all:find("\n" .. want .. "\n", 1, true), page .. ": " .. want .. " in" .. all) end
+    end
+    has("home", "Setup", "Display", "Addon", "Choose what comes first, and what the addon shows you.")
+    has("navigation", "Choose who shows the way, and how you travel.")
+    has("advanced", "Record a problem and copy a report about it.", "Recording", "Enable debug recording", "Debug report", "Show debug report", "Clear", "Clear recording")
+    has("about", "See the version, how to start, and every chat command.", "Compare the included versions with the ones loaded for this session.")
+    ns.window.tabs.buttons[2]:Click(); ctx.advance(0.5)
+    has("about", "Commands", "Enter commands in chat. Replace text in angle brackets with your own value.")
 end)
 
 ct.test("the look of the notices follows a copied, reset and deleted profile", { failOnError = true }, function(ctx)
@@ -1054,7 +1140,7 @@ ct.test("the look of the notices follows a copied, reset and deleted profile", {
     ctx.eq(db.global.notices.scopes[first].detached, nil, "an unchanged profile stays in the stack of all addons")
     -- One old value changed: all of the old look and its place come along.
     db:SetProfile("Old"); db.global.notices.scopes.Old = nil
-    db.profile.hud.scale = 120; for k in pairs(db.profile.look) do db.profile.look[k] = nil end
+    db.profile.hud.scale, db.profile.hud.background, db.profile.oldStart = 120, 80, true; for k in pairs(db.profile.look) do db.profile.look[k] = nil end
     db:SetProfile(first); db:SetProfile("Old"); ctx.advance(1)
     local look, own = notices.Look(), db.global.notices.scopes.Old.own
     near(look.scale, 1.2, "size"); near(look.opacity, 0.8, "the old default background"); near(look.textOpacity, 1, "text"); near(look.iconOpacity, 1, "icon")
@@ -1090,7 +1176,7 @@ ct.test("the Theme tab changes no text of the tracker, only its colors", { failO
     ctx.ok(before:find("Clear", 1, true), before)
     ctx.ok(ns.Themes().SetLook({ textOpacity = 0.4, iconOpacity = 0.4, opacity = 0.2, scale = 1.5 })); ctx.advance(1)
     ctx.eq(read(), before)
-    ctx.ok(math.abs(ns.UI.hud:GetScale() - 1) < 0.01 and math.abs(ns.UI.surface.fill:GetAlpha() - 0.8) < 0.01, "nor its size or background")
+    ctx.ok(math.abs(ns.UI.hud:GetScale() - 1) < 0.01 and math.abs(ns.UI.surface.fill:GetAlpha() - 1) < 0.01, "nor its size or background")
     local r1, g1, b1 = ns.UI.hud.title:GetTextColor()
     ns.Settings.Set("theme", "frostguard"); ctx.advance(2)
     local r2, g2, b2 = ns.UI.hud.title:GetTextColor()
@@ -1134,11 +1220,11 @@ ct.test("the appearance page has the shared tabs, then the tracker", { failOnErr
     local tabs = ns.window.tabs
     ctx.eq(#tabs.buttons, 3)
     ctx.ok(shows("Theme") and shows("Notices") and shows("Tracker"), table.concat(read(tabs.frame, {}), ", "))
-    ctx.ok(not shows("Tell me when the next stop changes") and not shows("Size, opacity and tracker position"), "the theme is first")
+    ctx.ok(not shows("Tell me when the next stop changes") and not shows("Lock position"), "the theme is first")
     tabs.buttons[2]:Click(); ctx.advance(0.5)
-    ctx.ok(shows("Tell me when the next stop changes"), "the switch is on the Notices tab")
+    ctx.ok(shows("Tell me when the next stop changes"), "the switch is on the Notices tab"); ctx.ok(shows("Show sample"), "with a sample")
     tabs.buttons[3]:Click(); ctx.advance(0.5)
-    ctx.ok(shows("Size, opacity and tracker position"), "the tracker keeps its own settings")
+    for _, text in ipairs({ "Show sample", "Size", "Background color", "Background opacity", "Text opacity", "Icon opacity", "Lock position", "Move", "Reset position", "Default look" }) do ctx.ok(shows(text), text) end
 end)
 
 ct.test("numbered steps say where a person is", { failOnError = true }, function(ctx)

@@ -2,6 +2,7 @@
 - [x] Tabs Theme, Notices and Tracker
 - [x] Old size and opacity carried over once for each profile
 - [x] Tested beside another LibThatThat addon, in both load orders
+- [x] Settings pages after the settings standard, and the old start look kept for older profiles
 - [ ] Published LibThatThat 1.0.21: commit and checksum
 - [ ] The owner approves the look
 - [ ] Checked in the game

@@ -7968,6 +7968,43 @@ function lib.NewAppearanceEditor(parent,o)
     return view
 end
 
+-- The same settings for one of the addon's own surfaces, such as a tracker or a status window.
+function lib.NewLookSettings(parent,reflow,options)
+    if type(parent)~="table" or not parent.CreateTexture then return nil,"parent" end
+    if reflow~=nil and type(reflow)~="function" then return nil,"reflow" end
+    local o=options
+    if type(o)~="table" then return nil,"options" end
+    for _,name in ipairs({"get","set"}) do if type(o[name])~="function" then return nil,name end end
+    for name,kind in pairs({fields="table",minimum="table",strings="table",scope="function",disabled="function",
+        sample="function",move="function",resetPosition="function",defaults="function"}) do
+        if o[name]~=nil and type(o[name])~=kind then return nil,name end
+    end
+    local names,low={},{}
+    for _,name in ipairs(o.fields or {"scale","color","opacity","textOpacity","iconOpacity"}) do names[name]=true end
+    for name,value in pairs(o.minimum or {}) do
+        if type(value)~="number" or not (value>=0 and value<=.95) then return nil,"minimum" end
+        low[name]=math.floor(value*100+.5)
+    end
+    local tr=gallery.reader(o.strings)
+    local function why() return o.disabled and o.disabled() or nil end
+    local function fixed()
+        return why() or o.get("locked")==true and tr("The position is locked.") or nil
+    end
+    local items=gallery.lookItems({tr=tr,read=o.get,write=o.set,low=low,with={scope=o.scope,disabled=why}},names)
+    local actions={}
+    local function add(title,run,disabled)
+        if run then actions[#actions+1]={title=tr(title),run=run,disabled=disabled} end
+    end
+    add("Move",o.move,function() return fixed() or InCombatLockdown() and tr("You cannot move this in combat.") or nil end)
+    add("Reset position",o.resetPosition,fixed)
+    add("Default look",o.defaults,why)
+    if #actions>0 then items[#items+1]={scope=o.scope,actions=actions} end
+    if #items==0 then return nil,"fields" end
+    local list={{create=function(f,changed) return gallery.boxed(f,items,changed) end}}
+    if o.sample then table.insert(list,1,{scope=o.scope,actions={{title=tr("Show sample"),run=o.sample,disabled=why}}}) end
+    return lib.NewForm(parent,list,reflow)
+end
+
 function lib.NewNotificationPreview(parent,o)
     if not widgetHost(parent,o) or not entriesValid(o.samples)
         or (o.showAudio~=nil and type(o.showAudio)~="boolean")
@@ -9812,16 +9849,47 @@ end
         views[form.frame]=reflow or function() form.Refresh() end
         return {frame=form.frame,Refresh=function(width) return form.Refresh(width) end}
     end
+    -- Every addon shows these settings with the same names, order, and limits.
+    -- o={tr,read(name),write(name,value),with=fields for each row,low={name=lowest percentage}}
+    function gallery.lookItems(o,names)
+        local tr,read,write,list=o.tr,o.read,o.write,{}
+        local rows={
+            rows={title=tr("Show at once"),kind="range",min=1,max=20,step=1,exact=true,get=function() return read("rows") or 3 end},
+            grow={title=tr("Stack direction"),kind="choice",
+                choices={{id="auto",title=tr("By position")},{id="up",title=tr("Up")},{id="down",title=tr("Down")}},
+                get=function() return read("grow") or "auto" end,set=function(v) return write("grow",v~="auto" and v or nil) end},
+            color={title=tr("Background color"),kind="color",pick=true,
+                get=function() return read("color") or black end,set=function(v) return write("color",{v[1],v[2],v[3]}) end},
+            locked={title=tr("Lock position"),kind="check",get=function() return read("locked")==true end},
+        }
+        for name,title in pairs({scale="Size",opacity="Background opacity",textOpacity="Text opacity",iconOpacity="Icon opacity"}) do
+            rows[name]={title=tr(title),kind="range",min=o.low and o.low[name] or name=="scale" and 50 or 0,
+                max=name=="scale" and 200 or 100,step=5,unit="%",exact=true,
+                get=function() return math.floor((read(name) or 1)*100+.5) end,set=function(v) return write(name,v/100) end}
+        end
+        for _,name in ipairs({"rows","grow","scale","color","opacity","textOpacity","iconOpacity","locked"}) do
+            if names[name] then
+                local item=rows[name]
+                item.set=item.set or function(v) return write(name,v) end
+                for key,value in pairs(o.with or {}) do item[key]=value end
+                list[#list+1]=item
+            end
+        end
+        return list
+    end
     -- A ready tab for NewTabbedPage. The addon can put its own rows before and after the settings.
-    function gallery.settingsTab(options,id,title,create,scope)
+    function gallery.settingsTab(options,id,title,create,scope,sample)
         if options~=nil and type(options)~="table" then return nil,"options" end
         local o=options or {}
-        for name,kind in pairs({before="table",after="table",strings="table",visible="function",scope="function",sample="boolean"}) do
+        for name,kind in pairs({before="table",after="table",strings="table",visible="function",scope="function"}) do
             if o[name]~=nil and type(o[name])~=kind then return nil,name end
         end
+        if o.sample~=nil and type(o.sample)~="boolean" and type(o.sample)~="function" then return nil,"sample" end
         for _,name in ipairs({"id","title"}) do if o[name]~=nil and not validText(o[name]) then return nil,name end end
         local items={}
         for _,item in ipairs(o.before or {}) do items[#items+1]=item end
+        -- Each addon has one sample button, always at this place. It stays when another style hides the shared settings.
+        if sample then items[#items+1]={actions={sample(o)}} end
         -- Keep the addon's own rows apart from the shared ones.
         if #items>0 then
             items[#items+1]={visible=o.visible,create=function(parent)
@@ -9920,19 +9988,10 @@ end
                     list[2]={visible=all,create=function(f) return gallery.themePicker(f,common,colors,function() return v.Look(true).theme end,v.SelectShared) end}
                 end
                 if not o.look then return list end
-                local function percent(title,name,low,high)
-                    list[#list+1]={title=title,kind="range",min=low,max=high,step=5,unit="%",exact=true,scope=scope,
-                        get=function() return math.floor((read(name) or 1)*100+.5) end,
-                        set=function(value) return v.SetLook({[name]=value/100},all()) end}
-                end
-                percent(tr("Size"),"scale",50,200)
-                list[#list+1]={title=tr("Background color"),kind="color",pick=true,scope=scope,get=function()
-                    local look=v.Look(all())
-                    return look.color or colors(look.theme)[1]
-                end,set=function(c) return v.SetLook({color={c[1],c[2],c[3]}},all()) end}
-                percent(tr("Background opacity"),"opacity",0,100)
-                percent(tr("Text opacity"),"textOpacity",20,100)
-                percent(tr("Icon opacity"),"iconOpacity",0,100)
+                for _,item in ipairs(gallery.lookItems({tr=tr,low={textOpacity=20},with={scope=scope},
+                    read=function(name) return read(name) or name=="color" and colors(read("theme"))[1] or nil end,
+                    write=function(name,value) return v.SetLook({[name]=value},all()) end},
+                    {scale=true,color=true,opacity=true,textOpacity=true,iconOpacity=true})) do list[#list+1]=item end
                 list[#list+1]={actions={{title=tr("Default look"),run=function()
                     v.SetLook({scale=false,color=false,opacity=false,textOpacity=false,iconOpacity=false},all())
                 end}}}
@@ -9943,7 +10002,7 @@ end
                 return items(yes,function() return tostring(o.look and o.look()) end)
             end
             return gallery.targeted({tr=tr,isOwn=function() return not v.Joined() end,
-                own={title=tr("Use its own theme"),kind="check",look="switch",
+                own={title=tr("Use its own theme"),kind="check",
                     help=tr("Turn this off to share one theme with all compatible addons."),
                     get=function() return not v.Joined() end,set=function(on) return v.Join(not on) end},
                 allText=tr("These settings change every compatible addon that shares this theme."),
@@ -9997,7 +10056,7 @@ end)();
         grow=function(v) return v=="up" or v=="down" end,
         scale=function(v) return finite(v) and v>=.5 and v<=2 end,
         opacity=level,textOpacity=level,iconOpacity=level,color=rgb,title=validText,display=validText,category=validText,
-        muted=flag,detached=flag,maximum=function(v) return rank[v] end,
+        muted=flag,detached=flag,locked=flag,maximum=function(v) return rank[v] end,
     }
     local function fieldsOf(...)
         local list={}
@@ -10008,8 +10067,8 @@ end)();
     -- An addon in its own group can have its own look there.
     local ownFields=fieldsOf("rows","grow","scale","opacity","textOpacity","iconOpacity","color")
     local settingFields={look=fieldsOf("point","x","y","rows","grow","scale","opacity","textOpacity","iconOpacity","color"),
-        display=fieldsOf("title","point","x","y","rows","grow","scale","opacity","textOpacity","iconOpacity","color"),
-        category=fieldsOf("display","muted","maximum"),addon=fieldsOf("category","muted","maximum","detached")}
+        display=fieldsOf("title","point","x","y","rows","grow","scale","opacity","textOpacity","iconOpacity","color","locked"),
+        category=fieldsOf("display","muted","maximum"),addon=fieldsOf("category","muted","maximum","detached","locked","point","x","y")}
     -- These follow the addon in every profile. Its own place belongs to one profile.
     local ruleFields=fieldsOf("category","muted","maximum")
     -- Return a copy of the known fields, or nil and the first bad one.
@@ -10343,7 +10402,7 @@ end)();
         local tint=look(place,"color")
         if tint then row.fill:SetColorTexture(tint[1],tint[2],tint[3],1)
         else row.fill:SetColorTexture(skin.tone(row.fill,"surface","toast.panel.fill",0,0,0,1)) end
-        row.fill:SetAlpha(look(place,"opacity") or .85)
+        row.fill:SetAlpha(look(place,"opacity") or 1)
         for i,t in ipairs(row.edges) do
             local width,r,g,b=bars[e.urgency](t)
             t:SetColorTexture(r,g,b,1)
@@ -10775,6 +10834,14 @@ end)();
         local p=bus.root and bus.root.places["own:"..source.id]
         if p then p.spot=nil end
     end
+    -- The place of the addon's own group. Without one, LTT picks a free place again.
+    function impl.PlaceOwn(source,spot)
+        local own=child(entryOf(source),"own")
+        if not own then return nil,"protected" end
+        own.point,own.x,own.y=spot.point or nil,spot.x or nil,spot.y or nil
+        forget(source)
+        return true
+    end
     function impl.SetScope(source,scope)
         if not source.live then return nil,"released" end
         if secret(scope) then return nil,"protected" end
@@ -10948,6 +11015,19 @@ end)();
         if kind=="addon" then
             local source=bus.sources[id]
             if not source then return nil,"addon" end
+            local placed=values.point~=nil or values.x~=nil or values.y~=nil
+            if placed or values.locked~=nil then
+                -- Test everything first, so a refused change changes nothing.
+                if newerSaved(source) then return nil,newerSaved(source) end
+                local entry=entryOf(source)
+                if not entry or secret(entry.own) then return nil,"protected" end
+                if placed then
+                    if not (values.point==false and values.x==false and values.y==false) and not spotOf(values) then return nil,"point" end
+                    local held=values.locked
+                    if held==nil then held=choice(source,"locked")==true end
+                    if held and choice(source,"locked")==true then return nil,"locked" end
+                end
+            end
             if values.detached~=nil then
                 if newerSaved(source) then return nil,newerSaved(source) end
                 if values.detached and source.temporary then return nil,"temporary" end
@@ -10962,6 +11042,11 @@ end)();
                 local own=child(entryOf(source),"own")
                 if not own then return nil,"protected" end
                 assign(own,style,ownFields)
+            end
+            if values.locked~=nil then entryOf(source).locked=values.locked or nil end
+            if placed then
+                ok,why=impl.PlaceOwn(source,values)
+                if not ok then return nil,why end
             end
             if values.category~=nil or values.muted~=nil or values.maximum~=nil then
                 bus.settings=bus.settings or {}
@@ -10995,7 +11080,7 @@ end)();
         all.color=all.color and clone(all.color)
         local spot=spotOf(all) or home()
         all.point,all.x,all.y=spot.point,spot.x,spot.y
-        all.rows,all.scale,all.opacity=all.rows or 3,all.scale or 1,all.opacity or .85
+        all.rows,all.scale,all.opacity=all.rows or 3,all.scale or 1,all.opacity or 1
         all.textOpacity,all.iconOpacity=all.textOpacity or 1,iconOpacity("shared")
         -- Leave out saved values that a setter would refuse.
         for key,fields in pairs({displays=settingFields.display,categories=settingFields.category}) do
@@ -11016,6 +11101,8 @@ end)();
             for _,field in ipairs(settingFields.addon) do
                 local v=ofAddon(id,field[1])
                 if field[1]=="detached" then v=choice(source,"detached"); if source.temporary then v=nil end end
+                if field[1]=="locked" then v=choice(source,"locked") or nil end
+                if field[1]=="point" or field[1]=="x" or field[1]=="y" then v=at(choice(source,"own"),field[1]) end
                 if v~=nil and field[2](v) then mine[field[1]]=v end
             end
             for _,field in ipairs(ownFields) do
@@ -11079,10 +11166,13 @@ end)();
         local place="shared"
         if source then
             if newerSaved(source) then return nil,newerSaved(source) end
+            if not detached(source) then return nil,"shared" end
+            if choice(source,"locked")==true then return nil,"locked" end
             place="own:"..source.id
         elseif id~=nil then
             if not validText(id) or type(displayOf("display:"..id))~="table" then return nil,"display" end
             place="display:"..id
+            if at(displayOf(place),"locked")==true then return nil,"locked" end
         end
         if InCombatLockdown() then return nil,"combat" end
         if bus.move then return nil,"busy" end
@@ -11093,7 +11183,7 @@ end)();
         local move={handle=h,place=place}
         function move.Valid()
             if source then return source.live and not newerSaved(source) and detached(source) and choice(source,"locked")~=true end
-            return place=="shared" or type(displayOf(place))=="table"
+            return place=="shared" or type(displayOf(place))=="table" and at(displayOf(place),"locked")~=true
         end
         function move.Draw()
             if p:GetScale()~=scaleOf(place) then put(p,place,nil,lib.CapturePosition(p,UIParent,"TOP")) end
@@ -11177,6 +11267,27 @@ end)();
         h.changed=function() bus.impl.Redraw() end
         return h
     end
+    function impl.ResetPosition(source)
+        if not source.live then return nil,"released" end
+        return impl.Change(ours(),"addon",source.id,{point=false,x=false,y=false})
+    end
+    function impl.Sample(source,text)
+        if muted(source,source.category or "other") then return nil,"muted" end
+        return impl.Send(source,{type="ltt.sample",key="ltt.sample",title=source.title,detail=text or "This is a sample notice.",
+            image=source.icon,temporary=true})
+    end
+    -- The one sample button of an addon. shown() is false while the addon shows its messages in another way.
+    local function sampleAction(source,strings,run,shown)
+        local tr,id=gallery.reader(strings),source.id
+        return {title=tr("Show sample"),disabled=function()
+            local now=bus.sources[id]
+            if not now then return tr("LTT cannot change the settings of this addon now.") end
+            if shown and not shown() then return nil end
+            return muted(now,now.category or "other") and tr("This addon is muted.") or nil
+        end,run=type(run)=="function" and run or function()
+            bus.impl.Sample(bus.sources[id],tr("This is a sample notice."))
+        end}
+    end
     local function panelItems(sources,embedded,strings,sample)
         local tr=gallery.reader(strings)
         -- An addon keeps its settings page when a newer copy loads, so always ask the newest copy.
@@ -11194,33 +11305,15 @@ end)();
         end
         -- The same controls for all notices and for one addon in its own group.
         local function lookItems(read,write,with)
-            local function add(item)
-                for key,value in pairs(with or {}) do item[key]=value end
-                return item
-            end
-            local function percent(title,key,low,high)
-                return add({title=title,kind="range",min=low,max=high,step=5,unit="%",exact=true,
-                    get=function() return math.floor(read(key)*100+.5) end,set=function(v) return write(key,v/100) end})
-            end
-            return {
-                add({title=tr("Show at once"),kind="range",min=1,max=20,step=1,exact=true,
-                    get=function() return read("rows") end,set=function(v) return write("rows",v) end}),
-                percent(tr("Size"),"scale",50,200),
-                add({title=tr("Stack direction"),kind="choice",
-                    choices={{id="auto",title=tr("By position")},{id="up",title=tr("Up")},{id="down",title=tr("Down")}},
-                    get=function() return read("grow") or "auto" end,set=function(v) return write("grow",v~="auto" and v or nil) end}),
-                percent(tr("Background opacity"),"opacity",0,100),
-                percent(tr("Text opacity"),"textOpacity",0,100),percent(tr("Icon opacity"),"iconOpacity",0,100),
-                add({title=tr("Background color"),kind="color",pick=true,
-                    get=function() return read("color") or black end,set=function(v) return write("color",{v[1],v[2],v[3]}) end}),
-            }
+            return gallery.lookItems({tr=tr,read=read,write=write,with=with},
+                {rows=true,grow=true,scale=true,color=true,opacity=true,textOpacity=true,iconOpacity=true})
         end
         local plain={}
         for _,field in ipairs(ownFields) do plain[field[1]]=false end
         local items={}
         local function put(list) for _,item in ipairs(list) do items[#items+1]=item end end
         local allActions={{title=tr("Move"),disabled=fighting,run=function() start() end},
-            {title=tr("Back to the top center"),run=function() impl.Change(h,"look",nil,home()) end},
+            {title=tr("Reset position"),run=function() impl.Change(h,"look",nil,home()) end},
             {title=tr("Default look"),run=function() impl.Change(h,"look",nil,plain) end}}
         local together={actions={{title=tr("Put everything in one stack"),run=function() impl.Reset(h) end}},visible=function()
             local all=impl.GetSettings(h)
@@ -11243,7 +11336,7 @@ end)();
             local function apart() return mine().detached==true end
             local function fixed() return choice(now() or source,"locked")==true end
             local function check(title,key,disabled)
-                return {title=title,kind="check",look="switch",scope=scope,disabled=disabled,
+                return {title=title,kind="check",scope=scope,disabled=disabled,
                     get=function() return mine()[key]==true end,set=function(on) return choose(key,on) end}
             end
             local levels={}
@@ -11255,13 +11348,7 @@ end)();
                 {title=tr("Highest level"),kind="choice",scope=scope,choices=levels,disabled=gone,
                     get=function() return mine().maximum or "emergency" end,
                     set=function(v) return choose("maximum",v~="emergency" and v or nil) end},
-                check(tr("Mute"),"muted",gone),
-                {visible=function() return sample~=false end,actions={{title=tr("Show a sample"),disabled=function()
-                    return gone() or mine().muted and tr("This addon is muted.") or nil
-                end,run=function()
-                    impl.Send(now(),{type="ltt.sample",key="ltt.sample",title=now().title,detail=tr("This is a sample notice."),
-                        image=now().icon,temporary=true})
-                end}}}}}
+                check(tr("Mute"),"muted",gone)}}
             function p.read(key)
                 local set=mine()
                 if set[key]~=nil then return set[key] end
@@ -11270,15 +11357,17 @@ end)();
                 return get(key)
             end
             p.write=choose
-            p.lock={title=tr("Lock its place"),kind="check",scope=scope,disabled=locked,get=fixed,set=function(on)
+            p.lock={title=tr("Lock position"),kind="check",scope=scope,disabled=locked,get=fixed,set=function(on)
                 local entry=now() and not newerSaved(now()) and entryOf(now())
                 if not entry then return false end
                 entry.locked=on or nil
                 share()
             end}
             p.actions={{title=tr("Move"),disabled=function()
-                return locked() or fixed() and tr("Its place is locked.") or fighting()
+                return locked() or fixed() and tr("The position is locked.") or fighting()
             end,run=function() start(now()) end},
+            {title=tr("Reset position"),disabled=function() return locked() or fixed() and tr("The position is locked.") or nil end,
+                run=function() impl.ResetPosition(now()) end},
             {title=tr("Use the look of all notices"),disabled=locked,run=function() impl.Change(h,"addon",id,plain) end}}
             return p
         end
@@ -11286,6 +11375,7 @@ end)();
             -- One set of controls. The player picks what it changes, and a bar says so.
             local source=sources[1]
             local p=parts(source)
+            if sample~=false then put({{actions={sampleAction(source,strings,sample)}}}) end
             put({{heading=source.title}})
             put(p.rules)
             put(gallery.targeted({tr=tr,title=source.title,own=p.own,isOwn=p.apart,scope=p.scope,heading=tr("Look and place"),
@@ -11311,7 +11401,7 @@ end)();
         put({{actions=allActions},together})
         for _,source in ipairs(sources) do
             local p=parts(source)
-            put({{heading=source.title}})
+            put({{heading=source.title},{actions={sampleAction(source,strings)}}})
             put(p.rules)
             put({p.own})
             put(lookItems(p.read,p.write,{scope=p.scope,disabled=p.locked,visible=p.apart}))
@@ -11409,8 +11499,10 @@ end)();
     function impl.SettingsTab(source,options)
         if not source.live then return nil,"released" end
         return gallery.settingsTab(options,"notices","Notices",function(parent,reflow,strings)
-            return bus.impl.NewSettings(source,parent,reflow,{strings=strings,sample=options and options.sample})
-        end,function() return source.scope end)
+            return bus.impl.NewSettings(source,parent,reflow,{strings=strings,sample=false})
+        end,function() return source.scope end,not (type(options)=="table" and options.sample==false) and function(o)
+            return sampleAction(source,o.strings,o.sample,o.visible)
+        end or nil)
     end
 
     -- For an addon that lets the player choose how all shared notices show.
@@ -11430,6 +11522,20 @@ end)();
         function v.SetCategory(category,fields) return bus.impl.Change(h,"category",category,fields) end
         function v.SetAddon(source,fields) return bus.impl.Change(h,"addon",source,fields) end
         function v.Move(display) return bus.impl.Move(h,display) end
+        -- The own group of one addon, and a sample that shows where its notices go.
+        function v.MoveAddon(source)
+            if secret(source) then return nil,"protected" end
+            local found=source~=nil and bus.sources[source]
+            if not found then return nil,"addon" end
+            return bus.impl.Move(h,nil,found)
+        end
+        function v.SampleAddon(source)
+            if not h.live then return nil,"released" end
+            if secret(source) then return nil,"protected" end
+            local found=source~=nil and bus.sources[source]
+            if not found then return nil,"addon" end
+            return bus.impl.Sample(found)
+        end
         function v.Reset() return bus.impl.Reset(h) end
         function v.OpenSettings() return bus.impl.OpenSettings(h) end
         function v.Release() return bus.impl.ReleaseSettings(h) end

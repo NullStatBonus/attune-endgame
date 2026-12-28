@@ -268,6 +268,12 @@ function U.Tracker()
     h.close = assert(l.NewCloseButton(h, { onClose = function() ns.Settings.Set("tracker", false) end }))
     h.list = assert(l.NewControl(h, { kind = "button", title = L["Route"], width = 52, minWidth = 24, emphasis = "quiet", tip = L["Open the full route"], run = function() U.Open("route") end }))
     h.list.frame:SetPoint("TOPRIGHT", -56, -4); h.list.Refresh(52)
+    -- Only while the player moves the tracker from the settings.
+    h.placing = {}
+    for i, title in ipairs({ L["Done"], L["Cancel"] }) do
+        local b = assert(l.NewControl(h, { kind = "button", title = title, width = 90, run = function() ns.Settings.EndMove(i == 1) end }))
+        b.frame:SetPoint("BOTTOMLEFT", 10 + (i - 1) * 98, 6); b.Refresh(90); h.placing[i] = b
+    end
     h.more = assert(l.NewControl(h, { kind = "button", title = L["Add 1 hour"], width = 110, run = function() E.Budget((E.budget or 0) / 60 + 60) end }))
     return h
 end
@@ -337,6 +343,11 @@ function U.Look()
         for _, dot in ipairs(U.hud.dots) do local d = tone[dot.means or "later"]; dot:SetVertexColor(d[1], d[2], d[3]) end
         U.hud:SetScale(t.scale / 100)
         l.ApplySurface(U.surface, t.background / 100, 1, 1)
+        -- A color of the player's own, or that of the theme again.
+        if t.color or U.tinted then
+            local fill = t.color or style["surface.panel.fill"] or style.surface or { 0.055, 0.059, 0.067 }
+            U.surface.fill:SetColorTexture(fill[1], fill[2], fill[3], 1); U.tinted = t.color ~= nil
+        end
     end
     local look = ns.WindowLook()
     local back = look and (look.opacity or 1) or t.background / 100
@@ -434,7 +445,7 @@ end
 local DOT = { done = "dot", now = "dot", later = "ring", stop = "ring" }
 function U.DrawTracker()
     if not U.ready then return end
-    if not profile().tracker and not U.moving then if U.hud then U.hud:Hide() end; return end
+    if not profile().tracker and not U.moving and not U.sampling then if U.hud then U.hud:Hide() end; return end
     local h = U.Tracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
@@ -529,14 +540,14 @@ function U.DrawTracker()
     put(h.note, not waiting and U.TrackerNote() or nil, 10)
     h.more.frame:SetShown(late == true)
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
-    h:SetHeight(waiting and 110 or -y + 6)
+    for _, b in ipairs(h.placing) do b.frame:SetShown(U.moving == true) end
+    h:SetHeight((waiting and 110 or -y + 6) + (U.moving and 32 or 0))
     U.Look()
-    for _, s in ipairs({ h.name, h.count, h.bar, h.state, h.help, h.divider, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.after, h.note }) do s:SetAlpha(t.text / 100) end
-    for _, s in ipairs(h.dots) do s:SetAlpha(t.text / 100) end
-    for _, s in ipairs(h.links) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, list in ipairs({ { h.bar, h.divider }, h.dots, h.links }) do for _, s in ipairs(list) do s:SetAlpha(t.icon / 100) end end
     if not U.dragged then place() end
     h:Show()
-    U.Cover("tracker", h, waiting)
+    U.Cover("tracker", h, waiting and not U.moving)
 end
 
 -- Route window --------------------------------------------------------------------------------------------
@@ -1507,11 +1518,11 @@ function U.Notices()
     U.KeepToast()
     return notices
 end
--- The old toast had one place, and the tracker's size and opacity. When the player changed any of them, all of it is carried over,
+-- The old toast had one place, and the tracker's size and opacity, with a background of 80% at the start. When the player changed any of them, all of it is carried over,
 -- once for each profile: a value left out would come from the look of all notices.
 function U.KeepToast()
-    local h, d, changed = profile().hud, ns.DEFAULTS.profile.hud, false
-    for _, key in ipairs({ "scale", "background", "text" }) do if h[key] ~= d[key] then changed = true end end
+    local h = profile().hud
+    local changed = h.scale ~= 100 or h.text ~= 100 or h.background ~= (profile().oldStart and 80 or 100)
     notices.Migrate(changed and { point = "TOP", x = 0, y = -150, scale = h.scale / 100, opacity = h.background / 100, textOpacity = h.text / 100, iconOpacity = 1 } or nil)
 end
 -- event and other: what AceDB says about the profiles.
@@ -1594,15 +1605,19 @@ function U.Minimap()
     b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
 end
 
--- A safe sample. It changes no setting, step or waypoint.
-function U.Demo()
+-- A safe sample for 15 seconds. It changes no setting, step or waypoint.
+local function sample()
     U.demo = { seconds = 720, blocked = {}, stops = {
         { number = 1, key = "demo1", walk = 0, place = { name = L["Ironforge"], zone = L["Ironforge"] }, steps = { { type = "Click", text = L["the sample map"], needs = {} } }, goals = { brd = true }, travel = 120, work = 60, lines = { L["Speak with the sample guide"], L["Accept two sample quests"] } },
         { number = 2, key = "demo2", place = { name = W.Goal(ns.Instances[2]), instance = ns.Instances[2] }, steps = {}, goals = { brd = true }, travel = 600, work = 5400, lines = { L["Go to %s"]:format(L["Blackrock Mountain"]), L["Finish the sample run"] } } } }
     U.open = nil
-    U.Refresh(); U.Open("route")
-    A.after(15, function() U.demo = nil; U.Refresh() end)
+    local mine = U.demo
+    A.after(15, function() if U.demo == mine then U.demo, U.sampling = nil, nil; U.Refresh() end end)
+    U.Refresh()
 end
+function U.Demo() sample(); U.Open("route") end
+-- The tracker alone, also when it is off.
+function U.Sample() U.sampling = true; sample() end
 
 function U.Start()
     U.Notices()

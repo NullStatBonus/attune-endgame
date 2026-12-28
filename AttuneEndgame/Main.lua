@@ -11,9 +11,10 @@ end
 function ns.Initialize()
     if ns.db then return true end
     ns.new = rawget(_G, name .. "DB") == nil -- nothing saved: the addon was never used
-    local db, why = ns.OpenDatabase(ns.DEFAULTS)
+    local db, why = ns.OpenDatabase(ns.DEFAULTS, ns.KeepStart)
     if not db then ns.Say(L["Saved settings cannot be read: %s"]:format(tostring(why))); return false end
     ns.db = db
+    db.global.start = 1 -- see ns.KeepStart
     ns.events = E.events
     return true
 end
@@ -159,7 +160,7 @@ function ns.Start()
     ns.Log("---- login ----")
     ns.WatchProfiles(true)
     for _, event in ipairs({ "OnProfileChanged", "OnProfileCopied", "OnProfileReset" }) do
-        ns.db.RegisterCallback(E, event, function(_, _, other) E.aimed = nil; ns.Intro.Stop(); if ns.UI.menu then ns.UI.menu.Close() end; if ns.Themes() then ns.KeepLook(); ns.Themes().Refresh() end; ns.UI.NoticeScope(event, other); ns.UI.SettleAll(); ns.UI.Minimap(); ns.UI.Refresh(); E.Refresh("goals") end)
+        ns.db.RegisterCallback(E, event, function(_, _, other) E.aimed = nil; ns.Settings.EndMove(); ns.Intro.Stop(); if ns.UI.menu then ns.UI.menu.Close() end; if ns.Themes() then ns.KeepLook(); ns.Themes().Refresh() end; ns.UI.NoticeScope(event, other); ns.UI.SettleAll(); ns.UI.Minimap(); ns.UI.Refresh(); E.Refresh("goals") end)
     end
     ns.db.RegisterCallback(E, "OnProfileDeleted", function(event, _, other) ns.UI.NoticeScope(event, other) end)
     -- Before the database drops its defaults at logout or /reload. PLAYER_LOGOUT itself is too late.
@@ -171,6 +172,6 @@ end
 
 function ns.Stop()
     ns.WatchProfiles(false)
-    E.Stop(); ns.Intro.Stop(); ns.UI.Stop()
+    ns.Settings.EndMove(); E.Stop(); ns.Intro.Stop(); ns.UI.Stop()
     if ns.window then ns.window.Close() end
 end

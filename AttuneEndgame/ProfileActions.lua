@@ -3,7 +3,7 @@ local key=name.."DB"
 local changes={"OnProfileChanged","OnProfileCopied","OnProfileReset","OnProfileDeleted"}
 local applying=false
 
-function ns.OpenDatabase(defaults)
+function ns.OpenDatabase(defaults,before)
     local callbacks,cb=LibStub("CallbackHandler-1.0",true)
     local storage,minor=LibStub("AceDB-3.0",true)
     if not callbacks or cb<8 or type(callbacks.New)~="function" then return nil,"CallbackHandler-1.0" end
@@ -18,6 +18,7 @@ function ns.OpenDatabase(defaults)
                 if type(id)~="string" or type(value)~=kind then return nil,field end
             end
         end
+        if before then before(saved) end
     end
     return storage:New(key,defaults,true)
 end
