@@ -5,7 +5,9 @@
 - [x] Settings pages after the settings standard, and the old start look kept for older profiles
 - [x] Answer to "keep-item" for other addons
 - [x] Chat commands, replies, report and clear question after the commands standard
-- [ ] Published LibThatThat 1.0.21: commit and checksum
-- [ ] The owner approves the look
-- [ ] Checked in the game
-- [ ] Version, changelog, spec and archive
+- [x] Shared glyphs for close and settings
+- [x] Tracker size from 25% to 250%
+- [x] Published LibThatThat 1.0.21: commit and checksum
+- [x] Version, changelog, spec and archive
+
+The owner's look at it in the game is tracked in #106.

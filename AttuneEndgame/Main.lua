@@ -57,7 +57,7 @@ end
 function ns.Report()
     local lib, why = ns.LTTProvider(17, "NewCopyWindow")
     if not lib then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
-    ns.copy = ns.copy or assert(lib.NewCopyWindow(nil, ns.Dress { native = true, selectTitle = L["Select all"] }))
+    ns.copy = ns.copy or assert(lib.NewCopyWindow(nil, ns.Glyphs(ns.Dress { native = true, selectTitle = L["Select all"] })))
     ns.copy.Show("diagnostics", L["Attune Endgame debug report"], ns.ReportText(), L["Press Ctrl+A to select everything, then Ctrl+C to copy."])
 end
 

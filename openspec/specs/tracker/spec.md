@@ -34,11 +34,15 @@ The player SHALL be able to show, hide, move, lock, scale and dim the tracker, a
 - **THEN** dragging does not move it
 
 ### Requirement: A toast tells when the next stop changes
-When enabled, a short toast SHALL name the new next stop. It SHALL NOT appear in combat.
+When enabled, a short notice SHALL name the new next stop. It SHALL go to the shared notices of LibThatThat, and to a toast of the addon's own only when the library is too old for them. A muted notice SHALL NOT show in another way. It SHALL NOT appear in combat.
 
 #### Scenario: In combat
 - **WHEN** the next stop changes during combat
-- **THEN** no toast appears
+- **THEN** no notice appears
+
+#### Scenario: Muted
+- **WHEN** the player muted this addon in Shared notices and the next stop changes
+- **THEN** nothing shows
 
 ### Requirement: One trip is followed from start to end
 The tracker SHALL follow the instructions of the current stop. The tracker SHALL count finished steps on one line, the current step SHALL stand out, and the next one SHALL show below it. The Route tab SHALL show each finished step of the current stop with a tick. The route SHALL NOT be planned from a point in the air. At a dock or at sea the crossing SHALL stay the current step.

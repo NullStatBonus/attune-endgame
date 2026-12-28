@@ -59,6 +59,12 @@ function ns.Dress(options, bare)
     if themes then options.style = themes.Style(bare and { look = false } or nil) else options.rgb, options.popupRgb = { 0, 0, 0 }, { 0, 0, 0 } end
     return options
 end
+-- Adds the title bar buttons that all addons share: close, and the gear when settings is given. A library without them would refuse the options.
+function ns.Glyphs(options, settings)
+    if not ns.LTTProvider(21, "NewTitleControls") then return options end
+    if settings then options.controls = { settings = settings } else options.closeStyle = "glyph" end
+    return options
+end
 local function apply(what, key)
     if what == "route" then E.aimed = nil; E.Refresh("settings") end
     -- Only its own switch touches the minimap button: another addon can have put it into a drawer.
@@ -73,7 +79,7 @@ S.KEYS = {
     boats = { "boats", "bool", "route" }, navigation = { "navigation", "nav", "route" }, theme = { "theme", "theme" },
     ["show.attunements"] = { 1, "bool", "route" }, ["show.dungeon-quests"] = { 2, "bool", "route" }, ["show.raid-quests"] = { 3, "bool", "route" },
     ["show.where"] = { "where", "where", "route" }, order = { "order", "order", "route" },
-    ["tracker.scale"] = { "scale", "number", nil, 50, 200 }, ["tracker.background-opacity"] = { "background", "number", nil, 0, 100 },
+    ["tracker.scale"] = { "scale", "number", nil, 25, 250 }, ["tracker.background-opacity"] = { "background", "number", nil, 0, 100 },
     ["tracker.text-opacity"] = { "text", "number", nil, 0, 100 },
     ["tracker.icon-opacity"] = { "icon", "number", nil, 0, 100 }, ["tracker.locked"] = { "locked", "bool" },
 }
@@ -260,7 +266,7 @@ local function appearance(l)
         return assert(a.NewAppearanceEditor(parent, { scope = scope, reflow = reflow, move = mover(),
             get = function(k) return MAP[k] and S.Get(MAP[k]) end, set = function(k, v) if MAP[k] then return S.Set(MAP[k], v) end end,
             resetPosition = function() p().hud.position = nil; ns.UI.DrawTracker() end,
-            fields = { color = false, icon = false, scale = { min = 50, max = 200 }, text = { min = 20, max = 100 } } }))
+            fields = { color = false, icon = false, scale = { min = 25, max = 250 }, text = { min = 20, max = 100 } } }))
     end }
     if not joined() then
         return assert(l.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], help = help, scope = scope, items = {
@@ -349,8 +355,8 @@ function ns.OpenSettings(page)
     if not ns.window then
         local l, why = ns.LTTProvider(17, "NewSettingsWindow", "NewFormPage", "NewTabbedPage", "NewAbout", "NewCommandList")
         if not l then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
-        ns.window = assert(l.NewSettingsWindow(ns.Dress { app = name, title = L["Attune Endgame"], addonTitle = L["Addon"], native = true, icon = "Interface/AddOns/AttuneEndgame/Media/icon.tga",
-            formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, scope = function() return L["Profile: %s"]:format(ns.db:GetCurrentProfile()) end, pages = pages(l) }))
+        ns.window = assert(l.NewSettingsWindow(ns.Glyphs(ns.Dress { app = name, title = L["Attune Endgame"], addonTitle = L["Addon"], native = true, icon = "Interface/AddOns/AttuneEndgame/Media/icon.tga",
+            formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, scope = function() return L["Profile: %s"]:format(ns.db:GetCurrentProfile()) end, pages = pages(l) })))
         local launch = ns.LTTProvider(17, "NewSettingsLauncher")
         if launch then S.launcher = launch.NewSettingsLauncher(ns.window, { app = name, title = L["Attune Endgame"], action = L["Open settings"], open = ns.OpenSettings }) end
     end

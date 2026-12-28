@@ -347,7 +347,7 @@ ct.test("the tracker closes with its button, stays closed, and comes back from t
     local U = ns.UI
     U.Open("route"); ctx.advance(0.2)
     ctx.ok(not U.show.frame:IsShown(), "nothing to bring back")
-    ctx.ok(U.hud.list.frame:GetRight() <= U.hud.gear.frame:GetLeft() and U.hud.gear.frame:GetRight() <= U.hud.close:GetLeft(), "side by side")
+    ctx.ok(U.hud.list.frame:GetRight() <= U.hud.gear:GetLeft() and U.hud.gear:GetRight() <= U.hud.close:GetLeft(), "side by side")
     U.Choose("brd"); ctx.advance(3)
     ctx.ok(U.hud.clear.frame:GetRight() <= U.hud.list.frame:GetLeft() and U.hud.name:GetRight() <= U.hud.clear.frame:GetLeft(), "Clear between the name and Route")
     U.moving = true; U.Refresh(); ctx.ok(not U.hud.close:IsShown(), "not while it is being moved")
@@ -373,6 +373,9 @@ ct.test("goals, settings and the login window work from the command line", { fai
     ctx.eq(ns.Settings.Get("login-window"), false)
     ctx.slash("/aeg set login-window on"); ctx.eq(ns.Settings.Get("login-window"), true)
     ctx.slash("/aeg set tracker.scale 999"); ctx.eq(ns.Settings.Get("tracker.scale"), 100)
+    for _, size in ipairs({ 25, 250 }) do ctx.slash("/aeg set tracker.scale " .. size); ctx.eq(ns.Settings.Get("tracker.scale"), size); ctx.ok(math.abs(ns.UI.hud:GetScale() - size / 100) < 0.001, "tracker size") end
+    for _, size in ipairs({ 24, 251 }) do ctx.slash("/aeg set tracker.scale " .. size); ctx.eq(ns.Settings.Get("tracker.scale"), 250) end
+    ctx.slash("/aeg set tracker.scale 100")
     ctx.reload(); ctx.advance(4)
     ctx.ok(ctx.ns.UI.window and ctx.ns.UI.window.frame:IsVisible(), "opens at login")
 end)
@@ -1001,6 +1004,36 @@ ct.test("the shopping list says what to buy, where it is, and what it is for", {
     ctx.ok(U.sum:GetText():find("you have 10", 1, true), U.sum:GetText())
 end)
 
+ct.test("close and settings are the shared glyphs in the same places, also without them in an older library", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U = ns.UI
+    local function at(frame, b, right, what)
+        ctx.ok(math.abs(frame:GetRight() - b:GetRight() - right) < 0.1 and math.abs(frame:GetTop() - b:GetTop() - 4) < 0.1, what .. " place")
+        if b.glyph then ctx.ok(math.abs(b:GetWidth() - 24) < 0.1 and math.abs(b:GetHeight() - 24) < 0.1, what .. " size") end
+    end
+    local function both(what)
+        U.Open("route"); ctx.advance(0.2)
+        at(U.hud, U.hud.close, 4, what .. " tracker close"); at(U.hud, U.hud.gear, 32, what .. " tracker settings")
+        at(U.window.frame, U.window.close, 4, what .. " window close"); at(U.window.frame, U.cog, 32, what .. " window settings")
+        for _, b in ipairs({ U.hud.gear, U.cog }) do
+            b:Click(); ctx.ok(ns.window.frame:IsShown(), what .. " opens the settings"); ns.window.Close()
+        end
+    end
+    both("shared")
+    ns.OpenSettings("home"); ns.Report(); ns.Intro.Open(); ctx.advance(0.2)
+    for what, b in pairs({ tracker = U.hud.close, gear = U.hud.gear, window = U.window.close, cog = U.cog, settings = ns.window.close, intro = ns.Intro.window.close }) do
+        ctx.ok(b.glyph, what .. " is a glyph")
+    end
+    ns.window.Close(); ns.Intro.window.Close(); U.window.Close(); U.hud:Hide()
+    local lib = ns.LTTProvider(21)
+    local new = lib.NewTitleControls
+    lib.NewTitleControls = nil
+    U.hud, U.window, U.cog, ns.window, ns.copy, ns.Intro.window = nil, nil, nil, nil, nil, nil
+    local ok, why = pcall(function() U.Refresh(); both("older"); ctx.ok(not U.cog.glyph and not U.window.close.glyph, "its own buttons"); ns.Report() end)
+    lib.NewTitleControls = new
+    ctx.ok(ok, tostring(why))
+end)
+
 ct.test("the header card is on every screen, with the cog by the close button", { failOnError = true }, function(ctx)
     local ns, world = stage(ctx)
     local U = ns.UI
@@ -1013,10 +1046,10 @@ ct.test("the header card is on every screen, with the cog by the close button", 
         for id, list in pairs(U.lists) do ctx.ok(not list.search, "one search box, in the card: " .. id) end
         least, most = math.min(least, U.card:GetHeight()), math.max(most, U.card:GetHeight())
         ctx.eq(U.snooze.frame:IsShown(), screen == "route")
-        ctx.ok(U.cog.frame:IsVisible() and U.cog.frame:GetRight() <= U.window.close:GetLeft(), "cog on " .. screen)
+        ctx.ok(U.cog:IsVisible() and U.cog:GetRight() <= U.window.close:GetLeft(), "cog on " .. screen)
     end
     ctx.ok(most - least <= 12, ("%d to %d high"):format(least, most))
-    U.cog.buttons[1]:Click(); ctx.ok(ns.window.frame:IsShown(), "settings open")
+    U.cog:Click(); ctx.ok(ns.window.frame:IsShown(), "settings open")
     -- The title of the checklist switches the dungeon, and the search is in the card.
     U.Open("sheet"); U.pick.buttons[1]:Click()
     ctx.ok(U.menu.frame:IsShown() and #U.menu.buttons > 0, "dungeons")
@@ -1079,7 +1112,13 @@ ct.test("an update keeps the look that the player chose, once for each profile",
         near(ns.UI.sum:GetAlpha(), 0.5, what .. " window text"); near(ns.Themes().Look().iconOpacity, 0.5, what .. " window icons"); near(ns.UI.hud:GetScale(), 1.2, what .. " tracker size")
         near(ns.UI.surface.fill:GetAlpha(), 0.3, what .. " tracker background")
         ctx.eq(ns.Themes().Selected(), "frostguard", what); ctx.eq(ns.Themes().Joined(), false, what)
+        -- The notices join the stack of all addons. The old look waits for "Show in its own group".
+        ctx.ok(ns.UI.Notices().Look().scale ~= 1.2, what .. " shared notice size")
+        local kept = ns.db.global.notices.scopes[ns.db:GetCurrentProfile()]
+        ctx.eq(kept.detached, nil, what .. " shared notices")
+        kept.detached = true
         local look = ns.UI.Notices().Look()
+        kept.detached = nil
         near(look.scale, 1.2, what .. " notice size"); near(look.opacity, 0.3, what .. " notice background"); near(look.textOpacity, 0.5, what .. " notice text")
         ctx.eq(ns.Settings.Get("tracker.scale"), 120, what); ctx.eq(ns.Settings.Get("tracker.background-opacity"), 30, what)
     end
@@ -1090,8 +1129,9 @@ ct.test("an update keeps the look that the player chose, once for each profile",
     ctx.eq(ns.Themes().Selected(), "black")
     ns.db:SetProfile(first); ctx.advance(2); check("back again")
     -- What the player resets stays reset.
-    ctx.ok(ns.Themes().SetLook({ scale = false, opacity = false, textOpacity = false })); ctx.ok(ns.UI.Notices().SetLook({ scale = false }))
+    ctx.ok(ns.Themes().SetLook({ scale = false, opacity = false, textOpacity = false })); ctx.ok(ns.UI.Notices().SetLook({ scale = false }, false))
     ctx.reload(); ctx.advance(4); ns = ctx.ns; ns.UI.Open("route"); ctx.advance(1)
+    ns.db.global.notices.scopes[first].detached = true
     near(ns.UI.window.frame:GetScale(), 1, "reset size"); near(ns.UI.window.surface.fill:GetAlpha(), 1, "reset background")
     ctx.ok(ns.UI.Notices().Look().scale ~= 1.2, "reset notice size"); near(ns.UI.hud:GetScale(), 1.2, "the tracker is not reset")
     -- One old text opacity is now two settings.
@@ -1287,12 +1327,16 @@ ct.test("the look of the notices follows a copied, reset and deleted profile", {
     db:SetProfile("Old"); db.global.notices.scopes.Old = nil
     db.profile.hud.scale, db.profile.hud.background, db.profile.oldStart = 120, 80, true; for k in pairs(db.profile.look) do db.profile.look[k] = nil end
     db:SetProfile(first); db:SetProfile("Old"); ctx.advance(1)
-    local look, own = notices.Look(), db.global.notices.scopes.Old.own
+    local kept = db.global.notices.scopes.Old
+    local own = kept.own
+    ctx.eq(kept.detached, nil, "it joins the stack of all addons"); ctx.ok(math.abs(notices.Look().scale - 1.2) > 0.01, "with the look of all")
+    kept.detached = true -- "Show in its own group"
+    local look = notices.Look()
     near(look.scale, 1.2, "size"); near(look.opacity, 0.8, "the old default background"); near(look.textOpacity, 1, "text"); near(look.iconOpacity, 1, "icon")
     ctx.eq(own.rows, nil, "how many show at once is not carried over")
     ctx.eq(own.point, "TOP"); near(own.y, -150, "the old place")
     -- A copy brings what the player set on the Notices tab.
-    ctx.ok(notices.SetLook({ scale = 1.5 }))
+    ctx.ok(notices.SetLook({ scale = 1.5 }, false))
     db:SetProfile("New"); ctx.advance(1); ctx.ok(math.abs(notices.Look().scale - 1.5) > 0.01, "a new profile starts new")
     db:CopyProfile("Old"); ctx.advance(1); near(notices.Look().scale, 1.5, "copied")
     db:ResetProfile(); ctx.advance(1)
@@ -1782,6 +1826,40 @@ ct.test("a window never grows larger than the screen", { failOnError = true }, f
     f:SetSize(5000, 4000); U.window.Close(); U.Open("route"); ctx.advance(0.1); fits("opened again")
     ns.Themes().SetLook({ scale = 2 }); ctx.advance(0.5); fits("at double size")
     ns.Themes().SetLook({ scale = false }); ctx.advance(0.5); fits("back again")
+end)
+
+ct.test("a window at 250% fits the screen, and has its old size again at 100%", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function near(got, want, what) ctx.ok(math.abs(got - want) < 1, what .. ": " .. got .. ", not " .. want) end
+    local function size(scale) ctx.ok(ns.Themes().SetLook({ scale = scale }, false)); ctx.advance(1) end
+    local open = { route = function() ns.UI.Open("route") end, settings = function() ns.OpenSettings("home") end }
+    local function frame(id) return (id == "route" and ns.UI.window or ns.window).frame end
+    for _, id in ipairs({ "route", "settings" }) do
+        open[id](); ctx.advance(0.5)
+        local wide, high = frame(id):GetWidth(), frame(id):GetHeight()
+        for _, own in ipairs({ false, true }) do
+            if own then wide, high = wide + 20, high - 20; frame(id):SetSize(wide, high); frame(id):Hide(); open[id](); ctx.advance(0.5) end
+            local what = id .. (own and " with the player's size" or "")
+            local function fits(when)
+                local f = frame(id)
+                ctx.ok(f:GetWidth() * f:GetScale() <= UIParent:GetWidth() + 1 and f:GetHeight() * f:GetScale() <= UIParent:GetHeight() + 1, what .. " fits " .. when .. " at " .. f:GetScale())
+                ctx.ok(f:GetScale() > 1, what .. " is larger " .. when)
+            end
+            size(2.5); fits("while open")
+            frame(id):Hide(); open[id](); ctx.advance(0.5); fits("opened again")
+            ctx.reload(); ctx.advance(4); ns = ctx.ns; open[id](); ctx.advance(0.5); fits("after a reload")
+            size(1); near(frame(id):GetScale(), 1, what .. " scale"); near(frame(id):GetWidth(), wide, what .. " width"); near(frame(id):GetHeight(), high, what .. " height")
+            if own then -- pulled by the corner while large
+                size(2.5)
+                local f = frame(id)
+                f:StartSizing("BOTTOMRIGHT"); f:SetSize(f:GetWidth() - 10, f:GetHeight()); f:StopMovingOrSizing()
+                wide, high = f:GetWidth(), f:GetHeight()
+                f:Hide(); open[id](); ctx.advance(0.5); size(1); near(frame(id):GetWidth(), wide, what .. " width after a pull"); near(frame(id):GetHeight(), high, what .. " height after a pull")
+            end
+            size(0.25); near(frame(id):GetWidth(), wide, what .. " width at 25%"); near(frame(id):GetScale(), 0.25, what .. " scale at 25%"); size(1)
+        end
+        frame(id):Hide()
+    end
 end)
 
 ct.test("windows come back where they were after a reload", { failOnError = true }, function(ctx)

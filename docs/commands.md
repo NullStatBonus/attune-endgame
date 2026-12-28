@@ -59,7 +59,7 @@ Use `/aeg get <key>` to read a value and `/aeg set <key> <value>` to change it. 
 | `show.where` | `both`, `outside`, `inside` | `both` | `outside`: only quests you can finish without entering a dungeon or raid. `inside`: dungeon and raid runs, and every step they need. |
 | `order` | `short`, `attunements` | `short` | What comes first. `short`: the shortest route through everything. `attunements`: attunements and keys, then dungeon quests, then raid quests. |
 | `theme` | `black`, `classic`, `hearthforge`, `frostguard`, `wildgrove`, `arcane-spire`, `tidecaller` | `classic` | Colors of the tracker and every window. |
-| `tracker.scale` | `50` to `200` | `100` | Size of the tracker in percent. |
+| `tracker.scale` | `25` to `250` | `100` | Size of the tracker in percent. |
 | `tracker.background-opacity` | `0` to `100` | `100` | Background opacity of the tracker in percent (`0` draws no background). |
 | `tracker.text-opacity` | `0` to `100` | `100` | Text opacity of the tracker in percent. |
 | `tracker.icon-opacity` | `0` to `100` | `100` | Opacity of the dots, lines and progress bar of the tracker in percent. |

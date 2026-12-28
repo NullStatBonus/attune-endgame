@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.27.0
+
+- **Notices of all addons share one stack.** The notice that names your new next stop no longer covers those of other addons that use LibThatThat. Under **Settings > Appearance > Notices** you set the place, size and opacity, or choose **Show in its own group**.
+- **New Theme tab.** It sets the colors, size and opacity of the windows. The tracker has its own tab, now also with a background color and an icon opacity. Your windows and your tracker keep the look they had. New players start with the Classic theme at 100%.
+- The size of the tracker and the windows goes from **25% to 250%**. A window that is too large for your screen is made to fit, and has its old size again when you make it smaller.
+- **Close** and **settings** are the same buttons as in the author's other addons.
+- Open windows stay in one piece: art from other addons no longer shows through them.
+- **Items for your route are safe.** An addon that sells, deletes or mails items can ask whether your route still needs one. This works only with addons that ask through LibThatThat.
+- The settings pages have the same order and words as the author's other addons, with a line of help on each page.
+- **Chat commands:** `/aeg help` is shorter, and `/aeg help goals` and `/aeg help route` list the rest. `/aeg get` without a key lists every setting and goal. `/aeg status` is a few lines. Every old command still works.
+- In dungeons of WoW Forever, names that the game hides no longer cause errors.
+- LibThatThat 1.0.21.
+
 ## 0.26.0
 
 - **Rides follow the real ways.** The addon now knows 56 crossings between zones, among them passes, tunnels and bridges, and the measured distances along the roads between them, the flight masters and the docks. A ride used to be a straight line, also over mountains. Inside a zone, the usual bends of its roads count.
