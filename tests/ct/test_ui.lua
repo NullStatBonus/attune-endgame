@@ -1112,6 +1112,31 @@ ct.test("the tracker has a sample, a move mode and a default look", { failOnErro
     ctx.ok(math.abs(U.hud.divider:GetAlpha() - 0.4) < 0.01, "icons"); ctx.ok(math.abs(U.hud.title:GetAlpha() - 1) < 0.01, "text stays")
 end)
 
+ct.test("other addons can ask whether the route needs an item", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local E, A = ns.Engine, ns.Adapter
+    local bus = assert(ns.LTTProvider(21, "RegisterMessages").RegisterMessages("SomeSeller"))
+    local function ask(id)
+        local answers, failed = bus.AskAll("keep-item", { itemID = id })
+        return answers.AttuneEndgame, failed.AttuneEndgame
+    end
+    local yes = ask(5001); ctx.ok(yes and yes.keep == true, "to collect"); ctx.eq(yes.reason, "Needed for your route")
+    A.itemCount = function(id) return id == 5001 and 3 or 0 end
+    E.Refresh("test"); ctx.advance(3); yes = ask(5001); ctx.ok(yes and yes.keep == true, "in the bags, not handed in")
+    -- One look into a table: nothing is read from the game.
+    local before = A.itemCount; A.itemCount = function() error("scanned") end; ctx.ok(ask(5001).keep, "no scan"); A.itemCount = before
+    for _, bad in ipairs({ 999999, "5001", false }) do local answer, why = ask(bad); ctx.eq(answer, nil); ctx.eq(why, "none") end
+    local answer, why = bus.Ask("AttuneEndgame", "keep-item", "5001"); ctx.eq(answer, nil); ctx.eq(why, "none")
+    world.quests[1002] = true; E.Refresh("test"); ctx.advance(3)
+    local no = ask(5001); ctx.ok(no and no.keep == false, "handed in")
+    -- A goal that is off is not on the route, but the player may still want it: no answer.
+    world.quests[1002] = nil; ns.Settings.Set("goal.brd", false); E.Refresh("test"); ctx.advance(3)
+    ctx.eq((ask(5001)), nil, "goal off"); ns.Settings.Set("goal.brd", true); ctx.advance(3); ctx.ok(ask(5001).keep, "goal on again")
+    -- The key of a dungeon on the route.
+    E.route = { stops = { { place = { instance = { pass = { item = 7146 } } } } } }; ns.Keep.Build(); ctx.ok(ask(7146).keep, "key")
+    ns.Keep.items = nil; ctx.eq((ask(5001)), nil, "no route yet")
+end)
+
 ct.test("every settings page has a line of help and its heading in the sidebar", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local function texts(frame, out)
@@ -1215,14 +1240,14 @@ ct.test("the appearance page has the shared tabs, then the tracker", { failOnErr
     end
     local function shows(text) return table.concat(read(ns.window.frame, {}), "\n"):find(text, 1, true) ~= nil end
     ns.OpenSettings("home"); ctx.advance(0.5)
-    ctx.ok(not shows("Tell me when the next stop changes"), "the switch is in one place only")
+    ctx.ok(shows("Notices") and shows("Show notices on screen"), "the check box is on Home")
     ns.OpenSettings("appearance"); ctx.advance(0.5)
     local tabs = ns.window.tabs
     ctx.eq(#tabs.buttons, 3)
     ctx.ok(shows("Theme") and shows("Notices") and shows("Tracker"), table.concat(read(tabs.frame, {}), ", "))
-    ctx.ok(not shows("Tell me when the next stop changes") and not shows("Lock position"), "the theme is first")
+    ctx.ok(not shows("Lock position"), "the theme is first")
     tabs.buttons[2]:Click(); ctx.advance(0.5)
-    ctx.ok(shows("Tell me when the next stop changes"), "the switch is on the Notices tab"); ctx.ok(shows("Show sample"), "with a sample")
+    ctx.ok(shows("Show sample"), "a sample"); ctx.ok(not shows("Show notices on screen"), "the check box is in one place only")
     tabs.buttons[3]:Click(); ctx.advance(0.5)
     for _, text in ipairs({ "Show sample", "Size", "Background color", "Background opacity", "Text opacity", "Icon opacity", "Lock position", "Move", "Reset position", "Default look" }) do ctx.ok(shows(text), text) end
 end)

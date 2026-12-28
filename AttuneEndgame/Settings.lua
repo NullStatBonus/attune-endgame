@@ -204,12 +204,6 @@ local function joined()
     local notices = ns.UI.Notices()
     return ns.WindowLook() ~= nil and notices ~= nil and notices.SettingsTab ~= nil
 end
-local function toast(visible)
-    local row = check("toast", L["Tell me when the next stop changes"], L["A short notice, never in combat."])
-    row.visible = visible
-    return row
-end
-
 local function look()
     return { create = function(parent, reflow)
         local a = assert(ns.LTTProvider(21, "NewLookSettings"))
@@ -233,13 +227,6 @@ local function look()
     end }
 end
 
--- NewFormPage does not take over the line of help. The window reads it from the page.
-local function formPage(l, options)
-    local page = assert(l.NewFormPage(options))
-    page.help = options.help
-    return page
-end
-
 local function appearance(l)
     local help = L["Choose colors, size and opacity, and set up the notices and the tracker."]
     -- Only for a library from before the shared tabs.
@@ -251,12 +238,12 @@ local function appearance(l)
             fields = { color = false, icon = false, scale = { min = 50, max = 200 }, text = { min = 20, max = 100 } } }))
     end }
     if not joined() then
-        return formPage(l, { id = "appearance", title = L["Appearance"], group = L["Display"], help = help, scope = scope, items = {
-            { heading = L["Theme"] }, theme(), { heading = L["Tracker"] }, editor } })
+        return assert(l.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], help = help, scope = scope, items = {
+            { heading = L["Theme"] }, theme(), { heading = L["Tracker"] }, editor } }))
     end
     return assert(l.NewTabbedPage({ id = "appearance", title = L["Appearance"], group = L["Display"], help = help, tabs = {
         assert(ns.Themes().SettingsTab({ strings = L })),
-        assert(ns.UI.Notices().SettingsTab({ strings = L, before = { toast() } })),
+        assert(ns.UI.Notices().SettingsTab({ strings = L })),
         assert(l.NewFormPage({ id = "tracker", title = L["Tracker"], scope = scope, items = { look() } })),
     } }))
 end
@@ -264,7 +251,7 @@ end
 local function pages(l)
     local provider = assert(ns.LTTProvider(16, "NewProfilesPage"))
     local out = {
-        formPage(l, { id = "home", title = L["Home"], group = L["Setup"], help = L["Choose what comes first, and what the addon shows you."], scope = scope, items = {
+        assert(l.NewFormPage({ id = "home", title = L["Home"], group = L["Setup"], help = L["Choose what comes first, and what the addon shows you."], scope = scope, items = {
             { heading = L["Persona"] },
             live(personaNow),
             { actions = { { title = L["Choose a persona..."], run = function() ns.Intro.Open() end } } },
@@ -278,13 +265,14 @@ local function pages(l)
             check("tracker", L["Show the tracker"], L["Keeps the current step on screen."]),
             check("login-window", L["Open the route window at login"], L["Shows your numbered steps when you enter the game."]),
             check("minimap-button", L["Show the minimap button"], L["Click it to show or hide the tracker, right-click for settings."]),
-            toast(function() return not joined() end), -- else it is on the Notices tab
             check("party", L["Share needs with my party"], L["Sends only which dungeons and raids you need."]),
+            { heading = L["Notices"] },
+            check("toast", L["Show notices on screen"], L["A short notice when the next stop changes, never in combat."]),
             { heading = L["Goals"] },
             live(goalsNow),
             { actions = { { title = L["Choose goals"], run = function() ns.UI.Open("goals") end } } },
-        } }),
-        formPage(l, { id = "navigation", title = L["Navigation"], group = L["Setup"], help = L["Choose who shows the way, and how you travel."], scope = scope, items = {
+        } })),
+        assert(l.NewFormPage({ id = "navigation", title = L["Navigation"], group = L["Setup"], help = L["Choose who shows the way, and how you travel."], scope = scope, items = {
             { heading = L["Waypoint"] },
             check("waypoint", L["Point to the next place"], L["Your own map pin comes back when the route ends."]),
             { kind = "choice", title = L["Waypoint"], fieldKey = "navigation", choices = (function()
@@ -296,16 +284,16 @@ local function pages(l)
             live(flightsNow),
             check("teleports", L["Hearthstone and other teleports"], L["Used when ready, or when waiting is still faster."]),
             check("boats", L["Boats and zeppelins"], L["Times include an average wait."]),
-        } }),
+        } })),
         appearance(l),
-        formPage(l, { id = "advanced", title = L["Advanced"], help = L["Record a problem and copy a report about it."], scope = scope, items = {
+        assert(l.NewFormPage({ id = "advanced", title = L["Advanced"], help = L["Record a problem and copy a report about it."], scope = scope, items = {
             { heading = L["Recording"] },
             { kind = "check", title = L["Enable debug recording"], fieldKey = "debug", help = L["Turn on, repeat the problem, then copy the report."], get = function() return ns.Debug() end, set = function(v) ns.Debug(v) end },
             { heading = L["Debug report"] },
             { actions = { { title = L["Show debug report"], run = function() ns.Report() end } } },
             { heading = L["Clear"] },
             { actions = { { title = L["Clear recording"], run = function() ns.AskClear() end } } },
-        } }),
+        } })),
         assert(provider.NewProfilesPage(ns.ProfileActions(ns.db))),
     }
     local about

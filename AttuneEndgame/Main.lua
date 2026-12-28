@@ -167,7 +167,7 @@ function ns.Start()
     ns.db.RegisterCallback(ns.UI, "OnDatabaseShutdown", ns.UI.StoreAll)
     SLASH_ATTUNEENDGAME1, SLASH_ATTUNEENDGAME2 = "/aeg", "/attuneendgame"
     SlashCmdList.ATTUNEENDGAME = command
-    ns.UI.Start(); ns.Party.Start(); ns.CheckThat.Start(); E.Start(); ns.Intro.Start()
+    ns.UI.Start(); ns.Party.Start(); ns.Keep.Start(); ns.CheckThat.Start(); E.Start(); ns.Intro.Start()
 end
 
 function ns.Stop()

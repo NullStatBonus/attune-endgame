@@ -90,7 +90,8 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 - **Move and customize.** Drag the unlocked tracker to move it. Set its size, background color, opacity and lock, or reset its place, under **Settings > Appearance > Tracker**. The size and opacity of the windows are on the **Theme** tab. At `0%` background opacity, only text and icons are drawn.
 - **When to bring others.** A stop outside with an elite target says **Elite: bring help**. A dungeon or raid says **Needs a group**, and the tracker says so one stop ahead too, below the bar, next to whether you are ready. The tracker leaves these notes out while you are in a group. No note does not mean that you can do a step alone: the rank of some targets is not known.
 - **When a step is ticked.** As soon as you do it: opening the flight map ends the walk to the flight master, taking off ends the flight step, talking to the right person ends the walk to them, and a quest you take, finish or hand in is ticked at once.
-- **Notices.** When enabled under **Settings > Appearance > Notices**, a short notice names the new next stop whenever it changes, never in combat. It shares one stack with the notices of other addons that use LibThatThat. On the same tab you set the place, size and opacity.
+- **Notices.** With **Show notices on screen** under **Settings > Home**, a short notice names the new next stop whenever it changes, never in combat. It shares one stack with the notices of other addons that use LibThatThat. Under **Settings > Appearance > Notices** you set the place, size and opacity.
+- **Items for your route.** Another addon that sells, deletes or mails items can ask whether your route still needs one. Attune Endgame then answers for the items of your open quests until you hand them in, and for the key of a dungeon on your route. This works only with addons that ask through LibThatThat, and only after the first route is planned.
 
 ---
 

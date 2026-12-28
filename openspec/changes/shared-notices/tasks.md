@@ -3,6 +3,7 @@
 - [x] Old size and opacity carried over once for each profile
 - [x] Tested beside another LibThatThat addon, in both load orders
 - [x] Settings pages after the settings standard, and the old start look kept for older profiles
+- [x] Answer to "keep-item" for other addons
 - [ ] Published LibThatThat 1.0.21: commit and checksum
 - [ ] The owner approves the look
 - [ ] Checked in the game

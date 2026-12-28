@@ -31,6 +31,7 @@ lib.settingsClaims=lib.settingsClaims or weak() -- [getter]={source,active,lease
 lib.profileRenderers=lib.profileRenderers or weak() -- [render]=true for a shared Profiles page
 lib.aceFaces=lib.aceFaces or weak() -- [button]=face lent to an Ace button
 lib.notices=lib.notices or {} -- the shared notice bus. See RegisterNotices
+lib.messages=lib.messages or {} -- the shared message bus between addons. See RegisterMessages
 lib.sharedTheme=lib.sharedTheme or {} -- members[id]={saved,refresh}, settings=one theme and look for all who join, views[frame]=redraw
 lib.tooltipShift=lib.tooltipShift or {watched={}} -- watched[tip]={{redraw}}, down=last Shift state, events=frame
 -- The registry of a copy before minor 19, if one loaded first. It can vouch for its own claims.
@@ -9908,7 +9909,9 @@ end
     bus.members,bus.views=bus.members or {},bus.views or {}
     skin.lookFields={color=rgb,opacity=level,textOpacity=level,iconOpacity=level,
         scale=function(v) return type(v)=="number" and v>=.5 and v<=2 end}
+    -- Handles call bus.impl, so a handle from an older copy runs the newest code.
     skin.shared={}
+    local impl={}
     local function kept(m)
         local sync=skin.sync
         local t=m.saved.sharedTheme
@@ -9923,7 +9926,9 @@ end
         if closed or not bus.settings then return end
         m.saved.sharedTheme=skin.sync.clone(bus.settings)
     end
-    function skin.shared.Redraw()
+    function skin.shared.Redraw() return bus.impl.Redraw() end
+    function skin.shared.Join(m) return bus.impl.Join(m) end
+    function impl.Redraw()
         for f,redraw in pairs(bus.views) do
             if f:IsVisible() then xpcall(redraw,geterrorhandler()) end
         end
@@ -9933,9 +9938,9 @@ end
             store(m)
             xpcall(m.refresh,geterrorhandler())
         end
-        skin.shared.Redraw()
+        impl.Redraw()
     end
-    function skin.shared.Join(m)
+    function impl.Join(m)
         bus.members[m.id]=m
         local t,closed=kept(m)
         if t and not closed and skin.sync.newer(t,bus.settings) then
@@ -9946,20 +9951,24 @@ end
             end
         else store(m) end
         local v={}
-        function v.Get(name) return skin.sync.at(bus.settings,name) end
-        function v.Set(fields)
-            local s,sync=bus.settings or {version=1},skin.sync
-            bus.settings=s
-            for name,value in pairs(fields) do s[name]=value or nil end
-            local before=sync.at(s,"changed")
-            s.changed=math.max(time(),sync.finite(before) and before or 0)
-            s.revision=(sync.finite(sync.at(s,"revision")) and s.revision or 0)+1
-            s.writer=m.id
-            share()
-            return true
-        end
+        function v.Get(name) return bus.impl.Get(name) end
+        function v.Set(fields) return bus.impl.Set(m,fields) end
         return v
     end
+    function impl.Get(name) return skin.sync.at(bus.settings,name) end
+    function impl.Set(m,fields)
+        if next(fields)==nil then return true end -- no known field, so nothing changes for the others
+        local s,sync=bus.settings or {version=1},skin.sync
+        bus.settings=s
+        for name,value in pairs(fields) do s[name]=value or nil end
+        local before=sync.at(s,"changed")
+        s.changed=math.max(time(),sync.finite(before) and before or 0)
+        s.revision=(sync.finite(sync.at(s,"revision")) and s.revision or 0)+1
+        s.writer=m.id
+        share()
+        return true
+    end
+    bus.impl=impl
 
     function skin.themeSettings(v,o,known,shared,parent,reflow,options)
         return gallery.settingsRow(parent,reflow,options,bus.views,function(strings)
@@ -10279,7 +10288,8 @@ end)();
     local function store(source)
         local saved=source.saved
         if newerSaved(source) or not bus.settings or secret(saved.notices) then return end
-        if type(saved.notices)~="table" then saved.notices={version=1} end
+        if type(saved.notices)~="table" then saved.notices={} end
+        if saved.notices.version==nil then saved.notices.version=1 end
         saved.notices.shared=clone(bus.settings)
     end
     -- Give the shared settings to every addon, and tell the open settings handles.
@@ -10546,17 +10556,25 @@ end)();
     end
     -- One event at a time, to everyone. Events that a listener causes go out on the next update.
     local function deliver()
-        local batch=bus.pending
-        if #batch==0 then return end
+        local batch,new=bus.pending,{}
         bus.pending={}
+        for _,to in pairs(bus.listeners) do if to.stored then new[#new+1]=to end end
+        for _,to in ipairs(new) do
+            local stored=to.stored
+            to.stored=nil
+            for _,r in ipairs(stored) do if to.live then tell(to,r) end end
+        end
         for _,r in ipairs(batch) do
             bus.delivered=r.sequence
             local all={}
             for _,to in pairs(bus.listeners) do all[#all+1]=to end
             for _,to in pairs(bus.sources) do if to.notify then all[#all+1]=to end end
             for _,to in ipairs(all) do
+                -- A listener that joined just now hears this one after the stored events, on the next update.
+                if to.stored then
+                    if r.sequence>to.heard then to.heard=r.sequence; to.stored[#to.stored+1]=r end
                 -- A source hears only its own notices.
-                if to.live and r.sequence>to.heard and (not to.saved or r.source==to.id) then tell(to,r) end
+                elseif to.live and r.sequence>to.heard and (not to.saved or r.source==to.id) then tell(to,r) end
             end
         end
     end
@@ -10877,7 +10895,7 @@ end)();
         return true
     end
     function impl.CopyScope(source,from)
-        if from==nil then return nil,"scope" end
+        if not secret(from) and from==nil then return nil,"scope" end
         return impl.ForgetScope(source,nil,from)
     end
     function impl.SetEnabled(source,enabled)
@@ -11011,6 +11029,9 @@ end)();
             end
             values,why=read(values,fields)
             if not values then return nil,why end
+            -- Without a known field nothing changes, so it must not win over the player's settings. An empty display is new.
+            if next(values)==nil and not styled and (kind=="look" or kind=="category"
+                or kind=="display" and displayOf("display:"..id)~=nil) then return true end
         end
         if kind=="addon" then
             local source=bus.sources[id]
@@ -11023,9 +11044,7 @@ end)();
                 if not entry or secret(entry.own) then return nil,"protected" end
                 if placed then
                     if not (values.point==false and values.x==false and values.y==false) and not spotOf(values) then return nil,"point" end
-                    local held=values.locked
-                    if held==nil then held=choice(source,"locked")==true end
-                    if held and choice(source,"locked")==true then return nil,"locked" end
+                    if values.locked~=false and choice(source,"locked")==true then return nil,"locked" end
                 end
             end
             if values.detached~=nil then
@@ -11093,7 +11112,8 @@ end)();
                 end end
             end
         end
-        all.addons,all.rules=nil,nil -- each source below has its own part
+        -- Each source below has its own part. The rest is how the copies agree on the newest change.
+        all.addons,all.rules,all.changed,all.revision,all.writer=nil,nil,nil,nil,nil
         all.order,all.sources,all.readOnly={unpack(categories)},{},newerSaved(h)~=nil
         for id,source in pairs(bus.sources) do
             local mine={title=source.title,icon=source.icon,scope=source.scope,
@@ -11276,6 +11296,14 @@ end)();
         return impl.Send(source,{type="ltt.sample",key="ltt.sample",title=source.title,detail=text or "This is a sample notice.",
             image=source.icon,temporary=true})
     end
+    function impl.ForAddon(h,id,action)
+        if not h.live then return nil,"released" end
+        if secret(id) then return nil,"protected" end
+        local source=id~=nil and bus.sources[id]
+        if not source then return nil,"addon" end
+        if action=="Move" then return impl.Move(h,nil,source) end
+        return impl.Sample(source)
+    end
     -- The one sample button of an addon. shown() is false while the addon shows its messages in another way.
     local function sampleAction(source,strings,run,shown)
         local tr,id=gallery.reader(strings),source.id
@@ -11443,7 +11471,7 @@ end)();
     -- For the commands of an addon. all=true is the look of all notices, false the one of the addon's own group.
     -- Without it, use the one that shows now.
     local function targetOf(source,all)
-        if all==nil then return not detached(source) end
+        if secret(all) or all==nil then return not detached(source) end
         return all
     end
     function impl.Look(source,all)
@@ -11511,7 +11539,7 @@ end)();
         if not validText(id) then return nil,"id" end
         local h,why=read(options,{{"saved",function(v) return type(v)=="table" end,true},{"changed",callable}})
         if not h then return nil,why end
-        if id=="LibThatThat" or bus.handles[id] then return nil,"registered" end
+        if id==ourId or bus.handles[id] then return nil,"registered" end
         h.id,h.live=id,true
         join(h)
         bus.handles[id]=h
@@ -11523,19 +11551,8 @@ end)();
         function v.SetAddon(source,fields) return bus.impl.Change(h,"addon",source,fields) end
         function v.Move(display) return bus.impl.Move(h,display) end
         -- The own group of one addon, and a sample that shows where its notices go.
-        function v.MoveAddon(source)
-            if secret(source) then return nil,"protected" end
-            local found=source~=nil and bus.sources[source]
-            if not found then return nil,"addon" end
-            return bus.impl.Move(h,nil,found)
-        end
-        function v.SampleAddon(source)
-            if not h.live then return nil,"released" end
-            if secret(source) then return nil,"protected" end
-            local found=source~=nil and bus.sources[source]
-            if not found then return nil,"addon" end
-            return bus.impl.Sample(found)
-        end
+        function v.MoveAddon(source) return bus.impl.ForAddon(h,source,"Move") end
+        function v.SampleAddon(source) return bus.impl.ForAddon(h,source,"Sample") end
         function v.Reset() return bus.impl.Reset(h) end
         function v.OpenSettings() return bus.impl.OpenSettings(h) end
         function v.Release() return bus.impl.ReleaseSettings(h) end
@@ -11548,7 +11565,7 @@ end)();
         if not validText(id) then return nil,"id" end
         local source,why=read(options,sourceFields)
         if not source then return nil,why end
-        if bus.sources[id] then return nil,"registered" end
+        if id==ourId or bus.sources[id] then return nil,"registered" end
         source.id,source.live,source.enabled,source.heard=id,true,true,bus.nextEvent
         source.scope=source.scope or "default"
         join(source)
@@ -11576,16 +11593,16 @@ end)();
         if secret(id) then return nil,"protected" end
         if not validText(id) then return nil,"id" end
         if not callable(callback) then return nil,"callback" end
-        if bus.listeners[id] then return nil,"registered" end
-        local listener={id=id,live=true,heard=bus.delivered,notify=callback}
-        local stored={unpack(bus.events)}
+        if id==ourId or bus.listeners[id] then return nil,"registered" end
+        -- It hears the stored events on the next update, so the caller has its handle by then.
+        local listener={id=id,live=true,heard=bus.delivered,stored={},notify=callback}
+        for _,r in ipairs(bus.events) do
+            if r.sequence<=listener.heard then listener.stored[#listener.stored+1]=r end
+        end
         bus.listeners[id]=listener
+        impl.Wake()
         local v={}
         function v.Release() return bus.impl.ReleaseListener(listener) end
-        -- Newer events reach everyone together, on the next update.
-        for _,r in ipairs(stored) do
-            if listener.live and r.sequence<=listener.heard then tell(listener,r) end
-        end
         return v
     end
 
@@ -11600,6 +11617,243 @@ end)();
         bus.root=nil
     end
     if bus.frame then listen(); impl.Wake() end
+end)();
+
+-- One message bus between addons. Nothing here shows on the screen: a notice is for the player,
+-- a message is for another addon. Handles call bus.impl, so a handle from an older copy runs the
+-- newest code. Peers and queued messages stay plain data on the bus.
+(function()
+    local bus=lib.messages
+    -- listeners[topic] is a list. The queue runs from head to tail, so a long one costs no more than a short one.
+    for _,name in ipairs({"peers","listeners","queue"}) do bus[name]=bus[name] or {} end
+    for _,name in ipairs({"sequence","hop","asking","tail"}) do bus[name]=bus[name] or 0 end
+    bus.head=bus.head or 1
+    local impl,secret={},skin.sync.secret
+    local function call(f,...) return xpcall(f,geterrorhandler(),...) end
+    -- A copy of plain data. No addon can change the table of another one.
+    local function copy(v,depth,count)
+        if secret(v) then return nil,"protected" end
+        local kind=type(v)
+        if kind~="table" then
+            if v==nil or kind=="string" or kind=="number" or kind=="boolean" then return v end
+            return nil,"value"
+        end
+        local meta=getmetatable(v)
+        if depth>8 or secret(meta) or meta~=nil then return nil,"value" end
+        local new={}
+        for key,item in next,v do
+            count.n=count.n+1
+            if count.n>1000 then return nil,"value" end
+            if secret(key) then return nil,"protected" end
+            if type(key)=="table" then return nil,"value" end
+            local k,why=copy(key,depth,count)
+            if not why then item,why=copy(item,depth+1,count) end
+            if why then return nil,why end
+            new[k]=item
+        end
+        return new
+    end
+    local function plain(v) return copy(v,1,{n=0}) end
+    -- For data that plain() made, so it needs no test again.
+    local function clone(v)
+        if type(v)~="table" then return v end
+        local new={}
+        for key,item in next,v do
+            if type(item)=="table" then item=clone(item) end
+            new[key]=item
+        end
+        return new
+    end
+    -- Can this peer use this topic now? A third value names the other addon.
+    local function usable(peer,topic,...)
+        local from=...
+        if not peer.live then return nil,"released" end
+        if secret(topic) or secret(from) then return nil,"protected" end
+        if not validText(topic) then return nil,"topic" end
+        if select("#",...)>0 and not validText(from) then return nil,"from" end
+        return true
+    end
+    function impl.Register(id)
+        if secret(id) then return nil,"protected" end
+        if not validText(id) or id=="*" then return nil,"id" end
+        if id=="LibThatThat" or bus.peers[id] then return nil,"registered" end
+        local peer={id=id,live=true,states={},answers={}}
+        bus.peers[id]=peer
+        local v={}
+        function v.Send(topic,value) return bus.impl.Send(peer,topic,value) end
+        function v.Share(topic,value) return bus.impl.Share(peer,topic,value) end
+        function v.Read(from,topic) return bus.impl.Read(peer,from,topic) end
+        function v.Listen(from,topic,callback) return bus.impl.Listen(peer,from,topic,callback) end
+        function v.Answer(topic,callback) return bus.impl.Answer(peer,topic,callback) end
+        function v.Ask(from,topic,question) return bus.impl.Ask(peer,from,topic,question) end
+        function v.AskAll(topic,question) return bus.impl.AskAll(peer,topic,question) end
+        function v.Release() return bus.impl.Release(peer) end
+        return v
+    end
+    function impl.Deliver(m)
+        local all={}
+        for _,to in ipairs(bus.listeners[m.topic] or {}) do
+            -- A listener hears only what comes after it joined. "*" is every other addon.
+            if to.after<m.sequence and (to.from==m.from or to.from=="*" and to.peer.id~=m.from) then all[#all+1]=to end
+        end
+        for i,to in ipairs(all) do
+            -- The last listener gets the message itself. Everyone before got a copy.
+            if to.live then call(to.notify,i==#all and m.value or clone(m.value),{topic=m.topic,from=m.from,kind=m.kind}) end
+        end
+    end
+    -- Everyone hears a message in the same frame, before the first Send returns. A message that a
+    -- listener sends waits for its turn, so all listeners hear all messages in one order.
+    local function drain()
+        while bus.head<=bus.tail do
+            local m=bus.queue[bus.head]
+            bus.queue[bus.head]=nil
+            bus.head=bus.head+1
+            bus.hop=m.hop
+            call(bus.impl.Deliver,m)
+        end
+        bus.head,bus.tail=1,0
+    end
+    -- Return why there is no room. Addons that answer each other without end stop here.
+    local function closed()
+        if not bus.draining then return true end
+        if bus.hop>=16 then return nil,"depth" end
+        if bus.tail-bus.head>=999 then return false,"full" end
+        return true
+    end
+    local function add(peer,topic,value,kind)
+        bus.sequence=bus.sequence+1
+        bus.tail=bus.tail+1
+        bus.queue[bus.tail]={from=peer.id,topic=topic,value=value,kind=kind,sequence=bus.sequence,
+            hop=bus.draining and bus.hop+1 or 1}
+    end
+    local function flush()
+        if bus.draining then return end
+        bus.draining=true
+        call(drain)
+        bus.draining,bus.hop=nil,0
+    end
+    -- Something happened. Only addons that listen now hear it.
+    function impl.Send(peer,topic,value)
+        local ok,why=usable(peer,topic)
+        if not ok then return nil,why end
+        value,why=plain(value)
+        if why then return nil,why end
+        ok,why=closed()
+        if not ok then return ok,why end
+        add(peer,topic,value,"event")
+        flush()
+        return true
+    end
+    -- Something is true until the next Share. An addon that comes later can still read it.
+    function impl.Share(peer,topic,value)
+        local ok,why=usable(peer,topic)
+        if not ok then return nil,why end
+        value,why=plain(value)
+        if why then return nil,why end
+        ok,why=closed()
+        if not ok then return ok,why end
+        peer.states[topic]=clone(value)
+        add(peer,topic,value,"state")
+        flush()
+        return true
+    end
+    function impl.Read(peer,from,topic)
+        local ok,why=usable(peer,topic,from)
+        if not ok then return nil,why end
+        local other=bus.peers[from]
+        if not other or other.states[topic]==nil then return nil,"none" end
+        return clone(other.states[topic])
+    end
+    function impl.Listen(peer,from,topic,callback)
+        local ok,why=usable(peer,topic,from)
+        if not ok then return nil,why end
+        if type(callback)~="function" then return nil,"callback" end
+        local to={peer=peer,from=from,topic=topic,notify=callback,live=true,after=bus.sequence}
+        local list=bus.listeners[topic] or {}
+        bus.listeners[topic]=list
+        list[#list+1]=to
+        local v={}
+        function v.Release() return bus.impl.Unlisten(to) end
+        return v
+    end
+    function impl.Unlisten(to)
+        to.live=false
+        local list=bus.listeners[to.topic] or {}
+        for i=#list,1,-1 do if list[i]==to then table.remove(list,i) end end
+        if #list==0 then bus.listeners[to.topic]=nil end
+        return true
+    end
+    function impl.Answer(peer,topic,callback)
+        local ok,why=usable(peer,topic)
+        if not ok then return nil,why end
+        if type(callback)~="function" then return nil,"callback" end
+        if peer.answers[topic] then return nil,"registered" end
+        local entry={notify=callback}
+        peer.answers[topic]=entry
+        local v={}
+        function v.Release() return bus.impl.Unanswer(peer,topic,entry) end
+        return v
+    end
+    function impl.Unanswer(peer,topic,entry)
+        if peer.answers[topic]==entry then peer.answers[topic]=nil end
+        return true
+    end
+    local function ask(peer,other,topic,question)
+        local entry=other and other.answers[topic]
+        if not entry then return nil,"nobody" end
+        if bus.asking>=8 then return nil,"depth" end
+        bus.asking=bus.asking+1
+        local ok,answer=call(entry.notify,clone(question),{topic=topic,from=peer.id,kind="question"})
+        bus.asking=bus.asking-1
+        if not ok then return nil,"error" end
+        local why
+        answer,why=plain(answer)
+        if why then return nil,why end
+        if answer==nil then return nil,"none" end
+        return true,answer
+    end
+    -- The answer comes back at once. nil and a reason mean no answer, never "no".
+    function impl.Ask(peer,from,topic,question)
+        local ok,why=usable(peer,topic,from)
+        if not ok then return nil,why end
+        question,why=plain(question)
+        if why then return nil,why end
+        return ask(peer,bus.peers[from],topic,question)
+    end
+    -- Ask every other addon that answers this topic. Return the answers and the failures, both by addon.
+    function impl.AskAll(peer,topic,question)
+        local ok,why=usable(peer,topic)
+        if not ok then return nil,why end
+        question,why=plain(question)
+        if why then return nil,why end
+        local others,answers,failed={},{},{}
+        for id,other in pairs(bus.peers) do if other~=peer and other.answers[topic] then others[id]=other end end
+        for id,other in pairs(others) do
+            local good,answer=ask(peer,other,topic,question)
+            if good then answers[id]=answer elseif answer~="nobody" then failed[id]=answer end
+        end
+        return answers,failed
+    end
+    function impl.Release(peer)
+        if not peer.live then return true end
+        peer.live=false
+        if bus.peers[peer.id]==peer then bus.peers[peer.id]=nil end
+        local mine={}
+        for _,list in pairs(bus.listeners) do
+            for _,to in ipairs(list) do if to.peer==peer then mine[#mine+1]=to end end
+        end
+        for _,to in ipairs(mine) do impl.Unlisten(to) end
+        -- What it shared is not true any more.
+        local topics={}
+        for topic in pairs(peer.states) do topics[#topics+1]=topic end
+        peer.states,peer.answers={},{}
+        -- Add them all first. A listener can register this addon again and share new values.
+        for _,topic in ipairs(topics) do add(peer,topic,nil,"state") end
+        flush()
+        return true
+    end
+    function lib.RegisterMessages(id) return bus.impl.Register(id) end
+    bus.impl=impl
 end)()
 
 -- Only regions created here are modified. One pool per drawing parent.
@@ -12897,6 +13151,6 @@ do
             state.offset=y
             return y+state.form.Refresh(math.min(width,window.formLayout and window.formLayout.maxWidth or width))
         end
-        return {id=host.id,title=host.title,group=host.group,targets=host.targets,render=render}
+        return {id=host.id,title=host.title,group=host.group,help=host.help,targets=host.targets,render=render}
     end
 end
