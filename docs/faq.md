@@ -66,8 +66,8 @@ Common questions, known limits, and how to report a problem.
 
 The debug recording is off by default, keeps at most 1000 entries, and never records a character name.
 
-1. Type `/aeg debug on` (or enable **Recording** under **Settings > Advanced**).
+1. Type `/aeg debug on` (or turn on **Enable debug recording** under **Settings > Advanced**).
 2. Repeat the problem.
-3. Type `/aeg log` (or click **Debug report** under **Settings > Advanced**).
+3. Type `/aeg log` (or click **Show debug report** under **Settings > Advanced**).
 4. Copy the report (`Ctrl+C`) and open an issue at [GitHub Issues](https://github.com/NullStatBonus/attune-endgame/issues) with a short description of what happened.
 5. Type `/aeg debug off` to stop recording. Use `/aeg log clear` if you want to clear the stored recording.

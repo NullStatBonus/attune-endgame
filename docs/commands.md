@@ -21,18 +21,20 @@ Every setting can be changed in the settings window (`/aeg settings`) or with sl
 | `/aeg times` | Lists the dungeon and riding times measured on your own runs. |
 | `/aeg times clear` | Forgets the measured times, after a confirmation. |
 | `/aeg time <minutes>` | Sets how many minutes of travel to plan for. Use `0` to remove the limit. |
-| `/aeg settings [page]` | Opens settings, optionally on a specific page (`home`, `navigation`, `appearance`, `advanced`, `profiles`, or `about`). |
-| `/aeg status` | Prints the route summary, all goal keys and states, and all settings in chat. |
-| `/aeg get <key>` | Prints the current value of one setting or goal key. |
+| `/aeg settings <page>` | Opens a settings page. Without a page it opens Home (`home`, `navigation`, `appearance`, `advanced`, `profiles`, or `about`). |
+| `/aeg status` | Says in a few lines what the addon does now: the route, your persona, goals that are off, and flight points. |
+| `/aeg get <key>` | Prints the value of one setting or goal key. Without a key it lists them all. |
 | `/aeg set <key> <value>` | Changes one setting or goal key after checking that the value is valid. |
 | `/aeg demo` | Shows a safe sample route for 15 seconds without changing settings, steps, or waypoints. |
 | `/aeg debug on` | Starts recording diagnostic events locally. |
 | `/aeg debug off` | Stops recording diagnostic events. |
-| `/aeg log` | Opens the copyable diagnostic report window. |
-| `/aeg log clear` | Clears recorded diagnostic events after confirmation. |
+| `/aeg log` | Opens the debug report to copy. |
+| `/aeg log clear` | Asks to clear the recording. |
 | `/aeg testsettings on` | For testers: switches to a temporary default profile without changing your own profile. |
 | `/aeg testsettings off` | For testers: restores your previous profile and deletes the temporary test profile. |
-| `/aeg help` | Prints the command list in chat. |
+| `/aeg help` | Lists the commands in chat. |
+| `/aeg help goals` | Lists the commands for goals, and every goal key with its name. |
+| `/aeg help route` | Lists the commands for the travel limit, the shopping list, measured times and the intro. |
 
 ---
 
@@ -43,7 +45,7 @@ Use `/aeg get <key>` to read a value and `/aeg set <key> <value>` to change it. 
 | Key | Valid values | Default | What it controls |
 |---|---|---|---|
 | `tracker` | `on`, `off` | `on` | Shows or hides the on-screen tracker. |
-| `toast` | `on`, `off` | `on` | Shows a short toast when the next stop changes (never in combat). |
+| `toast` | `on`, `off` | `on` | Shows a short notice when the next stop changes (never in combat). |
 | `party` | `on`, `off` | `on` | Shares which dungeons and raids you still need with your group. |
 | `login-window` | `on`, `off` | `off` | Opens the route window automatically when you enter the game. |
 | `minimap-button` | `on`, `off` | `on` | Shows or hides the minimap button. |
@@ -56,16 +58,17 @@ Use `/aeg get <key>` to read a value and `/aeg set <key> <value>` to change it. 
 | `show.raid-quests` | `on`, `off` | `on` | Plans raid quests and optional chains. |
 | `show.where` | `both`, `outside`, `inside` | `both` | `outside`: only quests you can finish without entering a dungeon or raid. `inside`: dungeon and raid runs, and every step they need. |
 | `order` | `short`, `attunements` | `short` | What comes first. `short`: the shortest route through everything. `attunements`: attunements and keys, then dungeon quests, then raid quests. |
-| `theme` | `black`, `classic`, `hearthforge`, `frostguard`, `wildgrove`, `arcane-spire`, `tidecaller` | `black` | Colors of the tracker and every window. |
-| `tracker.scale` | `50` to `200` | `100` | Size of the tracker and windows in percent. The settings window changes size when you open it again. |
-| `tracker.background-opacity` | `0` to `100` | `80` | Background opacity of the tracker and windows in percent (`0` draws no background). |
-| `tracker.text-opacity` | `20` to `100` | `100` | Text opacity of the tracker and the route window in percent. |
+| `theme` | `black`, `classic`, `hearthforge`, `frostguard`, `wildgrove`, `arcane-spire`, `tidecaller` | `classic` | Colors of the tracker and every window. |
+| `tracker.scale` | `25` to `250` | `100` | Size of the tracker in percent. |
+| `tracker.background-opacity` | `0` to `100` | `100` | Background opacity of the tracker in percent (`0` draws no background). |
+| `tracker.text-opacity` | `0` to `100` | `100` | Text opacity of the tracker in percent. |
+| `tracker.icon-opacity` | `0` to `100` | `100` | Opacity of the dots, lines and progress bar of the tracker in percent. |
 | `tracker.locked` | `on`, `off` | `off` | Prevents dragging the tracker when on. |
 | `goal.<key>` | `on`, `off` | `on` (`off` for optional chains) | Enables or disables one dungeon, raid, key, or optional chain. |
 
 ### Goal keys
 
-Run `/aeg status` to see every goal key and its current state. The goal keys are:
+Run `/aeg help goals` to see every goal key with its name, and `/aeg get` to see which are on. The goal keys are:
 
 - **Dungeons (default `on`):** `st`, `brd`, `lbrs`, `ubrs`, `dm`, `scholo`, `strat`, `blackmaw`, `shaper`
 - **Raids (default `on`; unopened raids are not routed until open):** `ony`, `barrow`, `hyjal`, `mc`, `bwl`, `zg`, `aq20`, `aq40`, `naxx`
@@ -85,9 +88,9 @@ Example:
 
 Open settings with `/aeg settings`, by right-clicking the minimap button, by clicking the gear icon on the tracker, by clicking the gear next to the close button of the route window, or under **Options > AddOns > Attune Endgame**. The header displays the active profile name.
 
-- **Home.** Shows your persona, with **Choose a persona...** to open the intro. Toggles for **Show the tracker**, **Open the route window at login**, **Show the minimap button**, **Tell me when the next stop changes**, and **Share needs with my party**. Also summarizes disabled goals and provides a **Choose goals** button.
+- **Home.** Shows your persona, with **Choose a persona...** to open the intro. Toggles for **Show the tracker**, **Open the route window at login**, **Show the minimap button**, and **Share needs with my party**. Under **Notices**, **Show notices on screen** turns the notice for the next stop on or off. Also summarizes disabled goals and provides a **Choose goals** button.
 - **Navigation.** Toggles **Point to the next place**, chooses the **Waypoint** provider (`Automatic`, `TomTom`, `WaypointUI`, `Game waypoint`), toggles **Hearthstone and other teleports** and **Boats and zeppelins**, and reports how many flight points are known on the current character.
-- **Appearance.** Chooses the **Theme**, and controls tracker lock, scale (`50`–`200`), background opacity (`0`–`100`), text opacity (`20`–`100`), interactive **Move**, and **Reset position**.
-- **Advanced.** Toggles diagnostic **Recording**, opens the **Debug report** copy window, and offers **Clear** (with confirmation) to erase recorded entries.
+- **Appearance.** Three tabs. **Theme** sets the colors, size and opacity of the windows, for this addon or for all compatible addons. **Notices** sets the place and look of the notices. **Tracker** has the tracker's size (`50`–`200`), background color, background, text and icon opacity (`0`–`100`), and **Lock position**, with **Show sample**, **Move**, **Reset position** and **Default look**. While you move the tracker, **Done** and **Cancel** are on it.
+- **Advanced.** **Enable debug recording** records a problem, **Show debug report** opens the report to copy, and **Clear recording** erases what was recorded, after a question.
 - **Profiles.** Switch between your character profile and **Default**, create a new profile (up to 50 characters, no `|` or control characters), copy from an existing profile, reset the active profile, or delete an unused named profile.
-- **About.** The **About** tab shows the addon version, getting-started text, and embedded vs. active library versions. The **CLI** tab lists the slash commands.
+- **About.** The **About** tab shows the addon version, getting-started text, and embedded vs. active library versions. The **CLI** tab lists the most used slash commands; topic help has the others.

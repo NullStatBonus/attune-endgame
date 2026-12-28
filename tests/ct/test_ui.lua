@@ -347,7 +347,7 @@ ct.test("the tracker closes with its button, stays closed, and comes back from t
     local U = ns.UI
     U.Open("route"); ctx.advance(0.2)
     ctx.ok(not U.show.frame:IsShown(), "nothing to bring back")
-    ctx.ok(U.hud.list.frame:GetRight() <= U.hud.gear.frame:GetLeft() and U.hud.gear.frame:GetRight() <= U.hud.close:GetLeft(), "side by side")
+    ctx.ok(U.hud.list.frame:GetRight() <= U.hud.gear:GetLeft() and U.hud.gear:GetRight() <= U.hud.close:GetLeft(), "side by side")
     U.Choose("brd"); ctx.advance(3)
     ctx.ok(U.hud.clear.frame:GetRight() <= U.hud.list.frame:GetLeft() and U.hud.name:GetRight() <= U.hud.clear.frame:GetLeft(), "Clear between the name and Route")
     U.moving = true; U.Refresh(); ctx.ok(not U.hud.close:IsShown(), "not while it is being moved")
@@ -373,8 +373,60 @@ ct.test("goals, settings and the login window work from the command line", { fai
     ctx.eq(ns.Settings.Get("login-window"), false)
     ctx.slash("/aeg set login-window on"); ctx.eq(ns.Settings.Get("login-window"), true)
     ctx.slash("/aeg set tracker.scale 999"); ctx.eq(ns.Settings.Get("tracker.scale"), 100)
+    for _, size in ipairs({ 25, 250 }) do ctx.slash("/aeg set tracker.scale " .. size); ctx.eq(ns.Settings.Get("tracker.scale"), size); ctx.ok(math.abs(ns.UI.hud:GetScale() - size / 100) < 0.001, "tracker size") end
+    for _, size in ipairs({ 24, 251 }) do ctx.slash("/aeg set tracker.scale " .. size); ctx.eq(ns.Settings.Get("tracker.scale"), 250) end
+    ctx.slash("/aeg set tracker.scale 100")
     ctx.reload(); ctx.advance(4)
     ctx.ok(ctx.ns.UI.window and ctx.ns.UI.window.frame:IsVisible(), "opens at login")
+end)
+
+ct.test("the commands follow the standard of all addons", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local S, said, real = ns.Settings, {}, ns.Say
+    ns.Say = function(text) said[#said + 1] = text end
+    local function caption(button) for _, r in ipairs({ button:GetRegions() }) do if r.GetText and r:GetText() then return r:GetText() end end end
+    local function reply(command) said = {}; ctx.slash("/aeg " .. command); return table.concat(said, "\n") end
+    -- The list and its topics. Every row is one sentence of at most 60 characters.
+    local topics = 0
+    for i, row in ipairs(S.COMMANDS) do if row[1]:find("^/aeg help .") then topics = topics + 1; ctx.ok(S.TOPICS[row[1]:match("(%S+)$")], row[1]) else ctx.eq(topics, 0, "topics are last"); ctx.ok(i <= 14, "too many rows") end end
+    local function plain(rows) for _, row in ipairs(rows) do ctx.ok(#row[2] <= 60 and row[2]:find("%.$") and not row[2]:find("%. "), row[2]) end end
+    plain(S.COMMANDS)
+    for _, rows in pairs(S.TOPICS) do topics = topics - 1; plain(rows) end
+    ctx.eq(topics, 0, "every topic has a row")
+    -- No command went away: each one that existed answers or opens something, and is listed somewhere.
+    local listed = reply("help") .. "\n" .. reply("help goals") .. "\n" .. reply("help route")
+    for _, word in ipairs({ "next", "goals", "done", "shop", "intro", "on", "off", "time", "times", "settings", "status", "get", "set", "demo", "debug", "log", "log clear", "testsettings", "help" }) do
+        ctx.ok(listed:find("/aeg " .. word, 1, true), word .. " is listed")
+        ctx.ok(not reply(word):find("Unknown command", 1, true), word .. " still works")
+    end
+    ctx.ok(listed:find("brd (", 1, true), "the goal keys")
+    ns.confirm.Close(); ctx.advance(16)
+    -- Settings.
+    ctx.eq(#S.Keys(), #said > 0 and select(2, reply("get"):gsub("\n", "\n")) + 1, "one line for each setting")
+    for _, text in ipairs(said) do ctx.ok(text:find("^%S+ = .+$"), text) end
+    ctx.eq(reply("get tracker"), "tracker = true"); ctx.eq(reply("get goal.brd"), "goal.brd = true")
+    for _, command in ipairs({ "get nosuch", "get goal.nosuch", "set nosuch 1", "set" }) do ctx.eq(reply(command), "Unknown setting. Type /aeg get.", command) end
+    ctx.eq(reply("on nosuch"), "Unknown goal. Type /aeg help goals.")
+    ctx.eq(reply("set tracker.scale 110"), "tracker.scale = 110")
+    -- Without a waypoint in the game (Classic Era) chat names the next place. The same place is not said again.
+    reply("set boats true"); ctx.advance(3); ctx.eq(table.concat(said, "; "), "boats = true")
+    for _, key in ipairs(S.Keys()) do
+        local before = S.Get(key)
+        ctx.ok(reply("set " .. key .. " nosuch"):find("^Wrong value%. Use "), key .. ": " .. said[1])
+        ctx.ok(reply("set " .. key):find("^Wrong value%. Use "), key .. " without a value"); ctx.eq(S.Get(key), before, key)
+    end
+    ctx.eq(reply("settings nosuch"), "Unknown page. Pages: home, navigation, appearance, advanced, profiles, about.")
+    ctx.ok(reply("status") ~= "" and #said <= 6, "a few lines")
+    -- The recording: turned on and off, and cleared only after the question.
+    ctx.eq(reply("debug on"), "Debug recording is on. Type /aeg log to see the report."); ctx.ok(ns.Debug())
+    ns.Log("one"); ctx.ok(#ns.LogEntries() > 0)
+    ctx.eq(reply("log clear"), ""); ctx.eq(caption(ns.confirm.confirm), "Clear recording"); ns.confirm.cancel:Click(); ctx.advance(0.2)
+    ctx.ok(#ns.LogEntries() > 0, "kept"); ctx.eq(#said, 0, "silent")
+    ctx.eq(reply("debug off"), "Debug recording is off."); local kept = #ns.LogEntries(); ns.Log("two"); ctx.eq(#ns.LogEntries(), kept, "stopped")
+    reply("log clear"); ns.confirm.confirm:Click(); ctx.advance(0.2)
+    ctx.eq(#ns.LogEntries(), 0); ctx.eq(table.concat(said), "Recording cleared."); ctx.eq(S.Get("tracker.scale"), 110, "settings stay")
+    reply("times clear"); ctx.eq(caption(ns.confirm.confirm), "Clear times"); ns.confirm.cancel:Click()
+    ns.Say = real
 end)
 
 ct.test("the door tells which wing the player is in", { failOnError = true }, function(ctx)
@@ -416,6 +468,44 @@ ct.test("every settings page draws", { failOnError = true }, function(ctx)
         ctx.slash("/aeg settings " .. page)
         ctx.eq(ns.window.id, page)
     end
+end)
+
+ct.test("a new next stop is one shared notice, and never in combat", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E, l = ns.UI, ns.Engine, ns.LTTProvider(21, "RegisterNotices", "ObserveNotices")
+    ctx.ok(l, "minor 21"); ctx.ok(ns.db.global.notices, "saved for the account")
+    local seen, fighting = {}, false
+    local watch = l.ObserveNotices("AttuneEndgameTest", function(event, record) if record.source == "AttuneEndgame" and (event == "shown" or event == "muted") then seen[#seen + 1] = record end end)
+    ns.Adapter.inCombat = function() return fighting end
+    local title, place, route = ns.Words.Title, ns.Words.Place, E.route
+    ns.Words.Title = function(stop) return "Stop " .. stop.key end; ns.Words.Place = function() return "Ironforge" end
+    -- The real first stop under another name.
+    local function go(key)
+        local stop, now = {}, {}
+        for k, v in pairs(route.stops[1]) do stop[k] = v end
+        for k, v in pairs(route) do now[k] = v end
+        stop.key, now.stops = key, { stop }
+        E.route = now; U.Announce(); ctx.advance(0.2)
+    end
+    seen = {}
+    U.last = "a"; go("a"); ctx.eq(#seen, 0, "the same stop says nothing")
+    go("b"); ctx.eq(#seen, 1); ctx.eq(seen[1].type, "next_stop"); ctx.eq(seen[1].title, "Next: Stop b"); ctx.eq(seen[1].detail, "Ironforge"); ctx.eq(seen[1].category, "quests"); ctx.eq(seen[1].temporary, nil)
+    go("c"); ctx.eq(#seen, 2, "a newer stop shows again"); ctx.eq(U.toasts, nil, "the old toast stays away")
+    fighting = true; go("d"); ctx.eq(#seen, 2, "quiet in combat"); fighting = false
+    ns.Settings.Set("toast", false); go("e"); ctx.eq(#seen, 2, "switched off"); ns.Settings.Set("toast", true)
+    ctx.advance(6)
+    ctx.slash("/aeg testsettings on"); U.last = "e"; go("f"); ctx.eq(seen[#seen].temporary, true, "test settings make no history")
+    ctx.slash("/aeg testsettings off"); ctx.advance(6)
+    local handle, join, count = U.Notices(), U.Notices, #seen
+    local send = handle.Send
+    handle.Send = function() return true, "muted" end
+    U.last = "f"; go("g"); ctx.eq(U.toasts, nil, "a muted notice does not come back as a toast"); ctx.eq(#seen, count)
+    handle.Send = send
+    -- A library from before shared notices still gets the old toast.
+    U.Notices = function() end
+    U.last = "g"; go("h"); ctx.ok(U.toasts, "the old toast"); ctx.eq(#seen, count)
+    U.Notices = join; watch.Release(); ctx.advance(6)
+    ns.Words.Title, ns.Words.Place, E.route = title, place, route
 end)
 
 ct.test("demo, report and test settings leave the player's settings alone", { failOnError = true }, function(ctx)
@@ -914,6 +1004,36 @@ ct.test("the shopping list says what to buy, where it is, and what it is for", {
     ctx.ok(U.sum:GetText():find("you have 10", 1, true), U.sum:GetText())
 end)
 
+ct.test("close and settings are the shared glyphs in the same places, also without them in an older library", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U = ns.UI
+    local function at(frame, b, right, what)
+        ctx.ok(math.abs(frame:GetRight() - b:GetRight() - right) < 0.1 and math.abs(frame:GetTop() - b:GetTop() - 4) < 0.1, what .. " place")
+        if b.glyph then ctx.ok(math.abs(b:GetWidth() - 24) < 0.1 and math.abs(b:GetHeight() - 24) < 0.1, what .. " size") end
+    end
+    local function both(what)
+        U.Open("route"); ctx.advance(0.2)
+        at(U.hud, U.hud.close, 4, what .. " tracker close"); at(U.hud, U.hud.gear, 32, what .. " tracker settings")
+        at(U.window.frame, U.window.close, 4, what .. " window close"); at(U.window.frame, U.cog, 32, what .. " window settings")
+        for _, b in ipairs({ U.hud.gear, U.cog }) do
+            b:Click(); ctx.ok(ns.window.frame:IsShown(), what .. " opens the settings"); ns.window.Close()
+        end
+    end
+    both("shared")
+    ns.OpenSettings("home"); ns.Report(); ns.Intro.Open(); ctx.advance(0.2)
+    for what, b in pairs({ tracker = U.hud.close, gear = U.hud.gear, window = U.window.close, cog = U.cog, settings = ns.window.close, intro = ns.Intro.window.close }) do
+        ctx.ok(b.glyph, what .. " is a glyph")
+    end
+    ns.window.Close(); ns.Intro.window.Close(); U.window.Close(); U.hud:Hide()
+    local lib = ns.LTTProvider(21)
+    local new = lib.NewTitleControls
+    lib.NewTitleControls = nil
+    U.hud, U.window, U.cog, ns.window, ns.copy, ns.Intro.window = nil, nil, nil, nil, nil, nil
+    local ok, why = pcall(function() U.Refresh(); both("older"); ctx.ok(not U.cog.glyph and not U.window.close.glyph, "its own buttons"); ns.Report() end)
+    lib.NewTitleControls = new
+    ctx.ok(ok, tostring(why))
+end)
+
 ct.test("the header card is on every screen, with the cog by the close button", { failOnError = true }, function(ctx)
     local ns, world = stage(ctx)
     local U = ns.UI
@@ -926,10 +1046,10 @@ ct.test("the header card is on every screen, with the cog by the close button", 
         for id, list in pairs(U.lists) do ctx.ok(not list.search, "one search box, in the card: " .. id) end
         least, most = math.min(least, U.card:GetHeight()), math.max(most, U.card:GetHeight())
         ctx.eq(U.snooze.frame:IsShown(), screen == "route")
-        ctx.ok(U.cog.frame:IsVisible() and U.cog.frame:GetRight() <= U.window.close:GetLeft(), "cog on " .. screen)
+        ctx.ok(U.cog:IsVisible() and U.cog:GetRight() <= U.window.close:GetLeft(), "cog on " .. screen)
     end
     ctx.ok(most - least <= 12, ("%d to %d high"):format(least, most))
-    U.cog.buttons[1]:Click(); ctx.ok(ns.window.frame:IsShown(), "settings open")
+    U.cog:Click(); ctx.ok(ns.window.frame:IsShown(), "settings open")
     -- The title of the checklist switches the dungeon, and the search is in the card.
     U.Open("sheet"); U.pick.buttons[1]:Click()
     ctx.ok(U.menu.frame:IsShown() and #U.menu.buttons > 0, "dungeons")
@@ -948,19 +1068,352 @@ end)
 
 ct.test("every window follows the appearance settings and the theme", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
-    ns.UI.Open("route"); ns.OpenSettings("appearance")
-    ns.Settings.Set("tracker.background-opacity", 30); ns.Settings.Set("tracker.text-opacity", 50); ns.Settings.Set("tracker.scale", 120)
-    ctx.advance(1)
+    local themes = ns.Themes()
+    ns.UI.Open("route"); ns.OpenSettings("appearance"); ctx.advance(1)
+    local function near(got, want, what) ctx.ok(math.abs(got - want) < 0.01, what .. ": " .. tostring(got)) end
+    near(ns.UI.window.surface.fill:GetAlpha(), 1, "background before any change")
+    ctx.ok(themes.SetLook({ opacity = 0.3, textOpacity = 0.5, scale = 1.2 })); ctx.advance(1)
     for name, view in pairs({ route = ns.UI.window, settings = ns.window }) do
-        ctx.ok(math.abs(view.surface.fill:GetAlpha() - 0.3) < 0.01, name .. " background " .. tostring(view.surface.fill:GetAlpha()))
+        near(view.surface.fill:GetAlpha(), 0.3, name .. " background"); near(view.frame:GetScale(), 1.2, name .. " size")
     end
-    ctx.ok(math.abs(ns.UI.window.frame:GetScale() - 1.2) < 0.01, "route scale")
-    ctx.ok(math.abs(ns.UI.window.body:GetAlpha() - 0.5) < 0.01, "route text")
-    ctx.eq(ns.Themes().Selected(), "black")
+    near(ns.UI.sum:GetAlpha(), 0.5, "the addon's own text"); near(ns.UI.window.body:GetAlpha(), 1, "text is not dimmed twice")
+    near(ns.UI.hud:GetScale(), 1, "the tracker keeps its size"); near(ns.UI.surface.fill:GetAlpha(), 1, "the tracker keeps its background")
+    -- The tracker's own settings leave the windows alone.
+    ns.Settings.Set("tracker.background-opacity", 60); ns.Settings.Set("tracker.scale", 150); ctx.advance(1)
+    near(ns.UI.hud:GetScale(), 1.5, "tracker size"); near(ns.UI.surface.fill:GetAlpha(), 0.6, "tracker background")
+    near(ns.UI.window.frame:GetScale(), 1.2, "route size stays"); near(ns.UI.window.surface.fill:GetAlpha(), 0.3, "route background stays")
+    ctx.eq(themes.Selected(), "classic")
     ctx.ok(ns.Settings.Set("theme", "frostguard"), "theme"); ctx.advance(2)
     ctx.eq(ns.db.profile.theme, "frostguard")
-    ctx.ok(math.abs(ns.UI.window.surface.fill:GetAlpha() - 0.3) < 0.01, "opacity stays after a theme change")
+    near(ns.UI.window.surface.fill:GetAlpha(), 0.3, "opacity stays after a theme change")
     ctx.ok(ns.Settings.Set("theme", "nothing") == false, "unknown theme refused")
+    ctx.eq(themes.Joined(), false, "the theme of all addons stays off")
+end)
+
+ct.test("an update keeps the look that the player chose, once for each profile", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local db = ns.db
+    local function near(got, want, what) ctx.ok(got and math.abs(got - want) < 0.01, what .. ": " .. tostring(got)) end
+    -- Two profiles as an older version left them.
+    local function old(theme, scale, background, text)
+        local p = db.profile
+        p.theme, p.hud.scale, p.hud.background, p.hud.text = theme, scale, background, text
+        for k in pairs(p.look) do p.look[k] = nil end
+        db.global.start = nil
+    end
+    local first = db:GetCurrentProfile()
+    db:SetProfile("Second"); old("black", 100, 80, 100)
+    db:SetProfile(first); old("frostguard", 120, 30, 50)
+    db.global.notices, db.global.sharedTheme = nil, nil
+    local function check(what)
+        ns = ctx.ns
+        ns.UI.Open("route"); ctx.advance(1)
+        near(ns.UI.window.frame:GetScale(), 1.2, what .. " window size"); near(ns.UI.window.surface.fill:GetAlpha(), 0.3, what .. " window background")
+        near(ns.UI.sum:GetAlpha(), 0.5, what .. " window text"); near(ns.Themes().Look().iconOpacity, 0.5, what .. " window icons"); near(ns.UI.hud:GetScale(), 1.2, what .. " tracker size")
+        near(ns.UI.surface.fill:GetAlpha(), 0.3, what .. " tracker background")
+        ctx.eq(ns.Themes().Selected(), "frostguard", what); ctx.eq(ns.Themes().Joined(), false, what)
+        -- The notices join the stack of all addons. The old look waits for "Show in its own group".
+        ctx.ok(ns.UI.Notices().Look().scale ~= 1.2, what .. " shared notice size")
+        local kept = ns.db.global.notices.scopes[ns.db:GetCurrentProfile()]
+        ctx.eq(kept.detached, nil, what .. " shared notices")
+        kept.detached = true
+        local look = ns.UI.Notices().Look()
+        kept.detached = nil
+        near(look.scale, 1.2, what .. " notice size"); near(look.opacity, 0.3, what .. " notice background"); near(look.textOpacity, 0.5, what .. " notice text")
+        ctx.eq(ns.Settings.Get("tracker.scale"), 120, what); ctx.eq(ns.Settings.Get("tracker.background-opacity"), 30, what)
+    end
+    ctx.reload(); ctx.advance(4); check("after the update")
+    ctx.reload(); ctx.advance(4); check("after a reload")
+    ns.db:SetProfile("Second"); ctx.advance(2); ns.UI.Open("route"); ctx.advance(1)
+    near(ns.UI.window.frame:GetScale(), 1, "the other profile's size"); near(ns.UI.window.surface.fill:GetAlpha(), 0.8, "the other profile's background")
+    ctx.eq(ns.Themes().Selected(), "black")
+    ns.db:SetProfile(first); ctx.advance(2); check("back again")
+    -- What the player resets stays reset.
+    ctx.ok(ns.Themes().SetLook({ scale = false, opacity = false, textOpacity = false })); ctx.ok(ns.UI.Notices().SetLook({ scale = false }, false))
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; ns.UI.Open("route"); ctx.advance(1)
+    ns.db.global.notices.scopes[first].detached = true
+    near(ns.UI.window.frame:GetScale(), 1, "reset size"); near(ns.UI.window.surface.fill:GetAlpha(), 1, "reset background")
+    ctx.ok(ns.UI.Notices().Look().scale ~= 1.2, "reset notice size"); near(ns.UI.hud:GetScale(), 1.2, "the tracker is not reset")
+    -- One old text opacity is now two settings.
+    ctx.eq(ns.Settings.Get("tracker.text-opacity"), 50); ctx.eq(ns.Settings.Get("tracker.icon-opacity"), 50)
+end)
+
+ct.test("a new player starts with Classic at 100%, and an older profile keeps its look without a saved value", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function near(got, want, what) ctx.ok(got and math.abs(got - want) < 0.01, what .. ": " .. tostring(got)) end
+    local function look(what, theme, back)
+        ns.UI.Open("route"); ctx.advance(1)
+        ctx.eq(ns.Themes().Selected(), theme, what); ctx.eq(ns.Settings.Get("theme"), theme, what)
+        near(ns.UI.surface.fill:GetAlpha(), back, what .. " tracker background"); near(ns.UI.window.surface.fill:GetAlpha(), back, what .. " window background")
+        near(ns.UI.hud:GetScale(), 1, what .. " tracker size"); near(ns.UI.window.frame:GetScale(), 1, what .. " window size")
+        for _, key in ipairs({ "text", "icon" }) do ctx.eq(ns.Settings.Get("tracker." .. key .. "-opacity"), 100, what) end
+        ctx.ok(not ns.UI.Notices().Look().scale or ns.UI.Notices().Look().scale == 1, what .. " notices")
+    end
+    look("new player", "classic", 1)
+    ns.OpenSettings("home"); ctx.advance(0.5)
+    near(ns.window.frame:GetWidth(), 940, "settings width"); near(ns.window.frame:GetHeight(), 620, "settings height"); ns.window.Close()
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; look("new player after a reload", "classic", 1)
+    -- As 0.26 left it when nothing was changed: only the character's profile name, and the window's old size.
+    local db = ns.db
+    local first = db:GetCurrentProfile()
+    db:ResetProfile(); db.global.start, db.global.notices = nil, nil
+    for k in pairs(db.profile.look) do db.profile.look[k] = nil end
+    db.profile.windows.settings = { point = "TOPLEFT", x = 100, y = -100, width = 760, height = 520 }
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; look("older player", "black", 0.8)
+    ctx.eq(ns.db.global.notices.scopes[first].detached, nil, "the unchanged notice stays in the stack of all addons")
+    ns.OpenSettings("home"); ctx.advance(0.5); near(ns.window.frame:GetWidth(), 940, "the old size was not a choice"); ns.window.Close()
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; look("older player after a reload", "black", 0.8)
+    ns.db:SetProfile("Fresh"); ctx.advance(2); look("new profile", "classic", 1)
+    ns.db:SetProfile(first); ctx.advance(2); look("back", "black", 0.8)
+    ns.db:ResetProfile(); ctx.advance(2); look("reset", "classic", 1)
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; look("reset after a reload", "classic", 1)
+end)
+
+ct.test("profiles that saved nothing are known by their characters", { failOnError = true }, function(ctx)
+    local ns = ctx.ns
+    local saved = { profileKeys = { A = "Default" }, profiles = { Other = { theme = "frostguard", hud = { background = 100, text = 60 } } } }
+    ns.KeepStart(saved)
+    ctx.eq(saved.profiles.Default.theme, "black"); ctx.eq(saved.profiles.Default.hud.background, 80); ctx.eq(saved.profiles.Default.hud.icon, nil)
+    ctx.eq(saved.profiles.Other.theme, "frostguard"); ctx.eq(saved.profiles.Other.hud.background, 100); ctx.eq(saved.profiles.Other.hud.icon, 60)
+    saved.profiles.Default = {}; ns.KeepStart(saved); ctx.eq(saved.profiles.Default.theme, nil, "only once")
+end)
+
+ct.test("the tracker has a sample, a move mode and a default look", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, S = ns.UI, ns.Settings
+    S.Set("tracker", false); ctx.advance(0.5); ctx.ok(not U.hud:IsShown(), "off")
+    U.Sample(); ctx.advance(1); ctx.ok(U.hud:IsShown(), "the sample shows"); ctx.ok(not U.window or not U.window.frame:IsShown(), "without the route window")
+    ctx.advance(10); U.Sample(); ctx.advance(10); ctx.ok(U.hud:IsShown(), "a second click starts again")
+    ctx.advance(6); ctx.ok(not U.hud:IsShown(), "and it ends"); ctx.eq(ns.Settings.Get("tracker"), false)
+    S.Move(); ctx.advance(0.5)
+    ctx.ok(U.hud:IsShown() and U.hud.placing[1].frame:IsShown() and U.hud.placing[2].frame:IsShown(), "Done and Cancel")
+    U.hud:ClearAllPoints(); U.hud:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 200, -200)
+    U.hud.placing[2].buttons[1]:Click(); ctx.advance(0.5); ctx.eq(ns.db.profile.hud.position, nil, "Cancel"); ctx.ok(not U.hud:IsShown(), "off again")
+    S.Move(); ctx.advance(0.5); U.dragged = true; U.hud:ClearAllPoints(); U.hud:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 200, -200)
+    U.hud.placing[1].buttons[1]:Click(); ctx.advance(0.5)
+    ctx.ok(ns.db.profile.hud.position and math.abs(ns.db.profile.hud.position.x - 200) < 1, "Done keeps the place"); ctx.ok(not U.moving, "over")
+    S.Set("tracker", true); ctx.advance(0.5); ctx.ok(U.hud:IsShown() and not U.hud.placing[1].frame:IsShown(), "no buttons left")
+    -- Its own color, and the theme's again.
+    local t = ns.db.profile.hud
+    t.color = { 0.5, 0.2, 0.1 }; U.Look(); ctx.ok(U.tinted, "own color")
+    t.color = nil; U.Look(); ctx.ok(not U.tinted, "the theme's color")
+    S.Set("tracker.icon-opacity", 40); ctx.advance(0.5)
+    ctx.ok(math.abs(U.hud.divider:GetAlpha() - 0.4) < 0.01, "icons"); ctx.ok(math.abs(U.hud.title:GetAlpha() - 1) < 0.01, "text stays")
+end)
+
+ct.test("other addons can ask whether the route needs an item", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local E, A = ns.Engine, ns.Adapter
+    local bus = assert(ns.LTTProvider(21, "RegisterMessages").RegisterMessages("SomeSeller"))
+    local function ask(id)
+        local answers, failed = bus.AskAll("keep-item", { itemID = id })
+        return answers.AttuneEndgame, failed.AttuneEndgame
+    end
+    local yes = ask(5001); ctx.ok(yes and yes.keep == true, "to collect"); ctx.eq(yes.reason, "Needed for your route")
+    A.itemCount = function(id) return id == 5001 and 3 or 0 end
+    E.Refresh("test"); ctx.advance(3); yes = ask(5001); ctx.ok(yes and yes.keep == true, "in the bags, not handed in")
+    -- One look into a table: nothing is read from the game.
+    local before = A.itemCount; A.itemCount = function() error("scanned") end; ctx.ok(ask(5001).keep, "no scan"); A.itemCount = before
+    for _, bad in ipairs({ 999999, "5001", false }) do local answer, why = ask(bad); ctx.eq(answer, nil); ctx.eq(why, "none") end
+    local answer, why = bus.Ask("AttuneEndgame", "keep-item", "5001"); ctx.eq(answer, nil); ctx.eq(why, "none")
+    world.quests[1002] = true; E.Refresh("test"); ctx.advance(3)
+    local no = ask(5001); ctx.ok(no and no.keep == false, "handed in")
+    -- A goal that is off is not on the route, but the player may still want it: no answer.
+    world.quests[1002] = nil; ns.Settings.Set("goal.brd", false); E.Refresh("test"); ctx.advance(3)
+    ctx.eq((ask(5001)), nil, "goal off"); ns.Settings.Set("goal.brd", true); ctx.advance(3); ctx.ok(ask(5001).keep, "goal on again")
+    -- The key of a dungeon on the route.
+    E.route = { stops = { { place = { instance = { pass = { item = 7146 } } } } } }; ns.Keep.Build(); ctx.ok(ask(7146).keep, "key")
+    -- Before the first route every item waits, but never for long.
+    local route, began = E.route, E.began
+    local function loading(what, want)
+        local got, failed = ask(999999)
+        ctx.eq(got and got.reason, want and "Your route is still loading" or nil, what); ctx.eq(got and got.keep, want or nil, what); ctx.eq(failed, not want and "none" or nil, what)
+    end
+    E.Refresh = function() end -- no plan comes
+    ns.Keep.items, E.route, E.began = nil, nil, GetTime(); loading("loading", true)
+    ctx.eq((bus.Ask("AttuneEndgame", "keep-item", "5001")), nil, "not a question")
+    E.problem = "missing"; loading("Attune cannot be read", false); E.problem = nil; loading("loading again", true)
+    E.failed = "error"; loading("the plan failed", false); E.failed = nil
+    ns.enabled = false; loading("switched off", false); ns.enabled = true
+    ctx.advance(ns.UI.PATIENCE + 1); loading("the wait is over", false)
+    E.route, E.began = route, GetTime(); ns.Keep.Build(); loading("a route is there", false)
+end)
+
+ct.test("a seller waits from the login until the first route, and not below the start level", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function ask()
+        local bus = ns.LTTProvider(21, "RegisterMessages").RegisterMessages("SomeSeller")
+        local answers = bus.AskAll("keep-item", { itemID = 999999 }); bus.Release()
+        return answers.AttuneEndgame
+    end
+    ctx.eq(ask(), nil, "a route is there")
+    ctx.character({ player = { level = 60 } }); ctx.reload(); ns = ctx.ns
+    local first = ask(); ctx.ok(first and first.keep and first.reason == "Your route is still loading", "right after the login")
+    ctx.advance(ns.UI.PATIENCE + 2); ctx.eq(ask(), nil, "it ends")
+    ctx.character({ player = { level = 40 } }); ctx.reload(); ctx.advance(0.1); ns = ctx.ns
+    ctx.ok(ns.Resting(), "below the start level"); ctx.eq(ask(), nil, "no answer")
+end)
+
+ct.test("names that the game hides in a dungeon are unknown, not an error", { failOnError = true }, function(ctx)
+    local npcName = ctx.ns.Adapter.npcName -- the real one; the stage replaces it
+    local ns, world = stage(ctx)
+    local E, A = ns.Engine, ns.Adapter
+    local hidden, name, guid = false, UnitName, UnitGUID
+    UnitName = function(unit, ...) if hidden and unit ~= "player" then return secretwrap("Someone") end; return name(unit, ...) end
+    UnitGUID = function(unit, ...) if hidden and unit ~= "player" then return secretwrap("Creature-0-0-0-0-1-0") end; return guid(unit, ...) end
+    hidden = true
+    ctx.ok(issecretvalue(UnitName("npc")), "hidden")
+    ctx.eq(A.talkingTo(), nil, "unknown"); ctx.ok(#A.attuneKeys() > 0, "the player's own name stays known")
+    -- At the end of the walk, where the name of the person is compared.
+    local stop = E.route.stops[1]
+    world.at = stop.place.at
+    for _, event in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW", "BANKFRAME_OPENED" }) do
+        E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { { kind = "walk", name = stop.place.name, at = stop.place.at, secs = 60 } } }
+        E.events[event](event)
+        ctx.ok(not E.trip.met, event .. " proves nothing without a name")
+    end
+    -- A name in a tooltip, and a message of another addon.
+    local tip = C_TooltipInfo and C_TooltipInfo.GetHyperlink
+    if tip then
+        C_TooltipInfo.GetHyperlink = function() return { lines = { { leftText = secretwrap("Boss") } } } end
+        ctx.eq(npcName(987654), nil, "a hidden name")
+        C_TooltipInfo.GetHyperlink = function() return { lines = { { leftText = "Boss" } } } end
+        ctx.eq(npcName(987654), "Boss", "asked again, not kept as unknown")
+        C_TooltipInfo.GetHyperlink = tip
+    end
+    -- In the game a hidden text is still a string by its type. The simulated one is a table, which would hide the error.
+    setfenv(ns.Party.Heard, setmetatable({ type = function(v) return issecretvalue(v) and "string" or type(v) end }, { __index = _G }))
+    ns.Party.Heard("CHAT_MSG_ADDON", "AttuneEndgame", "1:brd", "PARTY", secretwrap("Someone"))
+    ns.Party.Heard("CHAT_MSG_ADDON", "AttuneEndgame", secretwrap("1:brd"), "PARTY", "Someone")
+    ns.Party.Heard("CHAT_MSG_ADDON", secretwrap("AttuneEndgame"), "1:brd", "PARTY", "Someone")
+    ctx.eq(next(ns.Party.others), nil, "nobody is noted")
+    ns.Party.Heard("CHAT_MSG_ADDON", "AttuneEndgame", "1:brd", "PARTY", "Someone"); ctx.ok(ns.Party.others.Someone, "an open message counts")
+    UnitName, UnitGUID = name, guid
+end)
+
+ct.test("every settings page has a line of help and its heading in the sidebar", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function texts(frame, out)
+        for _, r in ipairs({ frame:GetRegions() }) do if r.GetText and r:IsVisible() and r:GetText() then out[#out + 1] = r:GetText() end end
+        for _, c in ipairs({ frame:GetChildren() }) do if c:IsVisible() then texts(c, out) end end
+        return out
+    end
+    local function has(page, ...)
+        ns.OpenSettings(page); ctx.advance(0.5)
+        local all = "\n" .. table.concat(texts(ns.window.frame, {}), "\n") .. "\n"
+        for _, want in ipairs({ ... }) do ctx.ok(all:find("\n" .. want .. "\n", 1, true), page .. ": " .. want .. " in" .. all) end
+    end
+    has("home", "Setup", "Display", "Addon", "Choose what comes first, and what the addon shows you.")
+    has("navigation", "Choose who shows the way, and how you travel.")
+    has("advanced", "Record a problem and copy a report about it.", "Recording", "Enable debug recording", "Debug report", "Show debug report", "Clear", "Clear recording")
+    has("about", "See the version, how to start, and every chat command.", "Compare the included versions with the ones loaded for this session.")
+    local function find(frame, text)
+        for _, r in ipairs({ frame:GetRegions() }) do if r.GetText and r:IsVisible() and r:GetText() == text then return r end end
+        for _, c in ipairs({ frame:GetChildren() }) do local r = c:IsVisible() and find(c, text); if r then return r end end
+    end
+    ctx.eq(math.floor(find(ns.window.frame, "Compare the included versions with the ones loaded for this session."):GetWidth() + 0.5), 600, "as wide as the other pages")
+    ctx.ok(tostring(ns.window.surface.icon:GetTexture()):find("AttuneEndgame/Media/icon", 1, true), "the addon's icon: " .. tostring(ns.window.surface.icon:GetTexture()))
+    ns.window.tabs.buttons[2]:Click(); ctx.advance(0.5)
+    has("about", "Commands", "Enter commands in chat. Replace text in angle brackets with your own value.")
+end)
+
+ct.test("the look of the notices follows a copied, reset and deleted profile", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local db, notices = ns.db, ns.UI.Notices()
+    local first = db:GetCurrentProfile()
+    local function near(got, want, what) ctx.ok(got and math.abs(got - want) < 0.01, what .. ": " .. tostring(got)) end
+    ctx.eq(db.global.notices.scopes[first].detached, nil, "an unchanged profile stays in the stack of all addons")
+    -- One old value changed: all of the old look and its place come along.
+    db:SetProfile("Old"); db.global.notices.scopes.Old = nil
+    db.profile.hud.scale, db.profile.hud.background, db.profile.oldStart = 120, 80, true; for k in pairs(db.profile.look) do db.profile.look[k] = nil end
+    db:SetProfile(first); db:SetProfile("Old"); ctx.advance(1)
+    local kept = db.global.notices.scopes.Old
+    local own = kept.own
+    ctx.eq(kept.detached, nil, "it joins the stack of all addons"); ctx.ok(math.abs(notices.Look().scale - 1.2) > 0.01, "with the look of all")
+    kept.detached = true -- "Show in its own group"
+    local look = notices.Look()
+    near(look.scale, 1.2, "size"); near(look.opacity, 0.8, "the old default background"); near(look.textOpacity, 1, "text"); near(look.iconOpacity, 1, "icon")
+    ctx.eq(own.rows, nil, "how many show at once is not carried over")
+    ctx.eq(own.point, "TOP"); near(own.y, -150, "the old place")
+    -- A copy brings what the player set on the Notices tab.
+    ctx.ok(notices.SetLook({ scale = 1.5 }, false))
+    db:SetProfile("New"); ctx.advance(1); ctx.ok(math.abs(notices.Look().scale - 1.5) > 0.01, "a new profile starts new")
+    db:CopyProfile("Old"); ctx.advance(1); near(notices.Look().scale, 1.5, "copied")
+    db:ResetProfile(); ctx.advance(1)
+    ctx.eq(db.global.notices.scopes.New.detached, nil, "back in the stack of all addons"); ctx.ok(math.abs(notices.Look().scale - 1.5) > 0.01, "reset")
+    ctx.reload(); ctx.advance(4); ns = ctx.ns; db, notices = ns.db, ns.UI.Notices()
+    ctx.eq(db:GetCurrentProfile(), "New"); ctx.ok(math.abs(notices.Look().scale - 1.5) > 0.01, "still reset after a reload")
+    db:SetProfile(first); db:DeleteProfile("Old"); ctx.eq(db.global.notices.scopes.Old, nil, "deleted")
+    ctx.ok(db.global.notices.scopes[first], "the others stay")
+end)
+
+ct.test("the Theme tab changes no text of the tracker, only its colors", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    ns.UI.Choose("brd"); ctx.advance(3) -- with its button
+    local function read()
+        local out = {}
+        local function walk(f)
+            for _, r in ipairs({ f:GetRegions() }) do
+                if r.GetTextColor and r:GetText() then out[#out + 1] = ("%s %.2f %.2f"):format(r:GetText(), select(4, r:GetTextColor()) or 1, r:GetAlpha()) end
+            end
+            for _, c in ipairs({ f:GetChildren() }) do walk(c) end
+        end
+        walk(ns.UI.hud)
+        return table.concat(out, "\n")
+    end
+    local before = read()
+    ctx.ok(before:find("Clear", 1, true), before)
+    ctx.ok(ns.Themes().SetLook({ textOpacity = 0.4, iconOpacity = 0.4, opacity = 0.2, scale = 1.5 })); ctx.advance(1)
+    ctx.eq(read(), before)
+    ctx.ok(math.abs(ns.UI.hud:GetScale() - 1) < 0.01 and math.abs(ns.UI.surface.fill:GetAlpha() - 1) < 0.01, "nor its size or background")
+    local r1, g1, b1 = ns.UI.hud.title:GetTextColor()
+    ns.Settings.Set("theme", "frostguard"); ctx.advance(2)
+    local r2, g2, b2 = ns.UI.hud.title:GetTextColor()
+    ctx.ok(r1 ~= r2 or g1 ~= g2 or b1 ~= b2, "the colors follow the theme")
+end)
+
+ct.test("the copy window follows the Theme tab, and the confirmation its text and colors", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function find(f, text)
+        for _, r in ipairs({ f:GetRegions() }) do if r.GetText and r.GetTextColor and r:GetText() == text then return r end end
+        for _, c in ipairs({ f:GetChildren() }) do local r = c:IsVisible() and find(c, text); if r then return r end end
+    end
+    ctx.ok(ns.Themes().SetLook({ opacity = 0.3, textOpacity = 0.5, scale = 1.2 })); ctx.advance(1)
+    ns.Report(); ctx.advance(0.5)
+    local title = find(UIParent, "Attune Endgame debug report"); ctx.ok(title, "the copy window")
+    local f = title:GetParent(); while f:GetParent() ~= UIParent do f = f:GetParent() end
+    ctx.ok(math.abs(f:GetScale() - 1.2) < 0.01, "copy size " .. f:GetScale())
+    ctx.ok(math.abs(f:GetRegions():GetAlpha() - 0.3) < 0.01, "copy background " .. f:GetRegions():GetAlpha())
+    ctx.ok(math.abs(select(4, title:GetTextColor()) - 0.5) < 0.01, "copy text")
+    local r1, g1, b1 = title:GetTextColor()
+    ns.Settings.Set("theme", "frostguard"); ctx.advance(2)
+    local r2, g2, b2 = title:GetTextColor()
+    ctx.ok(r1 ~= r2 or g1 ~= g2 or b1 ~= b2, "copy theme")
+    ns.copy.Close(); ns.AskClear(); ctx.advance(0.5)
+    -- LibThatThat keeps a question at its own size and solid, so that it can always be read.
+    ctx.ok(math.abs(select(4, ns.confirm.total:GetTextColor()) - 0.5) < 0.01, "question text")
+    ctx.ok(math.abs(ns.confirm.frame:GetScale() - 1) < 0.01 and math.abs(ns.confirm.frame:GetRegions():GetAlpha() - 1) < 0.01, "question solid")
+end)
+
+ct.test("the appearance page has the shared tabs, then the tracker", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function read(frame, out)
+        for _, r in ipairs({ frame:GetRegions() }) do if r.GetText and r:IsVisible() and r:GetText() then out[#out + 1] = r:GetText() end end
+        for _, c in ipairs({ frame:GetChildren() }) do if c:IsVisible() then read(c, out) end end
+        return out
+    end
+    local function shows(text) return table.concat(read(ns.window.frame, {}), "\n"):find(text, 1, true) ~= nil end
+    ns.OpenSettings("home"); ctx.advance(0.5)
+    ctx.ok(shows("Notices") and shows("Show notices on screen"), "the check box is on Home")
+    ns.OpenSettings("appearance"); ctx.advance(0.5)
+    local tabs = ns.window.tabs
+    ctx.eq(#tabs.buttons, 3)
+    ctx.ok(shows("Theme") and shows("Notices") and shows("Tracker"), table.concat(read(tabs.frame, {}), ", "))
+    ctx.ok(not shows("Lock position"), "the theme is first")
+    tabs.buttons[2]:Click(); ctx.advance(0.5)
+    ctx.ok(shows("Show sample"), "a sample"); ctx.ok(not shows("Show notices on screen"), "the check box is in one place only")
+    tabs.buttons[3]:Click(); ctx.advance(0.5)
+    for _, text in ipairs({ "Show sample", "Size", "Background color", "Background opacity", "Text opacity", "Icon opacity", "Lock position", "Move", "Reset position", "Default look" }) do ctx.ok(shows(text), text) end
 end)
 
 ct.test("numbered steps say where a person is", { failOnError = true }, function(ctx)
@@ -1366,13 +1819,47 @@ ct.test("a window never grows larger than the screen", { failOnError = true }, f
     end
     local _, _, wide, high = f:GetResizeBounds()
     ctx.ok(wide > 0 and wide <= UIParent:GetWidth() and high > 0 and high <= UIParent:GetHeight(), "dragging the corner stops at the screen")
-    f:SetSize(600, 700); ns.Settings.Set("tracker.scale", 200); ctx.advance(0.2); fits("doubled")
-    ns.Settings.Set("tracker.scale", 100); ctx.advance(0.2)
+    f:SetSize(600, 700); ns.Themes().SetLook({ scale = 2 }); ctx.advance(0.5); fits("doubled")
+    ns.Themes().SetLook({ scale = false }); ctx.advance(0.5)
     ctx.ok(math.abs(f:GetWidth() - 600) < 1 and math.abs(f:GetHeight() - 700) < 1, "the player's own size comes back: " .. f:GetWidth() .. " x " .. f:GetHeight())
     -- A size saved before there was a limit.
     f:SetSize(5000, 4000); U.window.Close(); U.Open("route"); ctx.advance(0.1); fits("opened again")
-    ns.Settings.Set("tracker.scale", 200); ctx.advance(0.2); fits("at double size")
-    ns.Settings.Set("tracker.scale", 100); ctx.advance(0.2); fits("back again")
+    ns.Themes().SetLook({ scale = 2 }); ctx.advance(0.5); fits("at double size")
+    ns.Themes().SetLook({ scale = false }); ctx.advance(0.5); fits("back again")
+end)
+
+ct.test("a window at 250% fits the screen, and has its old size again at 100%", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function near(got, want, what) ctx.ok(math.abs(got - want) < 1, what .. ": " .. got .. ", not " .. want) end
+    local function size(scale) ctx.ok(ns.Themes().SetLook({ scale = scale }, false)); ctx.advance(1) end
+    local open = { route = function() ns.UI.Open("route") end, settings = function() ns.OpenSettings("home") end }
+    local function frame(id) return (id == "route" and ns.UI.window or ns.window).frame end
+    for _, id in ipairs({ "route", "settings" }) do
+        open[id](); ctx.advance(0.5)
+        local wide, high = frame(id):GetWidth(), frame(id):GetHeight()
+        for _, own in ipairs({ false, true }) do
+            if own then wide, high = wide + 20, high - 20; frame(id):SetSize(wide, high); frame(id):Hide(); open[id](); ctx.advance(0.5) end
+            local what = id .. (own and " with the player's size" or "")
+            local function fits(when)
+                local f = frame(id)
+                ctx.ok(f:GetWidth() * f:GetScale() <= UIParent:GetWidth() + 1 and f:GetHeight() * f:GetScale() <= UIParent:GetHeight() + 1, what .. " fits " .. when .. " at " .. f:GetScale())
+                ctx.ok(f:GetScale() > 1, what .. " is larger " .. when)
+            end
+            size(2.5); fits("while open")
+            frame(id):Hide(); open[id](); ctx.advance(0.5); fits("opened again")
+            ctx.reload(); ctx.advance(4); ns = ctx.ns; open[id](); ctx.advance(0.5); fits("after a reload")
+            size(1); near(frame(id):GetScale(), 1, what .. " scale"); near(frame(id):GetWidth(), wide, what .. " width"); near(frame(id):GetHeight(), high, what .. " height")
+            if own then -- pulled by the corner while large
+                size(2.5)
+                local f = frame(id)
+                f:StartSizing("BOTTOMRIGHT"); f:SetSize(f:GetWidth() - 10, f:GetHeight()); f:StopMovingOrSizing()
+                wide, high = f:GetWidth(), f:GetHeight()
+                f:Hide(); open[id](); ctx.advance(0.5); size(1); near(frame(id):GetWidth(), wide, what .. " width after a pull"); near(frame(id):GetHeight(), high, what .. " height after a pull")
+            end
+            size(0.25); near(frame(id):GetWidth(), wide, what .. " width at 25%"); near(frame(id):GetScale(), 0.25, what .. " scale at 25%"); size(1)
+        end
+        frame(id):Hide()
+    end
 end)
 
 ct.test("windows come back where they were after a reload", { failOnError = true }, function(ctx)
@@ -1393,8 +1880,11 @@ ct.test("windows come back where they were after a reload", { failOnError = true
     ns.UI.window.frame:ClearAllPoints(); ns.UI.window.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 90, -90)
     ns.UI.window.Close(); ns.UI.Open("route")
     ctx.ok(math.abs(ns.UI.window.frame:GetLeft() - 90) < 1, "after close " .. ns.UI.window.frame:GetLeft())
-    ns.Settings.Set("tracker.scale", 80); ctx.advance(1)
-    ctx.ok(math.abs(ns.UI.window.frame:GetLeft() * 0.8 - 90) < 1, "the corner stays when the size changes")
+    local f = ns.UI.window.frame
+    local x, y = f:GetCenter()
+    ns.Themes().SetLook({ scale = 0.8 }); ctx.advance(1)
+    local nx, ny = f:GetCenter()
+    ctx.ok(math.abs(nx * 0.8 - x) < 1 and math.abs(ny * 0.8 - y) < 1, "the middle stays when the size changes")
 end)
 
 ct.test("a full quest log is announced in both windows", { failOnError = true }, function(ctx)

@@ -37,7 +37,7 @@ ct.test("screens", {}, function(ctx)
     plan.stops = { run, s1 }; ns.Engine.trip = { key = run.key, now = 1, since = 0, there = true, steps = run.steps, legs = { leg("walk", run.place.name) } }
     ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-inside")
     plan.stops = { s1, run }
-    ns.Settings.Set("tracker.background-opacity", 0); ctx.advance(0.2); ctx.capture("tracker-clear"); ns.Settings.Set("tracker.background-opacity", 80)
+    ns.Settings.Set("tracker.background-opacity", 0); ctx.advance(0.2); ctx.capture("tracker-clear"); ns.Settings.Set("tracker.background-opacity", 100); ns.Settings.Move(); ctx.advance(0.2); ctx.capture("tracker-move"); ns.Settings.EndMove()
     ns.Engine.trip = old
     ns.UI.Open("route"); ns.UI.hud.close:Click(); ctx.advance(0.2); ctx.capture("tracker-closed"); ns.UI.show.buttons[1]:Click(); ns.UI.window.Close(); ctx.advance(0.2)
     plan.stops = { stops[1], run }; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-group-next")
@@ -65,9 +65,9 @@ ct.test("screens", {}, function(ctx)
     local route = ns.Engine.route
     ns.Engine.route, ns.UI.began = nil, GetTime(); ns.UI.Refresh(); ctx.advance(0.3); ctx.capture("loading")
     ns.Engine.route = route; ns.UI.Refresh()
-    ns.Settings.Set("show.raid-quests", false); ns.Settings.Set("tracker.background-opacity", 45); ns.UI.Open("route"); ctx.advance(3); ctx.capture("window-filtered")
+    ns.Settings.Set("show.raid-quests", false); ns.Themes().SetLook({ opacity = 0.45 }); ns.UI.Open("route"); ctx.advance(3); ctx.capture("window-filtered")
     ns.Settings.Set("theme", "frostguard"); ctx.advance(2); ctx.capture("window-theme")
-    ns.Settings.Set("theme", "black"); ns.Settings.Set("show.raid-quests", true); ns.Settings.Set("tracker.background-opacity", 80); ctx.advance(2)
+    ns.Settings.Set("theme", "classic"); ns.Settings.Set("show.raid-quests", true); ns.Themes().SetLook({ opacity = false }); ctx.advance(2)
     -- The next dungeon, with invented numbers.
     local function pick(key, name, all, secs, stops, quests, by) by = by or {}; return { key = key, name = name, all = all, secs = secs, stops = stops, quests = quests, by = by, names = { a = "Sample Depths" }, visits = { { key = "a", name = "Sample Depths", n = 2, after = { [2] = { type = "Turn In", ref = 1001, same = "x" } } }, { key = "b", name = "Sample Spire", n = 1, after = {} } } } end
     local best, base = pick("in:a", "Sample Hall", 5, 9000, 5, 3, { a = 2 }), pick("in:b", "Sample Depths", 6, 8000, 0, 2, { a = 3 })
@@ -80,4 +80,15 @@ ct.test("screens", {}, function(ctx)
     ns.Engine.next.now, ns.UI.choices = base, nil; ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("next-chosen"); ns.Engine.next = nil
     ns.UI.window.Close()
     for _, page in ipairs({ "home", "navigation", "appearance", "advanced", "profiles", "about" }) do ns.OpenSettings(page); ctx.advance(0.2); ctx.capture("settings-" .. page) end
+    ns.OpenSettings("appearance"); ctx.advance(0.2)
+    for i, tab in ipairs({ "theme", "notices", "tracker" }) do ns.window.tabs.buttons[i]:Click(); ctx.advance(0.3); ctx.capture("settings-appearance-" .. tab) end
+    ns.OpenSettings("about"); ctx.advance(0.2); ns.window.tabs.buttons[2]:Click(); ctx.advance(0.3); ctx.capture("settings-about-cli")
+    -- A profile from an older version, with its own theme, size and opacity.
+    local old = ns.db.profile
+    old.theme, old.hud.scale, old.hud.background, old.hud.text = "frostguard", 120, 50, 80
+    for k in pairs(old.look) do old.look[k] = nil end
+    ns.db.global.notices, ns.db.global.start = nil, nil
+    ctx.reload(); ctx.advance(4); ns = ctx.ns
+    ns.OpenSettings("appearance"); ctx.advance(1)
+    for i, tab in ipairs({ "theme", "notices", "tracker" }) do ns.window.tabs.buttons[i]:Click(); ctx.advance(0.3); ctx.capture("settings-existing-" .. tab) end
 end)

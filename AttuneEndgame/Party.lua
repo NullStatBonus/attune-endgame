@@ -29,6 +29,7 @@ function P.Share(again)
 end
 
 function P.Heard(_, prefix, text, _, sender)
+    prefix, text, sender = A.open(prefix), A.open(text), A.open(sender)
     if prefix ~= P.PREFIX or type(text) ~= "string" or type(sender) ~= "string" or ns.db.profile.party == false then return end
     if A.isMe(sender) then return end
     local list = text:match("^1:([%w,]*)$")

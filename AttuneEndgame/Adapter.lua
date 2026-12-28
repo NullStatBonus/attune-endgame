@@ -13,6 +13,9 @@ local function call(name, fn, ...)
     if issecretvalue then for i = 2, n do if issecretvalue(r[i]) then r[i] = nil end end end
     return unpack(r, 2, n)
 end
+-- For a value that does not come straight from a call: in a table, or with an event. In a dungeon even names can be hidden,
+-- and a hidden text still says that it is a string.
+function A.open(v) if not (issecretvalue and issecretvalue(v)) then return v end end
 local function from(space, key) return type(space) == "table" and space[key] or nil end
 
 function A.attune()
@@ -102,7 +105,8 @@ function A.npcName(id)
     if names[id] then return names[id] end
     local tip = call("GetHyperlink", from(C_TooltipInfo, "GetHyperlink"), ("unit:Creature-0-0-0-0-%d-0"):format(id))
     local line = type(tip) == "table" and type(tip.lines) == "table" and tip.lines[1]
-    names[id] = line and line.leftText ~= "" and line.leftText or nil
+    local text = line and A.open(line.leftText)
+    names[id] = text ~= "" and text or nil
     return names[id]
 end
 

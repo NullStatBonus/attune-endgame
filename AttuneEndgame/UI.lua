@@ -21,9 +21,17 @@ local function green(text) return "|cff7fd48b" .. text .. "|r" end
 local function blue(text) return "|cff8fc4ee" .. text .. "|r" end
 local function link(text) return "|cff8fc7e8" .. text .. "|r" end
 local function dim(text) return "|cff808080" .. text .. "|r" end
+-- LibThatThat dims its own text in a window. These lines are the addon's own.
+local own = setmetatable({}, { __mode = "k" })
+function U.Own(s)
+    own[s] = true
+    local look = ns.WindowLook()
+    s:SetAlpha(look and look.textOpacity or 1)
+end
 local function label(parent, font, r, g, b)
     local s = parent:CreateFontString(nil, "OVERLAY", font)
     s:SetJustifyH("LEFT"); s:SetWordWrap(true); s:SetTextColor(r, g, b)
+    if parent ~= U.hud then U.Own(s) end
     return s
 end
 
@@ -219,11 +227,19 @@ local function keep()
     if at then profile().hud.position = at end
 end
 
+local function settings() ns.OpenSettings("home") end
+-- Only for a library from before the shared title bar buttons.
+local function oldGear(l, frame)
+    local c = assert(l.NewControl(frame, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = settings }))
+    c.frame:SetPoint("TOPRIGHT", -32, -4); c.Refresh(24)
+    return c.buttons[1]
+end
+
 function U.Tracker()
     if U.hud then return U.hud end
     local l = lib(17, "NewPanel", "NewControl", "NewCloseButton", "ApplySurface", "FitPosition", "CapturePosition")
     if not l then return end
-    local dress = ns.Dress {}
+    local dress = ns.Dress({}, true)
     local h, surface = l.NewPanel(UIParent, dress.rgb, dress.style)
     U.hud, U.surface = h, surface
     h:SetWidth(300); h:SetFrameStrata("LOW"); h:SetClampedToScreen(true)
@@ -254,54 +270,88 @@ function U.Tracker()
     for i = 1, 5 do h.dots[i] = h:CreateTexture(nil, "ARTWORK"); h.dots[i]:SetSize(10, 10) end
     for i = 1, 4 do h.links[i] = h:CreateTexture(nil, "ARTWORK"); h.links[i]:SetWidth(2) end
     h.note = label(h, "GameFontHighlightSmall", 1, 0.7, 0.28)
-    h.gear = assert(l.NewControl(h, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = function() ns.OpenSettings("home") end }))
-    h.gear.frame:SetPoint("TOPRIGHT", -30, -4); h.gear.Refresh(24)
     -- Closed is the setting, so it stays closed. The route window brings it back.
-    h.close = assert(l.NewCloseButton(h, { onClose = function() ns.Settings.Set("tracker", false) end }))
+    local function shut() ns.Settings.Set("tracker", false) end
+    if l.NewTitleControls then
+        local b = assert(l.NewTitleControls(h, { close = shut, settings = settings, quiet = true })).buttons
+        h.gear, h.close = b.settings, b.close
+    else
+        h.gear, h.close = oldGear(l, h), assert(l.NewCloseButton(h, { onClose = shut }))
+    end
     h.list = assert(l.NewControl(h, { kind = "button", title = L["Route"], width = 52, minWidth = 24, emphasis = "quiet", tip = L["Open the full route"], run = function() U.Open("route") end }))
-    h.list.frame:SetPoint("TOPRIGHT", -56, -4); h.list.Refresh(52)
+    h.list.frame:SetPoint("TOPRIGHT", -60, -4); h.list.Refresh(52)
+    -- Only while the player moves the tracker from the settings.
+    h.placing = {}
+    for i, title in ipairs({ L["Done"], L["Cancel"] }) do
+        local b = assert(l.NewControl(h, { kind = "button", title = title, width = 90, run = function() ns.Settings.EndMove(i == 1) end }))
+        b.frame:SetPoint("BOTTOMLEFT", 10 + (i - 1) * 98, 6); b.Refresh(90); h.placing[i] = b
+    end
     h.more = assert(l.NewControl(h, { kind = "button", title = L["Add 1 hour"], width = 110, run = function() E.Budget((E.budget or 0) / 60 + 60) end }))
     return h
 end
 
 -- Windows come back where the player left them, with their size. Saved when moved, closed, and at logout or /reload.
+U.SIZE = { route = { 620, 600 }, settings = { 940, 620 }, intro = { 660, 576 } } -- what they start with
+U.EDGE = 32 -- what stays free of the screen, as LibThatThat does for a new window
 local function views() return { route = U.window, settings = ns.window, intro = ns.Intro.window } end
+-- The size that the player gave a window, or the one it starts with.
+local function chosenSize(id)
+    local saved = profile().windows[id]
+    if saved and saved.width and saved.height then return saved.width, saved.height end
+    return U.SIZE[id][1], U.SIZE[id][2]
+end
 local function store(id, view)
     local l = ns.LTTProvider(15, "CapturePosition")
     local at = l and l.CapturePosition(view.frame, UIParent, "TOPLEFT")
     if at and profile().windows then
+        local kept = U.kept and U.kept[id] or {}
         at.width, at.height = view.frame:GetSize()
-        -- A size that only the screen's limit made is not the player's choice.
-        local old, limit = profile().windows[id], U.kept and U.kept[id] and U.kept[id].limit
-        if old and old.width and old.height and limit and math.abs(at.width - limit[1]) < 1 and math.abs(at.height - limit[2]) < 1 then at.width, at.height = old.width, old.height end
+        -- A frame that is smaller only to fit the screen is not the player's choice. Pulling its corner is.
+        local limit = kept.limit
+        local fitted = view.frame:GetScale() > 1.001 or limit and math.abs(at.width - limit[1]) < 1 and math.abs(at.height - limit[2]) < 1
+        if fitted and not kept.pulled then at.width, at.height = chosenSize(id) end
+        kept.pulled = nil
         profile().windows[id] = at
     end
 end
-U.EDGE = 32 -- what stays free of the screen, as LibThatThat does for a new window
+-- Pulling the corner stops at the screen.
+local function bounds(id, f)
+    local wide, high = UIParent:GetWidth() / f:GetScale() - U.EDGE, UIParent:GetHeight() / f:GetScale() - U.EDGE
+    f:SetResizeBounds(math.min(U.kept[id][1], wide), math.min(U.kept[id][2], high), wide, high)
+    return wide, high
+end
 function U.Settle(id, view)
     if not U.kept then U.kept = {} end
-    if not U.kept[id] then
-        U.kept[id] = { view.frame:GetResizeBounds() } -- the smallest size it was made with
-        view.frame:HookScript("OnHide", function() store(id, view) end)
-        view.frame:HookScript("OnDragStop", function() store(id, view) end)
-    end
-    local saved, l = profile().windows[id], ns.LTTProvider(15, "FitPosition")
-    -- Never larger than the screen: the corner that changes the size would be out of reach.
     local f = view.frame
-    local wide, high = UIParent:GetWidth() / f:GetScale() - U.EDGE, UIParent:GetHeight() / f:GetScale() - U.EDGE
-    local low, short = U.kept[id][1], U.kept[id][2]
-    f:SetResizeBounds(math.min(low, wide), math.min(short, high), wide, high)
-    local w, h = saved and saved.width or f:GetWidth(), saved and saved.height or f:GetHeight()
+    if not U.kept[id] then
+        U.kept[id] = { f:GetResizeBounds() } -- the smallest size it was made with
+        f:HookScript("OnHide", function() store(id, view) end)
+        f:HookScript("OnDragStop", function() store(id, view) end)
+        hooksecurefunc(f, "StartSizing", function() U.kept[id].pulled = true end)
+        hooksecurefunc(f, "StopMovingOrSizing", function() if U.kept[id].pulled then store(id, view) end end)
+    end
+    local saved, l, look = profile().windows[id], ns.LTTProvider(15, "FitPosition"), ns.WindowLook()
+    -- Never larger than the screen: the corner that changes the size would be out of reach.
+    local wide, high = bounds(id, f)
+    if look then
+        -- LibThatThat makes the frame smaller when a large size needs it. It gets the whole size, so that it can go back to it.
+        local scale = math.min(look.scale or 1, 1)
+        wide, high = UIParent:GetWidth() / scale - U.EDGE, UIParent:GetHeight() / scale - U.EDGE
+    end
+    local w, h = chosenSize(id)
     U.kept[id].limit = (w > wide or h > high) and { math.min(w, wide), math.min(h, high) } or nil
     f:SetSize(math.min(w, wide), math.min(h, high))
+    local styler = look and ns.LTTProvider(20, "SetStyle")
+    if styler then styler.SetStyle(f, ns.Themes().Style()); bounds(id, f) end
     if not saved or not l then return end
-    local at = l.FitPosition(view.frame, UIParent, { point = saved.point, x = saved.x, y = saved.y })
-    if at then view.frame:ClearAllPoints(); view.frame:SetPoint(at.point, UIParent, at.point, at.x, at.y) end
+    local at = l.FitPosition(f, UIParent, { point = saved.point, x = saved.x, y = saved.y })
+    if at then f:ClearAllPoints(); f:SetPoint(at.point, UIParent, at.point, at.x, at.y) end
 end
 function U.SettleAll() for id, view in pairs(views()) do U.Settle(id, view); if view.frame:IsShown() then view.Refresh() end end end
 function U.StoreAll() for id, view in pairs(views()) do if view.frame:IsShown() then store(id, view) end end end
--- A new size keeps the top left corner in its place.
+-- Only for an older library: the newer one sets the scale itself. A new size keeps the top left corner in its place.
 function U.Scale(id, view)
+    if ns.WindowLook() then return end
     local scale = profile().hud.scale / 100
     if math.abs(view.frame:GetScale() - scale) < 0.001 then return end
     if view.frame:IsShown() then store(id, view) end
@@ -309,7 +359,8 @@ function U.Scale(id, view)
     U.Settle(id, view)
 end
 
--- The appearance settings, for every window: background and text opacity, size and the theme's colors.
+-- The tracker has its own size and opacity. The windows have those of the Theme tab, which LibThatThat applies: only what
+-- the addon draws in them itself is left to do here. With an older library they follow the tracker.
 function U.Look()
     local t, l = profile().hud, ns.LTTProvider(17, "ApplySurface")
     if not l then return end
@@ -327,18 +378,31 @@ function U.Look()
         for _, dot in ipairs(U.hud.dots) do local d = tone[dot.means or "later"]; dot:SetVertexColor(d[1], d[2], d[3]) end
         U.hud:SetScale(t.scale / 100)
         l.ApplySurface(U.surface, t.background / 100, 1, 1)
+        -- A color of the player's own, or that of the theme again.
+        if t.color or U.tinted then
+            local fill = t.color or style["surface.panel.fill"] or style.surface or { 0.055, 0.059, 0.067 }
+            U.surface.fill:SetColorTexture(fill[1], fill[2], fill[3], 1); U.tinted = t.color ~= nil
+        end
+    end
+    local look = ns.WindowLook()
+    local back = look and (look.opacity or 1) or t.background / 100
+    if look then
+        for s in pairs(own) do s:SetAlpha(look.textOpacity or 1) end
+        for id, view in pairs(views()) do if U.kept and U.kept[id] then bounds(id, view.frame) end end
     end
     if U.window then
-        U.Scale("route", U.window)
-        l.ApplySurface(U.window.surface, t.background / 100, t.text / 100, 1)
-        U.window.body:SetAlpha(t.text / 100)
+        if not look then
+            U.Scale("route", U.window)
+            l.ApplySurface(U.window.surface, back, t.text / 100, 1)
+            U.window.body:SetAlpha(t.text / 100)
+        end
         -- The card lies on the window: its fill is light, so that both together stay see-through.
-        if U.card then l.ApplySurface(U.cardSurface, t.background / 300, 1, 1, t.background / 100) end
-        for _, g in ipairs(U.goalCards or {}) do for _, c in ipairs(g.cards) do l.ApplySurface(c.surface, t.background / 300, 1, 1, t.background / 100) end end
+        if U.card then l.ApplySurface(U.cardSurface, back / 3, 1, 1, back) end
+        for _, g in ipairs(U.goalCards or {}) do for _, c in ipairs(g.cards) do l.ApplySurface(c.surface, back / 3, 1, 1, back) end end
     end
-    if ns.window then l.ApplySurface(ns.window.surface, t.background / 100, t.text / 100, 1) end
+    if ns.window and not look then l.ApplySurface(ns.window.surface, t.background / 100, t.text / 100, 1) end
     local intro = ns.Intro.window
-    if intro then
+    if intro and not look then
         U.Scale("intro", intro)
         l.ApplySurface(intro.surface, t.background / 100, t.text / 100, 1)
         intro.body:SetAlpha(t.text / 100)
@@ -419,7 +483,7 @@ end
 local DOT = { done = "dot", now = "dot", later = "ring", stop = "ring" }
 function U.DrawTracker()
     if not U.ready then return end
-    if not profile().tracker and not U.moving then if U.hud then U.hud:Hide() end; return end
+    if not profile().tracker and not U.moving and not U.sampling then if U.hud then U.hud:Hide() end; return end
     local h = U.Tracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
@@ -455,7 +519,7 @@ function U.DrawTracker()
         y = y - s:GetStringHeight() - (gap or 3)
     end
     if goal then
-        h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -110, -4)
+        h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -116, -4)
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p); h.bar:Show()
         y = y - 11
         put(h.count, gold(L["%d of %d done"]:format(p.done, p.all)) .. (p.log > 0 and " · " .. blue(L["%d in your log"]:format(p.log)) or ""), 10)
@@ -514,14 +578,14 @@ function U.DrawTracker()
     put(h.note, not waiting and U.TrackerNote() or nil, 10)
     h.more.frame:SetShown(late == true)
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
-    h:SetHeight(waiting and 110 or -y + 6)
+    for _, b in ipairs(h.placing) do b.frame:SetShown(U.moving == true) end
+    h:SetHeight((waiting and 110 or -y + 6) + (U.moving and 32 or 0))
     U.Look()
-    for _, s in ipairs({ h.name, h.count, h.bar, h.state, h.help, h.divider, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.after, h.note }) do s:SetAlpha(t.text / 100) end
-    for _, s in ipairs(h.dots) do s:SetAlpha(t.text / 100) end
-    for _, s in ipairs(h.links) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, list in ipairs({ { h.bar, h.divider }, h.dots, h.links }) do for _, s in ipairs(list) do s:SetAlpha(t.icon / 100) end end
     if not U.dragged then place() end
     h:Show()
-    U.Cover("tracker", h, waiting)
+    U.Cover("tracker", h, waiting and not U.moving)
 end
 
 -- Route window --------------------------------------------------------------------------------------------
@@ -1435,9 +1499,8 @@ function U.Window()
     local l = lib(17, "NewWindow")
     if not l then return end
     U.fresh = true
-    U.window = assert(l.NewWindow(ns.Dress { title = L["Attune Endgame"], width = 620, height = 600, render = render }))
-    U.cog = assert(l.NewControl(U.window.frame, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = function() ns.OpenSettings("home") end }))
-    U.cog.Refresh(24); U.cog.frame:SetPoint("RIGHT", U.window.close, "LEFT", -4, 0)
+    U.window = assert(l.NewWindow(ns.Glyphs(ns.Dress { title = L["Attune Endgame"], width = U.SIZE.route[1], height = U.SIZE.route[2], render = render }, settings)))
+    U.cog = U.window.controls and U.window.controls.buttons.settings or oldGear(l, U.window.frame)
     return U.window
 end
 
@@ -1478,12 +1541,40 @@ end
 
 -- Toast ---------------------------------------------------------------------------------------------------
 
-function U.Announce()
-    local stop = E.route and E.route.stops[1]
-    local key = stop and stop.key
-    local before = U.last
-    U.last = key
-    if not key or not before or before == key or not profile().toast or A.inCombat() then return end
+-- One stack for the notices of all addons, drawn and placed by LibThatThat. The player sets it up under Settings > Appearance > Notices.
+local notices
+function U.Notices()
+    if notices then return notices end
+    local l = ns.LTTProvider(21, "RegisterNotices")
+    if not l then return end
+    local why
+    notices, why = l.RegisterNotices(name, { title = L["Attune Endgame"], saved = ns.db.global, icon = ICON, category = "quests", scope = ns.db:GetCurrentProfile(),
+        -- After a fight a notice only comes back while it is still true.
+        valid = function() local stop = E.route and E.route.stops[1]; return profile().toast and stop ~= nil and stop.key == U.last end })
+    if not notices then ns.Log("notices: not joined, %s", tostring(why)); return end
+    U.KeepToast()
+    return notices
+end
+-- The old toast had one place, and the tracker's size and opacity, with a background of 80% at the start. When the player changed any of them, all of it is carried over,
+-- once for each profile: a value left out would come from the look of all notices. The notices still join the stack of all addons:
+-- the old place and look come back when the player turns on "Show in its own group".
+function U.KeepToast()
+    local h = profile().hud
+    local changed = h.scale ~= 100 or h.text ~= 100 or h.background ~= (profile().oldStart and 80 or 100)
+    notices.Migrate(changed and { point = "TOP", x = 0, y = -150, scale = h.scale / 100, opacity = h.background / 100, textOpacity = h.text / 100, iconOpacity = 1 } or nil)
+end
+-- event and other: what AceDB says about the profiles.
+function U.NoticeScope(event, other)
+    if not U.Notices() then return end
+    if event == "OnProfileDeleted" then if notices.ForgetScope then notices.ForgetScope(other) end; return end
+    notices.SetScope(ns.db:GetCurrentProfile())
+    if event == "OnProfileCopied" and notices.CopyScope then notices.CopyScope(other)
+    elseif event == "OnProfileReset" and notices.ForgetScope then notices.ForgetScope() end
+    U.KeepToast()
+end
+
+-- Only for a library from before shared notices.
+local function oldToast(title, detail)
     if not U.toasts then
         local l = lib(17, "NewToastQueue")
         if not l then return end
@@ -1494,8 +1585,24 @@ function U.Announce()
             return { color = style["toast.panel.fill"] or style.surface or BLACK, background = t.background / 100, text = t.text / 100, scale = t.scale / 100 }
         end }))
     end
-    U.toasts.Push({ title = L["Next: %s"]:format(W.Title(stop)), subtitle = W.Place(stop), icon = ICON })
-    ns.Log("toast: next stop %s", key)
+    U.toasts.Push({ title = title, subtitle = detail, icon = ICON })
+end
+
+function U.Announce()
+    local stop = E.route and E.route.stops[1]
+    local key = stop and stop.key
+    local before = U.last
+    U.last = key
+    if not key or not before or before == key or not profile().toast or A.inCombat() then return end
+    local title, detail = L["Next: %s"]:format(W.Title(stop)), W.Place(stop)
+    if U.Notices() then
+        notices.Cancel("next") -- a newer stop gets its full time on screen
+        local sent, why = notices.Send({ type = "next_stop", key = "next", title = title, detail = detail, urgency = "normal", duration = 4, temporary = ns.db.global.before ~= nil })
+        ns.Log("toast: next stop %s%s", key, why and ", " .. tostring(why) or sent and "" or ", not sent")
+    else
+        oldToast(title, detail)
+        ns.Log("toast: next stop %s", key)
+    end
 end
 
 -- Minimap button ------------------------------------------------------------------------------------------
@@ -1536,17 +1643,23 @@ function U.Minimap()
     b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
 end
 
--- A safe sample. It changes no setting, step or waypoint.
-function U.Demo()
+-- A safe sample for 15 seconds. It changes no setting, step or waypoint.
+local function sample()
     U.demo = { seconds = 720, blocked = {}, stops = {
         { number = 1, key = "demo1", walk = 0, place = { name = L["Ironforge"], zone = L["Ironforge"] }, steps = { { type = "Click", text = L["the sample map"], needs = {} } }, goals = { brd = true }, travel = 120, work = 60, lines = { L["Speak with the sample guide"], L["Accept two sample quests"] } },
         { number = 2, key = "demo2", place = { name = W.Goal(ns.Instances[2]), instance = ns.Instances[2] }, steps = {}, goals = { brd = true }, travel = 600, work = 5400, lines = { L["Go to %s"]:format(L["Blackrock Mountain"]), L["Finish the sample run"] } } } }
     U.open = nil
-    U.Refresh(); U.Open("route")
-    A.after(15, function() U.demo = nil; U.Refresh() end)
+    local mine = U.demo
+    A.after(15, function() if U.demo == mine then U.demo, U.sampling = nil, nil; U.Refresh() end end)
+    U.Refresh()
 end
+function U.Demo() sample(); U.Open("route") end
+-- The tracker alone, also when it is off.
+function U.Sample() U.sampling = true; sample() end
 
 function U.Start()
+    ns.Themes() -- at login, so that a profile without a theme of its own follows the shared one from the start
+    U.Notices()
     E.OnChange(function() U.Announce(); U.Refresh() end)
     U.Minimap()
     U.began = GetTime()
@@ -1559,4 +1672,5 @@ function U.Stop()
     if U.button then U.button:Hide() end
     if U.window then U.window.Close() end
     if U.toasts then U.toasts.Cancel() end
+    if notices then notices.Cancel() end
 end

@@ -1144,5 +1144,36 @@ test("a full-size plan is valid, in slices, and quick", function()
         print(("  round %d with a kept network: %.0f ms, longest stretch %.1f ms"):format(round, (os.clock() - t) * 1000, worst * 1000))
     end
 end)
+test("an item is needed until its quest is handed in, also once it is in the bags", function()
+    local function items(g, have, on)
+        local out = {}
+        C.Items(g, C.Finished({ g }, ask(have)), on or function() return true end, out)
+        return out
+    end
+    local g = goals({ brd = true })[1]
+    eq(items(g, {})[5001], true, "to collect")
+    eq(items(g, { ["Item5001"] = true })[5001], true, "collected")
+    eq(items(g, { ["Item5001"] = true }, function() return false end)[5001], "maybe", "not on the route")
+    eq(items(g, { ["Turn In1002"] = true })[5001], false, "handed in")
+    eq(items(g, {})[9999], nil, "unknown")
+    -- Invented chains. The first item is asked for by the hand-in, although only the second one leads to it.
+    local function chain(list)
+        local out = { key = "x", entry = {}, steps = {}, order = list }
+        for _, s in ipairs(list) do s.needs = s.needs or {}; s.same = s.id; out.steps[s.id] = s end
+        return out
+    end
+    local function two(any)
+        return chain { { id = "take", type = "Pick Up", ref = 1, item = 70 }, { id = "a", type = "Item", ref = 71, needs = { "take" } }, { id = "b", type = "Item", ref = 72, needs = any and { "take" } or { "a" } },
+            { id = "give", type = "Turn In", ref = 1, needs = any and { "a", "b" } or { "b" }, any = any }, { id = "key", type = "Item", ref = 73, needs = { "give" } }, { id = "end", type = "End", needs = { "key" } } }
+    end
+    local start = items(two(), {}); eq(start[70], true, "the item that starts the quest"); eq(start[73], true)
+    local both = items(two(), { ["Pick Up1"] = true, Item71 = true, Item72 = true })
+    eq(both[70], false, "the quest is taken"); eq(both[71], true); eq(both[72], true)
+    local over = items(two(), { ["Turn In1"] = true, Item73 = true })
+    eq(over[71], false); eq(over[72], false); eq(over[73], "maybe", "a key at the end of a finished chain")
+    local either = items(two(true), { ["Pick Up1"] = true, Item71 = true })
+    eq(either[71], true, "the one that is there"); eq(either[72], false, "the other way")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -1,29 +1,68 @@
--- Settings pages and the keys behind /aeg get and /aeg set.
+-- Settings pages, the keys behind /aeg get and /aeg set, and the list of commands.
 local name, ns = ...
 local L, E = ns.L, ns.Engine
 local S = {}
 ns.Settings = S
 
-ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true, show = { true, true, true }, where = "both", order = "short", theme = "black", windows = {},
-    minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 80, text = 100, locked = false } } }
+ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true, show = { true, true, true }, where = "both", order = "short", theme = "classic", windows = {},
+    minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 100, text = 100, icon = 100, locked = false }, look = {} } }
+
+-- Up to 0.26 the addon started with the Black theme and a tracker background of 80%, and the text opacity counted for the icons too.
+-- The database does not save a value that is the default. So write those values into every old profile, once, before it opens.
+function ns.KeepStart(saved)
+    if type(saved.global) ~= "table" then saved.global = {} end
+    if saved.global.start then return end
+    saved.global.start = 1
+    saved.profiles = saved.profiles or {}
+    -- A profile without any change is not in the list, only the characters that use it are.
+    for _, id in pairs(saved.profileKeys or {}) do saved.profiles[id] = saved.profiles[id] or {} end
+    for _, old in pairs(saved.profiles) do
+        if type(old.hud) ~= "table" then old.hud = {} end
+        old.theme, old.oldStart = old.theme or "black", true
+        old.hud.background, old.hud.icon = old.hud.background or 80, old.hud.text
+        -- The old size of the settings window was saved on closing, also when the player never changed it.
+        local w = type(old.windows) == "table" and old.windows.settings
+        if type(w) == "table" and w.width and w.height and math.abs(w.width - 760) < 1 and math.abs(w.height - 520) < 1 then w.width, w.height = nil, nil end
+    end
+end
 
 local function p() return ns.db.profile end
 
--- Every window follows the player's theme. Black is the default. The same choices as in the sibling addons.
+-- Every window follows the player's theme. The same choices as in the sibling addons.
 function ns.Themes()
     if S.themes == nil then
         local l = ns.LTTProvider(20, "NewThemes")
-        S.themes = l and l.NewThemes({ get = function() return p().theme end, set = function(id) p().theme = id; return true end,
+        S.themes = l and l.NewThemes({ id = name, addon = L["Attune Endgame"], saved = ns.db.global, look = function() return p().look end, get = function() return p().theme end, set = function(id) p().theme = id; return true end,
             applied = function() ns.UI.Look(); ns.UI.Refresh() end,
             themes = { { id = "black", title = L["Black"], style = { ["surface.panel.fill"] = { 0, 0, 0 }, ["toast.panel.fill"] = { 0, 0, 0 } } } },
             strings = { title = L["Theme"], help = L["Changes the colors of the tracker and every window."], classic = L["Classic"], applying = L["Applying theme"] } }) or false
+        ns.KeepLook()
     end
     return S.themes or nil
 end
--- Adds the window colors to the options of a window.
-function ns.Dress(options)
+-- Size and opacity of the windows, from the Theme tab. nil with an older library: there the tracker's settings count for the windows too.
+function ns.WindowLook()
     local themes = ns.Themes()
-    if themes then options.style = themes.Style() else options.rgb, options.popupRgb = { 0, 0, 0 }, { 0, 0, 0 } end
+    return themes and themes.SettingsTab and themes.Look() or nil
+end
+-- The windows used to follow the tracker's settings. They keep that look, once for each profile. The old values stay for the tracker.
+function ns.KeepLook()
+    if not (S.themes and S.themes.Migrate) then return end
+    local h = p().hud
+    local function changed(v) return v ~= 100 and v / 100 or nil end
+    local old = { scale = changed(h.scale), opacity = changed(h.background), textOpacity = changed(h.text), iconOpacity = changed(h.icon) }
+    S.themes.Migrate(next(old) and old or nil)
+end
+-- Adds the window colors to the options of a window. bare: the colors only, for the tracker, which has its own size and opacity.
+function ns.Dress(options, bare)
+    local themes = ns.Themes()
+    if themes then options.style = themes.Style(bare and { look = false } or nil) else options.rgb, options.popupRgb = { 0, 0, 0 }, { 0, 0, 0 } end
+    return options
+end
+-- Adds the title bar buttons that all addons share: close, and the gear when settings is given. A library without them would refuse the options.
+function ns.Glyphs(options, settings)
+    if not ns.LTTProvider(21, "NewTitleControls") then return options end
+    if settings then options.controls = { settings = settings } else options.closeStyle = "glyph" end
     return options
 end
 local function apply(what, key)
@@ -40,8 +79,9 @@ S.KEYS = {
     boats = { "boats", "bool", "route" }, navigation = { "navigation", "nav", "route" }, theme = { "theme", "theme" },
     ["show.attunements"] = { 1, "bool", "route" }, ["show.dungeon-quests"] = { 2, "bool", "route" }, ["show.raid-quests"] = { 3, "bool", "route" },
     ["show.where"] = { "where", "where", "route" }, order = { "order", "order", "route" },
-    ["tracker.scale"] = { "scale", "number", nil, 50, 200 }, ["tracker.background-opacity"] = { "background", "number", nil, 0, 100 },
-    ["tracker.text-opacity"] = { "text", "number", nil, 20, 100 }, ["tracker.locked"] = { "locked", "bool" },
+    ["tracker.scale"] = { "scale", "number", nil, 25, 250 }, ["tracker.background-opacity"] = { "background", "number", nil, 0, 100 },
+    ["tracker.text-opacity"] = { "text", "number", nil, 0, 100 },
+    ["tracker.icon-opacity"] = { "icon", "number", nil, 0, 100 }, ["tracker.locked"] = { "locked", "bool" },
 }
 local function home(key) return key:match("^tracker%.") and p().hud or key:match("^show%.") and key ~= "show.where" and p().show or p() end
 local WHERE = { both = true, outside = true, inside = true }
@@ -55,7 +95,7 @@ function S.Get(key)
 end
 function S.Set(key, value)
     local goal = key:match("^goal%.(%w+)$")
-    if goal and S.Get(key) == nil or not goal and not S.KEYS[key] then return false, L["There is no setting named %s."]:format(key) end
+    if goal and S.Get(key) == nil or not goal and not S.KEYS[key] then return false, L["Unknown setting. Type /aeg get."] end
     local k = goal and { nil, "bool" } or S.KEYS[key]
     if type(value) == "string" then
         local text = value:lower()
@@ -91,6 +131,15 @@ function S.Set(key, value)
     return true
 end
 
+-- Every key: the settings by name, then the goals in their own order.
+function S.Keys()
+    local keys = {}
+    for key in pairs(S.KEYS) do keys[#keys + 1] = key end
+    table.sort(keys)
+    for _, e in ipairs(ns.Instances) do keys[#keys + 1] = "goal." .. e.key end
+    return keys
+end
+
 local function scope() return ns.db:GetCurrentProfile() end
 local function check(key, title, help)
     return { kind = "check", title = title, help = help, fieldKey = key, scope = scope, get = function() return S.Get(key) end, set = function(v) return S.Set(key, v) end }
@@ -112,6 +161,17 @@ local function mover()
         finish = function() ns.UI.moving = nil; ns.UI.DrawTracker() end }
 end
 
+-- Move mode shows the tracker, also when it is off, with Done and Cancel on it.
+local move, session
+function S.Move()
+    move = move or assert(ns.LTTProvider(1, "NewMove").NewMove(mover()))
+    session = move.Begin() or session
+end
+function S.EndMove(keep)
+    if session then move[keep and "Done" or "Cancel"](session) end
+    session = nil
+end
+
 -- Sentences that report the current state.
 local function goalsNow()
     local off = {}
@@ -131,113 +191,179 @@ local function personaNow()
     if not who then return L["None chosen. A persona sets up your route for how you play."] end
     return ns.Personas.Kept() and who.name or L["%s, changed by you"]:format(who.name)
 end
+function S.Now() return { L["Persona: %s"]:format(personaNow()), goalsNow(), flightsNow() } end
 function S.Status() return personaNow() .. goalsNow() .. flightsNow() .. ns.db.profile.order .. (ns.db.char.pin or "") .. tostring(p().tracker) end
+-- A description that is asked for again each time the page draws.
 local function live(text)
     return { create = function(parent)
-        local f = CreateFrame("Frame", nil, parent)
-        local s = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        s:SetPoint("TOPLEFT"); s:SetJustifyH("LEFT"); s:SetWordWrap(true)
-        return { frame = f, Refresh = function(width) s:SetWidth(width); s:SetText(text()); f:SetSize(width, s:GetStringHeight() + 6); return s:GetStringHeight() + 6 end }
+        local item = { description = text() }
+        local form = assert(ns.LTTProvider(17, "NewForm").NewForm(parent, { item }))
+        return { frame = form.frame, Refresh = function(width) item.description = text(); return form.Refresh(width) end }
     end }
 end
 
+-- The names of LibThatThat's look settings, and the keys that hold them. Opacity and size are 0 to 1 there and percent here.
+local LOOK = { scale = "tracker.scale", opacity = "tracker.background-opacity", textOpacity = "tracker.text-opacity", iconOpacity = "tracker.icon-opacity", locked = "tracker.locked" }
 local MAP = { background = "tracker.background-opacity", text = "tracker.text-opacity", scale = "tracker.scale", locked = "tracker.locked" }
+-- The rows of the CLI tab and of /aeg help. The common ones have the same words and order in all addons of the author.
 S.COMMANDS = {
     { "/aeg", L["Open or close the route window."] }, { "/aeg next", L["Say the next stop in chat."] }, { "/aeg goals", L["Choose dungeons and raids."] },
-    { "/aeg done", L["See every finished step."] }, { "/aeg shop", L["See the items and gold your route needs."] }, { "/aeg intro", L["Choose a persona and see how the addon works."] }, { "/aeg on <goal>", L["Turn a goal on, such as brd. Use off to turn it off."] },
-    { "/aeg time <minutes>", L["Limit the travel time in minutes. 0 removes the limit."] },
-    { "/aeg times", L["See the dungeon and riding times measured on your own runs. Add clear to forget them."] }, { "/aeg settings <page>", L["Open settings."] },
-    { "/aeg status", L["Show your settings and route in chat."] }, { "/aeg get <key>", L["Read one setting."] }, { "/aeg set <key> <value>", L["Change one setting."] },
-    { "/aeg demo", L["Show a sample route for 15 seconds."] }, { "/aeg debug on", L["Record a problem. Use off to stop."] },
-    { "/aeg log", L["Open the report to copy."] }, { "/aeg log clear", L["Clear the recording."] }, { "/aeg testsettings on", L["For testers: use default settings for a while."] },
+    { "/aeg settings <page>", L["Open a settings page."] }, { "/aeg status", L["Show the current state."] },
+    { "/aeg get <key>", L["Read one setting, or list them all."] }, { "/aeg set <key> <value>", L["Change a setting."] },
+    { "/aeg demo", L["Show a sample route for 15 seconds."] }, { "/aeg debug <on/off>", L["Start or stop recording."] },
+    { "/aeg log", L["Open the debug report."] }, { "/aeg log clear", L["Ask to clear the recording."] },
+    { "/aeg testsettings <on/off>", L["Use default settings for a test."] }, { "/aeg help", L["List the commands."] },
+    { "/aeg help goals", L["Turn goals on or off and see finished steps."] },
+    { "/aeg help route", L["Limit the travel, and see items and measured times."] },
 }
+-- The other commands, by topic.
+S.TOPICS = {
+    goals = {
+        { "/aeg on <goal>", L["Turn a goal on, such as /aeg on brd."] }, { "/aeg off <goal>", L["Turn a goal off, such as /aeg off brd."] },
+        { "/aeg done", L["See every finished step."] },
+    },
+    route = {
+        { "/aeg time <minutes>", L["Limit the travel time, such as /aeg time 120."] }, { "/aeg time 0", L["Remove the limit."] },
+        { "/aeg shop", L["See the items and gold your route needs."] },
+        { "/aeg times", L["See the dungeon and riding times of your own runs."] }, { "/aeg times clear", L["Ask to clear the measured times."] },
+        { "/aeg intro", L["Choose a persona and see how the addon works."] },
+    },
+}
+
+-- Whether the library has the two tabs that all addons share.
+local function joined()
+    local notices = ns.UI.Notices()
+    return ns.WindowLook() ~= nil and notices ~= nil and notices.SettingsTab ~= nil
+end
+local function look()
+    return { create = function(parent, reflow)
+        local a = assert(ns.LTTProvider(21, "NewLookSettings"))
+        return assert(a.NewLookSettings(parent, reflow, { strings = L, scope = scope, fields = { "scale", "color", "opacity", "textOpacity", "iconOpacity", "locked" },
+            get = function(k)
+                if k == "color" then return p().hud.color end
+                local v = S.Get(LOOK[k])
+                return type(v) == "number" and v / 100 or v
+            end,
+            set = function(k, v)
+                if k == "color" then p().hud.color = v; ns.UI.Refresh(); return true end
+                return S.Set(LOOK[k], type(v) == "number" and math.floor(v * 100 + 0.5) or v)
+            end,
+            sample = function() ns.UI.Sample() end, move = S.Move,
+            resetPosition = function() p().hud.position = nil; ns.UI.DrawTracker() end,
+            defaults = function()
+                for _, k in ipairs({ "scale", "background", "text", "icon" }) do p().hud[k] = ns.DEFAULTS.profile.hud[k] end
+                p().hud.color = nil
+                ns.UI.Refresh()
+            end }))
+    end }
+end
+
+local function appearance(l)
+    local help = L["Choose colors, size and opacity, and set up the notices and the tracker."]
+    -- Only for a library from before the shared tabs.
+    local editor = { create = function(parent, reflow)
+        local a = assert(ns.LTTProvider(17, "NewAppearanceEditor"))
+        return assert(a.NewAppearanceEditor(parent, { scope = scope, reflow = reflow, move = mover(),
+            get = function(k) return MAP[k] and S.Get(MAP[k]) end, set = function(k, v) if MAP[k] then return S.Set(MAP[k], v) end end,
+            resetPosition = function() p().hud.position = nil; ns.UI.DrawTracker() end,
+            fields = { color = false, icon = false, scale = { min = 25, max = 250 }, text = { min = 20, max = 100 } } }))
+    end }
+    if not joined() then
+        return assert(l.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], help = help, scope = scope, items = {
+            { heading = L["Theme"] }, theme(), { heading = L["Tracker"] }, editor } }))
+    end
+    return assert(l.NewTabbedPage({ id = "appearance", title = L["Appearance"], group = L["Display"], help = help, tabs = {
+        assert(ns.Themes().SettingsTab({ strings = L })),
+        assert(ns.UI.Notices().SettingsTab({ strings = L })),
+        assert(l.NewFormPage({ id = "tracker", title = L["Tracker"], scope = scope, items = { look() } })),
+    } }))
+end
 
 local function pages(l)
     local provider = assert(ns.LTTProvider(16, "NewProfilesPage"))
     local out = {
-        assert(l.NewFormPage({ id = "home", title = L["Home"], scope = scope, items = {
-            { heading = L["Persona"], rule = true },
+        assert(l.NewFormPage({ id = "home", title = L["Home"], group = L["Setup"], help = L["Choose what comes first, and what the addon shows you."], scope = scope, items = {
+            { heading = L["Persona"] },
             live(personaNow),
             { actions = { { title = L["Choose a persona..."], run = function() ns.Intro.Open() end } } },
-            { heading = L["What comes first"], rule = true },
+            { heading = L["What comes first"] },
             live(function() return ns.db.char.pin and L["Now: %s"]:format(ns.UI.First() and L["%s first"]:format(ns.Words.Goal(ns.UI.First().entry)) or ns.Words.Order()) or L["The order of your route."] end),
             { create = function(parent)
                 local cards = assert(ns.LTTProvider(17, "NewChoiceCards").NewChoiceCards(parent, ns.Words.ORDERS, ns.UI.Ordered, ns.UI.Order, false, { action = true }))
                 return { frame = cards.frame, Refresh = cards.Refresh }
             end },
-            { heading = L["Your route"], rule = true },
+            { heading = L["Your route"] },
             check("tracker", L["Show the tracker"], L["Keeps the current step on screen."]),
             check("login-window", L["Open the route window at login"], L["Shows your numbered steps when you enter the game."]),
             check("minimap-button", L["Show the minimap button"], L["Click it to show or hide the tracker, right-click for settings."]),
-            check("toast", L["Tell me when the next stop changes"], L["A short toast, never in combat."]),
             check("party", L["Share needs with my party"], L["Sends only which dungeons and raids you need."]),
-            { heading = L["Goals"], rule = true },
+            { heading = L["Notices"] },
+            check("toast", L["Show notices on screen"], L["A short notice when the next stop changes, never in combat."]),
+            { heading = L["Goals"] },
             live(goalsNow),
             { actions = { { title = L["Choose goals"], run = function() ns.UI.Open("goals") end } } },
         } })),
-        assert(l.NewFormPage({ id = "navigation", title = L["Navigation"], scope = scope, items = {
-            { heading = L["Waypoint"], rule = true },
+        assert(l.NewFormPage({ id = "navigation", title = L["Navigation"], group = L["Setup"], help = L["Choose who shows the way, and how you travel."], scope = scope, items = {
+            { heading = L["Waypoint"] },
             check("waypoint", L["Point to the next place"], L["Your own map pin comes back when the route ends."]),
             { kind = "choice", title = L["Waypoint"], fieldKey = "navigation", choices = (function()
                 local c = {}
                 for i, n in ipairs(ns.Nav.PROVIDERS) do c[i] = { id = n[1], title = n[2] } end
                 return c
             end)(), get = function() return p().navigation end, set = function(v) return S.Set("navigation", v) end },
-            { heading = L["Ways to travel"], rule = true },
+            { heading = L["Ways to travel"] },
+            live(flightsNow),
             check("teleports", L["Hearthstone and other teleports"], L["Used when ready, or when waiting is still faster."]),
             check("boats", L["Boats and zeppelins"], L["Times include an average wait."]),
-            live(flightsNow),
         } })),
-        assert(l.NewFormPage({ id = "appearance", title = L["Appearance"], scope = scope, items = {
-            { heading = L["Theme"], rule = true },
-            theme(),
-            { heading = L["Size, opacity and tracker position"], rule = true },
-            { create = function(parent, reflow)
-                local a = assert(ns.LTTProvider(17, "NewAppearanceEditor"))
-                return assert(a.NewAppearanceEditor(parent, { scope = scope, reflow = reflow, move = mover(),
-                    get = function(k) return MAP[k] and S.Get(MAP[k]) end, set = function(k, v) if MAP[k] then return S.Set(MAP[k], v) end end,
-                    resetPosition = function() p().hud.position = nil; ns.UI.DrawTracker() end,
-                    fields = { color = false, icon = false, scale = { min = 50, max = 200 }, text = { min = 20, max = 100 } } }))
-            end },
-        } })),
-        assert(l.NewFormPage({ id = "advanced", title = L["Advanced"], scope = scope, items = {
-            { heading = L["Report a problem"], rule = true },
-            { kind = "check", title = L["Recording"], fieldKey = "debug", help = L["Turn on, repeat the problem, then copy the report."], get = function() return ns.Debug() end, set = function(v) ns.Debug(v) end },
-            { actions = { { title = L["Debug report"], run = function() ns.Report() end }, { title = L["Clear"], run = function() ns.AskClear() end } } },
+        appearance(l),
+        assert(l.NewFormPage({ id = "advanced", title = L["Advanced"], help = L["Record a problem and copy a report about it."], scope = scope, items = {
+            { heading = L["Recording"] },
+            { kind = "check", title = L["Enable debug recording"], fieldKey = "debug", help = L["Turn on, repeat the problem, then copy the report."], get = function() return ns.Debug() end, set = function(v) ns.Debug(v) end },
+            { heading = L["Debug report"] },
+            { actions = { { title = L["Show debug report"], run = function() ns.Report() end } } },
+            { heading = L["Clear"] },
+            { actions = { { title = L["Clear recording"], run = function() ns.AskClear() end } } },
         } })),
         assert(provider.NewProfilesPage(ns.ProfileActions(ns.db))),
     }
-    local about, list
-    out[#out + 1] = assert(l.NewTabbedPage({ id = "about", title = L["About"], tabs = {
+    local about
+    out[#out + 1] = assert(l.NewTabbedPage({ id = "about", title = L["About"], help = L["See the version, how to start, and every chat command."], tabs = {
         { id = "summary", title = L["About"], render = function(body, width)
+            width = math.min(width, 600) -- a tab that draws itself gets the full width
             about = about or assert(l.NewAbout(body, width, ns.LibThatThatPins, { heading = L["Attune Endgame · Version %s"]:format(tostring(ns.Adapter.version(name))),
                 purpose = L["Plans the best route through your level 60 attunements, dungeons and raids. Quest chains come from Attune by CixiDelmont. Quest places come from MetaForge, https://metaforge.app"],
                 gettingStarted = L["Getting started"], guide = L["Open a flight master's map once, then follow the tracker. Type /aeg for the full route."],
-                libraries = L["Libraries"], library = L["Library"], status = L["Status"], libraryHelp = L["Compare the included versions with the ones loaded now."],
+                libraries = L["Libraries"], library = L["Library"], status = L["Status"], libraryHelp = L["Compare the included versions with the ones loaded for this session."],
                 embedded = L["Embedded"], active = L["Active"], missing = L["Missing"], older = L["Older"], newer = L["Newer"], matching = L["Matching"] }))
             about.Refresh(width)
             return about.height
         end },
-        { id = "cli", title = L["CLI"], render = function(body, width)
-            if not list then list = assert(l.NewCommandList(body, S.COMMANDS)); list.frame:SetPoint("TOPLEFT") end
-            return assert(list.Refresh(width))
-        end },
+        assert(l.NewFormPage({ id = "cli", title = L["CLI"], items = {
+            { heading = L["Commands"] },
+            { description = L["Enter commands in chat. Replace text in angle brackets with your own value."] },
+            { create = function(parent) return assert(l.NewCommandList(parent, S.COMMANDS)) end },
+            { heading = L["Find the right command"] },
+            { description = L["Use topic help for more options and examples."] },
+        } })),
     } }))
     return out
 end
 
+local PAGES = { "home", "navigation", "appearance", "advanced", "profiles", "about" }
 function ns.OpenSettings(page)
     if not ns.window then
         local l, why = ns.LTTProvider(17, "NewSettingsWindow", "NewFormPage", "NewTabbedPage", "NewAbout", "NewCommandList")
         if not l then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
-        ns.window = assert(l.NewSettingsWindow(ns.Dress { app = name, title = L["Attune Endgame"], addonTitle = L["Addon"], native = true, width = 760, height = 520,
-            formLayout = { headings = "rule", actions = "flow" }, scope = function() return L["Profile: %s"]:format(ns.db:GetCurrentProfile()) end, pages = pages(l) }))
+        ns.window = assert(l.NewSettingsWindow(ns.Glyphs(ns.Dress { app = name, title = L["Attune Endgame"], addonTitle = L["Addon"], native = true, icon = "Interface/AddOns/AttuneEndgame/Media/icon.tga",
+            formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, scope = function() return L["Profile: %s"]:format(ns.db:GetCurrentProfile()) end, pages = pages(l) })))
         local launch = ns.LTTProvider(17, "NewSettingsLauncher")
         if launch then S.launcher = launch.NewSettingsLauncher(ns.window, { app = name, title = L["Attune Endgame"], action = L["Open settings"], open = ns.OpenSettings }) end
     end
     page = page and page ~= "" and page:lower() or "home"
+    if not ns.window.HasPage(page) then ns.Say(L["Unknown page. Pages: %s."]:format(table.concat(PAGES, ", "))); return end
     -- Only on opening: a window that changes size under the slider that sets it would run away from the mouse.
     if not ns.window.frame:IsShown() then ns.UI.Scale("settings", ns.window); ns.UI.Settle("settings", ns.window) end
-    ns.window.Open(ns.window.HasPage(page) and page or "home")
+    ns.window.Open(page)
     ns.UI.Look()
 end

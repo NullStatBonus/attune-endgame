@@ -41,6 +41,7 @@ local function build(body, l)
     local function text(font, r, g, b)
         local s = body:CreateFontString(nil, "OVERLAY", font)
         s:SetJustifyH("LEFT"); s:SetWordWrap(true); s:SetTextColor(r, g, b)
+        U.Own(s)
         return s
     end
     local function button(title, width, run, accent)
@@ -206,8 +207,8 @@ function I.Open()
     if not l then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
     I.step, I.who, I.first, I.order = 1, P.Current() or P.LIST[1], ns.db.char.pin, ns.db.profile.order
     if not I.window then
-        I.window = assert(l.NewWindow(ns.Dress { title = L["Attune Endgame"], width = 660, height = 576, render = render,
-            closed = function() if I.window then ns.db.global.intro = "seen" end end }))
+        I.window = assert(l.NewWindow(ns.Glyphs(ns.Dress { title = L["Attune Endgame"], width = U.SIZE.intro[1], height = U.SIZE.intro[2], render = render,
+            closed = function() if I.window then ns.db.global.intro = "seen" end end })))
     end
     if U.window then U.window.Close() end
     if ns.window then ns.window.Close() end

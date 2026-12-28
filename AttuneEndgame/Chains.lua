@@ -628,6 +628,41 @@ function C.Wanted(goal, done)
     return want
 end
 
+-- Adds the items of a chain to out: true while an open step needs the item, "maybe" when nobody can say, false when no step needs it any more.
+-- An item in the bags ticks its own step, but the quest that asked for it needs it until it is handed in.
+-- on(step): whether an open step is on the player's route. What only leads to the end of a finished chain, such as a key, stays "maybe".
+function C.Items(goal, done, on, out)
+    local function mark(item, how)
+        if out[item] ~= true and (how or out[item] == nil) then out[item] = how end
+    end
+    local want, complete = C.Wanted(goal, done), C.Complete(goal, done)
+    for _, open in ipairs(goal.order) do
+        if open.item then mark(open.item, false) end
+        if open.type == "Item" and open.ref then mark(open.ref, false) end
+        if want[open.id] and open.type ~= "Spacer" then
+            local how = not open.shut and not (open.type == "End" and complete) and on(open) or "maybe"
+            if open.item then mark(open.item, how) end
+            if open.type == "Item" and open.ref then mark(open.ref, how) end
+            local seen = {}
+            local function back(step)
+                -- Once one way of an either-or is there, the others are not needed.
+                local chosen = step.any and met(goal, step, done)
+                for _, list in ipairs({ step.needs, step.also or {} }) do
+                    for _, id in ipairs(list) do
+                        local s = goal.steps[id]
+                        if s and not seen[id] and (not chosen or list ~= step.needs or done[id] or s.type == "Spacer" and met(goal, s, done)) then
+                            seen[id] = true
+                            if s.type == "Item" and s.ref then mark(s.ref, how) end
+                            if not QUEST[s.type] or s.ref == open.ref and QUEST[open.type] then back(s) end
+                        end
+                    end
+                end
+            end
+            back(open)
+        end
+    end
+end
+
 -- True once the chain's last step has all it needs. A chain with no steps is never "done".
 function C.Complete(goal, done)
     local any = false
