@@ -15,6 +15,10 @@ The addon SHALL answer "keep-item" from a table made for each new route, without
 - **WHEN** only a goal that is turned off needs the item
 - **THEN** there is no answer
 
-#### Scenario: No route yet
-- **WHEN** another addon asks before the first route is planned
+#### Scenario: First route still loading
+- **WHEN** another addon asks after the login, before the first route is planned
+- **THEN** the answer is to keep the item, "Your route is still loading", until the route is there, planning fails or the wait is over
+
+#### Scenario: No route possible
+- **WHEN** the character is below the start level, or Attune is missing or cannot be read
 - **THEN** there is no answer

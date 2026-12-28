@@ -1134,7 +1134,35 @@ ct.test("other addons can ask whether the route needs an item", { failOnError = 
     ctx.eq((ask(5001)), nil, "goal off"); ns.Settings.Set("goal.brd", true); ctx.advance(3); ctx.ok(ask(5001).keep, "goal on again")
     -- The key of a dungeon on the route.
     E.route = { stops = { { place = { instance = { pass = { item = 7146 } } } } } }; ns.Keep.Build(); ctx.ok(ask(7146).keep, "key")
-    ns.Keep.items = nil; ctx.eq((ask(5001)), nil, "no route yet")
+    -- Before the first route every item waits, but never for long.
+    local route, began = E.route, E.began
+    local function loading(what, want)
+        local got, failed = ask(999999)
+        ctx.eq(got and got.reason, want and "Your route is still loading" or nil, what); ctx.eq(got and got.keep, want or nil, what); ctx.eq(failed, not want and "none" or nil, what)
+    end
+    E.Refresh = function() end -- no plan comes
+    ns.Keep.items, E.route, E.began = nil, nil, GetTime(); loading("loading", true)
+    ctx.eq((bus.Ask("AttuneEndgame", "keep-item", "5001")), nil, "not a question")
+    E.problem = "missing"; loading("Attune cannot be read", false); E.problem = nil; loading("loading again", true)
+    E.failed = "error"; loading("the plan failed", false); E.failed = nil
+    ns.enabled = false; loading("switched off", false); ns.enabled = true
+    ctx.advance(ns.UI.PATIENCE + 1); loading("the wait is over", false)
+    E.route, E.began = route, GetTime(); ns.Keep.Build(); loading("a route is there", false)
+end)
+
+ct.test("a seller waits from the login until the first route, and not below the start level", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local function ask()
+        local bus = ns.LTTProvider(21, "RegisterMessages").RegisterMessages("SomeSeller")
+        local answers = bus.AskAll("keep-item", { itemID = 999999 }); bus.Release()
+        return answers.AttuneEndgame
+    end
+    ctx.eq(ask(), nil, "a route is there")
+    ctx.character({ player = { level = 60 } }); ctx.reload(); ns = ctx.ns
+    local first = ask(); ctx.ok(first and first.keep and first.reason == "Your route is still loading", "right after the login")
+    ctx.advance(ns.UI.PATIENCE + 2); ctx.eq(ask(), nil, "it ends")
+    ctx.character({ player = { level = 40 } }); ctx.reload(); ctx.advance(0.1); ns = ctx.ns
+    ctx.ok(ns.Resting(), "below the start level"); ctx.eq(ask(), nil, "no answer")
 end)
 
 ct.test("every settings page has a line of help and its heading in the sidebar", { failOnError = true }, function(ctx)

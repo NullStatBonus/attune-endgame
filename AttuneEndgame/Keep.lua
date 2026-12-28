@@ -24,8 +24,15 @@ function K.Build()
     K.route, K.done, K.items = E.route, E.done, items
 end
 
+-- Before the first plan nobody can say, so a seller waits. The time limit ends it when no plan comes, such as without a position.
+function K.Loading()
+    return not K.items and not E.route and not E.problem and not E.failed and E.began ~= nil and ns.Adapter.now() - E.began < ns.UI.PATIENCE
+end
+
 function K.Answer(question)
-    if not ns.enabled or not K.items or type(question) ~= "table" or type(question.itemID) ~= "number" then return end
+    if not ns.enabled or type(question) ~= "table" or type(question.itemID) ~= "number" then return end
+    if K.Loading() then return { keep = true, reason = L["Your route is still loading"] } end
+    if not K.items then return end
     local known = K.items[question.itemID]
     if known == true then return { keep = true, reason = L["Needed for your route"] } end
     if known == false then return { keep = false } end
