@@ -12,8 +12,9 @@ Every addon drew its toasts in its own place, and they covered each other. Each 
 - The settings pages follow the settings standard of LibThatThat: default window size, sidebar headings Setup, Display and Addon, a line of help on every page, and the standard names and buttons for the look of the tracker. The tracker gets its own background color and icon opacity.
 - A new player, a new profile and a reset start with the Classic theme and 100% for size and opacity. Older profiles get the old start values (Black, 80% tracker background) written once, also when nothing was saved.
 - Other addons can ask whether the route still needs an item ("keep-item", over the messages of LibThatThat). An item of an open quest is needed until the quest is handed in. Goals that are off, and keys of finished chains, get no answer.
+- The chat commands follow the commands standard of LibThatThat: a shorter list with topic help, the same words, replies, debug report and clear question as the other addons. No command goes away. `/aeg status` is a few lines now; `/aeg get` lists every setting and goal.
 
 ## Impact
-- Affected specs: tracker, settings-and-profiles, shopping-list
+- Affected specs: tracker, settings-and-profiles, shopping-list, slash-interface, diagnostics
 - Affected code: UI, Main, Settings, ProfileActions, Intro, Chains, Keep, Libs/LibThatThat-1.0
 - Issue: #106

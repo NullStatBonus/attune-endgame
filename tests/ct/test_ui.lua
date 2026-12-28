@@ -377,6 +377,55 @@ ct.test("goals, settings and the login window work from the command line", { fai
     ctx.ok(ctx.ns.UI.window and ctx.ns.UI.window.frame:IsVisible(), "opens at login")
 end)
 
+ct.test("the commands follow the standard of all addons", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local S, said, real = ns.Settings, {}, ns.Say
+    ns.Say = function(text) said[#said + 1] = text end
+    local function caption(button) for _, r in ipairs({ button:GetRegions() }) do if r.GetText and r:GetText() then return r:GetText() end end end
+    local function reply(command) said = {}; ctx.slash("/aeg " .. command); return table.concat(said, "\n") end
+    -- The list and its topics. Every row is one sentence of at most 60 characters.
+    local topics = 0
+    for i, row in ipairs(S.COMMANDS) do if row[1]:find("^/aeg help .") then topics = topics + 1; ctx.ok(S.TOPICS[row[1]:match("(%S+)$")], row[1]) else ctx.eq(topics, 0, "topics are last"); ctx.ok(i <= 14, "too many rows") end end
+    local function plain(rows) for _, row in ipairs(rows) do ctx.ok(#row[2] <= 60 and row[2]:find("%.$") and not row[2]:find("%. "), row[2]) end end
+    plain(S.COMMANDS)
+    for _, rows in pairs(S.TOPICS) do topics = topics - 1; plain(rows) end
+    ctx.eq(topics, 0, "every topic has a row")
+    -- No command went away: each one that existed answers or opens something, and is listed somewhere.
+    local listed = reply("help") .. "\n" .. reply("help goals") .. "\n" .. reply("help route")
+    for _, word in ipairs({ "next", "goals", "done", "shop", "intro", "on", "off", "time", "times", "settings", "status", "get", "set", "demo", "debug", "log", "log clear", "testsettings", "help" }) do
+        ctx.ok(listed:find("/aeg " .. word, 1, true), word .. " is listed")
+        ctx.ok(not reply(word):find("Unknown command", 1, true), word .. " still works")
+    end
+    ctx.ok(listed:find("brd (", 1, true), "the goal keys")
+    ns.confirm.Close(); ctx.advance(16)
+    -- Settings.
+    ctx.eq(#S.Keys(), #said > 0 and select(2, reply("get"):gsub("\n", "\n")) + 1, "one line for each setting")
+    for _, text in ipairs(said) do ctx.ok(text:find("^%S+ = .+$"), text) end
+    ctx.eq(reply("get tracker"), "tracker = true"); ctx.eq(reply("get goal.brd"), "goal.brd = true")
+    for _, command in ipairs({ "get nosuch", "get goal.nosuch", "set nosuch 1", "set" }) do ctx.eq(reply(command), "Unknown setting. Type /aeg get.", command) end
+    ctx.eq(reply("on nosuch"), "Unknown goal. Type /aeg help goals.")
+    ctx.eq(reply("set tracker.scale 110"), "tracker.scale = 110")
+    -- Without a waypoint in the game (Classic Era) chat names the next place. The same place is not said again.
+    reply("set boats true"); ctx.advance(3); ctx.eq(table.concat(said, "; "), "boats = true")
+    for _, key in ipairs(S.Keys()) do
+        local before = S.Get(key)
+        ctx.ok(reply("set " .. key .. " nosuch"):find("^Wrong value%. Use "), key .. ": " .. said[1])
+        ctx.ok(reply("set " .. key):find("^Wrong value%. Use "), key .. " without a value"); ctx.eq(S.Get(key), before, key)
+    end
+    ctx.eq(reply("settings nosuch"), "Unknown page. Pages: home, navigation, appearance, advanced, profiles, about.")
+    ctx.ok(reply("status") ~= "" and #said <= 6, "a few lines")
+    -- The recording: turned on and off, and cleared only after the question.
+    ctx.eq(reply("debug on"), "Debug recording is on. Type /aeg log to see the report."); ctx.ok(ns.Debug())
+    ns.Log("one"); ctx.ok(#ns.LogEntries() > 0)
+    ctx.eq(reply("log clear"), ""); ctx.eq(caption(ns.confirm.confirm), "Clear recording"); ns.confirm.cancel:Click(); ctx.advance(0.2)
+    ctx.ok(#ns.LogEntries() > 0, "kept"); ctx.eq(#said, 0, "silent")
+    ctx.eq(reply("debug off"), "Debug recording is off."); local kept = #ns.LogEntries(); ns.Log("two"); ctx.eq(#ns.LogEntries(), kept, "stopped")
+    reply("log clear"); ns.confirm.confirm:Click(); ctx.advance(0.2)
+    ctx.eq(#ns.LogEntries(), 0); ctx.eq(table.concat(said), "Recording cleared."); ctx.eq(S.Get("tracker.scale"), 110, "settings stay")
+    reply("times clear"); ctx.eq(caption(ns.confirm.confirm), "Clear times"); ns.confirm.cancel:Click()
+    ns.Say = real
+end)
+
 ct.test("the door tells which wing the player is in", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local E, A, map = ns.Engine, ns.Adapter, 429
@@ -1287,7 +1336,7 @@ ct.test("the copy window follows the Theme tab, and the confirmation its text an
     end
     ctx.ok(ns.Themes().SetLook({ opacity = 0.3, textOpacity = 0.5, scale = 1.2 })); ctx.advance(1)
     ns.Report(); ctx.advance(0.5)
-    local title = find(UIParent, "Attune Endgame report"); ctx.ok(title, "the copy window")
+    local title = find(UIParent, "Attune Endgame debug report"); ctx.ok(title, "the copy window")
     local f = title:GetParent(); while f:GetParent() ~= UIParent do f = f:GetParent() end
     ctx.ok(math.abs(f:GetScale() - 1.2) < 0.01, "copy size " .. f:GetScale())
     ctx.ok(math.abs(f:GetRegions():GetAlpha() - 0.3) < 0.01, "copy background " .. f:GetRegions():GetAlpha())

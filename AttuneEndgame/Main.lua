@@ -36,7 +36,7 @@ end
 
 function ns.ReportText()
     local r = E.route
-    local out = { "Attune Endgame report", "version: " .. tostring(ns.Adapter.version(name)), "attune: " .. tostring(ns.Adapter.version("Attune")) .. ", " .. (E.problem or "readable"),
+    local out = { "Attune Endgame debug report", "version: " .. tostring(ns.Adapter.version(name)), "attune: " .. tostring(ns.Adapter.version("Attune")) .. ", " .. (E.problem or "readable"),
         "client: " .. table.concat({ tostringall(GetBuildInfo()) }, " ", 1, 2), "checkthat: " .. ns.CheckThat.Status(),
         "route: " .. (r and #r.stops .. " stops, first " .. (r.stops[1] and r.stops[1].key or "none") or "none") .. (E.failed and ", failed: " .. E.failed or ""),
         "waypoint: " .. ns.CheckThat.ENTRIES.waypoint() .. ", flight points: " .. ns.CheckThat.ENTRIES.flights() }
@@ -58,34 +58,41 @@ function ns.Report()
     local lib, why = ns.LTTProvider(17, "NewCopyWindow")
     if not lib then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
     ns.copy = ns.copy or assert(lib.NewCopyWindow(nil, ns.Dress { native = true, selectTitle = L["Select all"] }))
-    ns.copy.Show("diagnostics", L["Attune Endgame report"], ns.ReportText(), L["Press Ctrl+C to copy, then Escape."])
+    ns.copy.Show("diagnostics", L["Attune Endgame debug report"], ns.ReportText(), L["Press Ctrl+A to select everything, then Ctrl+C to copy."])
 end
 
-local function ask(title, summary, run)
+local function ask(title, summary, button, run)
     local lib = ns.LTTProvider(18, "NewConfirmation")
     if not lib then return end
     ns.confirm = ns.confirm or assert(lib.NewConfirmation(UIParent, ns.Dress {}))
-    ns.confirm.Open({ title = title, label = L["Clear"], summary = summary, confirmTitle = L["Clear"], confirm = run })
+    ns.confirm.Open({ title = title, label = L["Clear"], summary = summary, confirmTitle = button, confirm = run })
 end
 function ns.AskClear()
-    ask(L["Clear the recording?"], L["This removes the recorded events. Your settings and progress stay."], function() ns.LogClear(); ns.Say(L["Recording cleared."]) end)
+    ask(L["Clear the recording?"], L["This removes the recorded events. Your settings and progress stay."], L["Clear recording"], function() ns.LogClear(); ns.Say(L["Recording cleared."]) end)
 end
 local function askTimes()
-    ask(L["Clear the measured times?"], L["The addon goes back to its estimates and learns again from your next runs and rides."],
+    ask(L["Clear the measured times?"], L["The addon goes back to its estimates and learns again from your next runs and rides."], L["Clear times"],
         function() E.ForgetTimes(); ns.Say(L["Measured times cleared."]) end)
 end
 
 local function status()
     local r = E.route
     ns.Say(E.problem and L["Attune's data could not be read."] or r and L["%d stops · about %s of travel"]:format(#r.stops, ns.Words.Time(r.seconds)) or L["Finding the best route..."])
-    for _, e in ipairs(ns.Instances) do ns.Say(("goal.%s = %s  (%s)"):format(e.key, E.Enabled(e) and "on" or "off", ns.Words.Goal(e))) end
-    for key in pairs(ns.Settings.KEYS) do ns.Say(("%s = %s"):format(key, tostring(ns.Settings.Get(key)))) end
+    for _, line in ipairs(ns.Settings.Now()) do ns.Say(line) end
+    if ns.Debug() then ns.Say(L["Debug recording is on. Type /aeg log to see the report."]) end
 end
 
+local function show(key) ns.Say(("%s = %s"):format(key, tostring(ns.Settings.Get(key)))) end
+local function unknown() ns.Say(L["Unknown setting. Type /aeg get."]) end
 local function set(key, value)
+    if ns.Settings.Get(key) == nil then unknown(); return end
     local ok, why = ns.Settings.Set(key, value)
-    ns.Say(ok and ("%s = %s"):format(key, tostring(ns.Settings.Get(key))) or why)
+    if ok then show(key) else ns.Say(L["Wrong value. %s"]:format(why)) end
 end
+local function goal(key, value)
+    if ns.Settings.Get("goal." .. key) == nil then ns.Say(L["Unknown goal. Type /aeg help goals."]) else set("goal." .. key, value) end
+end
+local function list(rows) for _, c in ipairs(rows) do ns.Say(c[1] .. "  " .. c[2]) end end
 
 local run = {
     [""] = function() ns.UI.Toggle() end,
@@ -101,10 +108,14 @@ local run = {
     end,
     settings = function(rest) ns.OpenSettings(rest) end,
     status = status,
-    on = function(rest) set("goal." .. rest, "on") end,
-    off = function(rest) set("goal." .. rest, "off") end,
-    get = function(rest) local v = ns.Settings.Get(rest); ns.Say(v == nil and L["There is no setting named %s."]:format(rest) or ("%s = %s"):format(rest, tostring(v))) end,
-    set = function(rest) local key, value = rest:match("^(%S+)%s+(.+)$"); if key then set(key, value) else ns.Say("/aeg set <key> <value>") end end,
+    on = function(rest) goal(rest, "on") end,
+    off = function(rest) goal(rest, "off") end,
+    get = function(rest)
+        if rest == "" then for _, key in ipairs(ns.Settings.Keys()) do show(key) end
+        elseif ns.Settings.Get(rest) == nil then unknown()
+        else show(rest) end
+    end,
+    set = function(rest) set(rest:match("^(%S*)%s*(.*)$")) end,
     time = function(rest)
         local m = tonumber(rest)
         if not m or m < 0 then ns.Say("/aeg time <minutes>"); return end
@@ -120,11 +131,17 @@ local run = {
     demo = function() ns.UI.Demo() end,
     debug = function(rest)
         if rest ~= "on" and rest ~= "off" then ns.Say("/aeg debug on, /aeg debug off"); return end
-        ns.Debug(rest == "on"); ns.Log("debug log turned on"); ns.Say(rest == "on" and L["Recording is on."] or L["Recording is off."])
+        ns.Debug(rest == "on"); ns.Log("debug log turned on"); ns.Say(rest == "on" and L["Debug recording is on. Type /aeg log to see the report."] or L["Debug recording is off."])
     end,
     log = function(rest) if rest == "clear" then ns.AskClear() else ns.Report() end end,
     testsettings = function(rest) ns.TestSettings(rest == "on"); ns.Say(ns.db.global.before and L["Test settings are on."] or L["Test settings are off."]) end,
-    help = function() for _, c in ipairs(ns.Settings.COMMANDS) do ns.Say(c[1] .. "  " .. c[2]) end end,
+    help = function(rest)
+        list(ns.Settings.TOPICS[rest] or ns.Settings.COMMANDS)
+        if rest ~= "goals" then return end
+        local names = {}
+        for i, e in ipairs(ns.Instances) do names[i] = e.key .. " (" .. ns.Words.Goal(e) .. ")" end
+        ns.Say(L["Goals: %s."]:format(table.concat(names, ", ")))
+    end,
 }
 
 local function command(msg)

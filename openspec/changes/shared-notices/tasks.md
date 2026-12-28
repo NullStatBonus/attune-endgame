@@ -4,6 +4,7 @@
 - [x] Tested beside another LibThatThat addon, in both load orders
 - [x] Settings pages after the settings standard, and the old start look kept for older profiles
 - [x] Answer to "keep-item" for other addons
+- [x] Chat commands, replies, report and clear question after the commands standard
 - [ ] Published LibThatThat 1.0.21: commit and checksum
 - [ ] The owner approves the look
 - [ ] Checked in the game

@@ -1,4 +1,4 @@
--- Settings pages and the keys behind /aeg get and /aeg set.
+-- Settings pages, the keys behind /aeg get and /aeg set, and the list of commands.
 local name, ns = ...
 local L, E = ns.L, ns.Engine
 local S = {}
@@ -89,7 +89,7 @@ function S.Get(key)
 end
 function S.Set(key, value)
     local goal = key:match("^goal%.(%w+)$")
-    if goal and S.Get(key) == nil or not goal and not S.KEYS[key] then return false, L["There is no setting named %s."]:format(key) end
+    if goal and S.Get(key) == nil or not goal and not S.KEYS[key] then return false, L["Unknown setting. Type /aeg get."] end
     local k = goal and { nil, "bool" } or S.KEYS[key]
     if type(value) == "string" then
         local text = value:lower()
@@ -123,6 +123,15 @@ function S.Set(key, value)
     if goal then E.SetEnabled(goal, value) else home(key)[k[1]] = value; apply(k[3], key) end
     ns.Log("setting %s = %s", key, tostring(value))
     return true
+end
+
+-- Every key: the settings by name, then the goals in their own order.
+function S.Keys()
+    local keys = {}
+    for key in pairs(S.KEYS) do keys[#keys + 1] = key end
+    table.sort(keys)
+    for _, e in ipairs(ns.Instances) do keys[#keys + 1] = "goal." .. e.key end
+    return keys
 end
 
 local function scope() return ns.db:GetCurrentProfile() end
@@ -176,6 +185,7 @@ local function personaNow()
     if not who then return L["None chosen. A persona sets up your route for how you play."] end
     return ns.Personas.Kept() and who.name or L["%s, changed by you"]:format(who.name)
 end
+function S.Now() return { L["Persona: %s"]:format(personaNow()), goalsNow(), flightsNow() } end
 function S.Status() return personaNow() .. goalsNow() .. flightsNow() .. ns.db.profile.order .. (ns.db.char.pin or "") .. tostring(p().tracker) end
 -- A description that is asked for again each time the page draws.
 local function live(text)
@@ -189,14 +199,29 @@ end
 -- The names of LibThatThat's look settings, and the keys that hold them. Opacity and size are 0 to 1 there and percent here.
 local LOOK = { scale = "tracker.scale", opacity = "tracker.background-opacity", textOpacity = "tracker.text-opacity", iconOpacity = "tracker.icon-opacity", locked = "tracker.locked" }
 local MAP = { background = "tracker.background-opacity", text = "tracker.text-opacity", scale = "tracker.scale", locked = "tracker.locked" }
+-- The rows of the CLI tab and of /aeg help. The common ones have the same words and order in all addons of the author.
 S.COMMANDS = {
     { "/aeg", L["Open or close the route window."] }, { "/aeg next", L["Say the next stop in chat."] }, { "/aeg goals", L["Choose dungeons and raids."] },
-    { "/aeg done", L["See every finished step."] }, { "/aeg shop", L["See the items and gold your route needs."] }, { "/aeg intro", L["Choose a persona and see how the addon works."] }, { "/aeg on <goal>", L["Turn a goal on, such as brd. Use off to turn it off."] },
-    { "/aeg time <minutes>", L["Limit the travel time in minutes. 0 removes the limit."] },
-    { "/aeg times", L["See the dungeon and riding times measured on your own runs. Add clear to forget them."] }, { "/aeg settings <page>", L["Open settings."] },
-    { "/aeg status", L["Show your settings and route in chat."] }, { "/aeg get <key>", L["Read one setting."] }, { "/aeg set <key> <value>", L["Change one setting."] },
-    { "/aeg demo", L["Show a sample route for 15 seconds."] }, { "/aeg debug on", L["Record a problem. Use off to stop."] },
-    { "/aeg log", L["Open the report to copy."] }, { "/aeg log clear", L["Clear the recording."] }, { "/aeg testsettings on", L["For testers: use default settings for a while."] },
+    { "/aeg settings <page>", L["Open a settings page."] }, { "/aeg status", L["Show the current state."] },
+    { "/aeg get <key>", L["Read one setting, or list them all."] }, { "/aeg set <key> <value>", L["Change a setting."] },
+    { "/aeg demo", L["Show a sample route for 15 seconds."] }, { "/aeg debug <on/off>", L["Start or stop recording."] },
+    { "/aeg log", L["Open the debug report."] }, { "/aeg log clear", L["Ask to clear the recording."] },
+    { "/aeg testsettings <on/off>", L["Use default settings for a test."] }, { "/aeg help", L["List the commands."] },
+    { "/aeg help goals", L["Turn goals on or off and see finished steps."] },
+    { "/aeg help route", L["Limit the travel, and see items and measured times."] },
+}
+-- The other commands, by topic.
+S.TOPICS = {
+    goals = {
+        { "/aeg on <goal>", L["Turn a goal on, such as /aeg on brd."] }, { "/aeg off <goal>", L["Turn a goal off, such as /aeg off brd."] },
+        { "/aeg done", L["See every finished step."] },
+    },
+    route = {
+        { "/aeg time <minutes>", L["Limit the travel time, such as /aeg time 120."] }, { "/aeg time 0", L["Remove the limit."] },
+        { "/aeg shop", L["See the items and gold your route needs."] },
+        { "/aeg times", L["See the dungeon and riding times of your own runs."] }, { "/aeg times clear", L["Ask to clear the measured times."] },
+        { "/aeg intro", L["Choose a persona and see how the addon works."] },
+    },
 }
 
 -- Whether the library has the two tabs that all addons share.
@@ -312,11 +337,14 @@ local function pages(l)
             { heading = L["Commands"] },
             { description = L["Enter commands in chat. Replace text in angle brackets with your own value."] },
             { create = function(parent) return assert(l.NewCommandList(parent, S.COMMANDS)) end },
+            { heading = L["Find the right command"] },
+            { description = L["Use topic help for more options and examples."] },
         } })),
     } }))
     return out
 end
 
+local PAGES = { "home", "navigation", "appearance", "advanced", "profiles", "about" }
 function ns.OpenSettings(page)
     if not ns.window then
         local l, why = ns.LTTProvider(17, "NewSettingsWindow", "NewFormPage", "NewTabbedPage", "NewAbout", "NewCommandList")
@@ -327,8 +355,9 @@ function ns.OpenSettings(page)
         if launch then S.launcher = launch.NewSettingsLauncher(ns.window, { app = name, title = L["Attune Endgame"], action = L["Open settings"], open = ns.OpenSettings }) end
     end
     page = page and page ~= "" and page:lower() or "home"
+    if not ns.window.HasPage(page) then ns.Say(L["Unknown page. Pages: %s."]:format(table.concat(PAGES, ", "))); return end
     -- Only on opening: a window that changes size under the slider that sets it would run away from the mouse.
     if not ns.window.frame:IsShown() then ns.UI.Scale("settings", ns.window); ns.UI.Settle("settings", ns.window) end
-    ns.window.Open(ns.window.HasPage(page) and page or "home")
+    ns.window.Open(page)
     ns.UI.Look()
 end
