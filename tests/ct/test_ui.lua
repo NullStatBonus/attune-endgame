@@ -1165,6 +1165,43 @@ ct.test("a seller waits from the login until the first route, and not below the 
     ctx.ok(ns.Resting(), "below the start level"); ctx.eq(ask(), nil, "no answer")
 end)
 
+ct.test("names that the game hides in a dungeon are unknown, not an error", { failOnError = true }, function(ctx)
+    local npcName = ctx.ns.Adapter.npcName -- the real one; the stage replaces it
+    local ns, world = stage(ctx)
+    local E, A = ns.Engine, ns.Adapter
+    local hidden, name, guid = false, UnitName, UnitGUID
+    UnitName = function(unit, ...) if hidden and unit ~= "player" then return secretwrap("Someone") end; return name(unit, ...) end
+    UnitGUID = function(unit, ...) if hidden and unit ~= "player" then return secretwrap("Creature-0-0-0-0-1-0") end; return guid(unit, ...) end
+    hidden = true
+    ctx.ok(issecretvalue(UnitName("npc")), "hidden")
+    ctx.eq(A.talkingTo(), nil, "unknown"); ctx.ok(#A.attuneKeys() > 0, "the player's own name stays known")
+    -- At the end of the walk, where the name of the person is compared.
+    local stop = E.route.stops[1]
+    world.at = stop.place.at
+    for _, event in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW", "BANKFRAME_OPENED" }) do
+        E.trip = { key = stop.key, now = 1, since = 0, steps = stop.steps, legs = { { kind = "walk", name = stop.place.name, at = stop.place.at, secs = 60 } } }
+        E.events[event](event)
+        ctx.ok(not E.trip.met, event .. " proves nothing without a name")
+    end
+    -- A name in a tooltip, and a message of another addon.
+    local tip = C_TooltipInfo and C_TooltipInfo.GetHyperlink
+    if tip then
+        C_TooltipInfo.GetHyperlink = function() return { lines = { { leftText = secretwrap("Boss") } } } end
+        ctx.eq(npcName(987654), nil, "a hidden name")
+        C_TooltipInfo.GetHyperlink = function() return { lines = { { leftText = "Boss" } } } end
+        ctx.eq(npcName(987654), "Boss", "asked again, not kept as unknown")
+        C_TooltipInfo.GetHyperlink = tip
+    end
+    -- In the game a hidden text is still a string by its type. The simulated one is a table, which would hide the error.
+    setfenv(ns.Party.Heard, setmetatable({ type = function(v) return issecretvalue(v) and "string" or type(v) end }, { __index = _G }))
+    ns.Party.Heard("CHAT_MSG_ADDON", "AttuneEndgame", "1:brd", "PARTY", secretwrap("Someone"))
+    ns.Party.Heard("CHAT_MSG_ADDON", "AttuneEndgame", secretwrap("1:brd"), "PARTY", "Someone")
+    ns.Party.Heard("CHAT_MSG_ADDON", secretwrap("AttuneEndgame"), "1:brd", "PARTY", "Someone")
+    ctx.eq(next(ns.Party.others), nil, "nobody is noted")
+    ns.Party.Heard("CHAT_MSG_ADDON", "AttuneEndgame", "1:brd", "PARTY", "Someone"); ctx.ok(ns.Party.others.Someone, "an open message counts")
+    UnitName, UnitGUID = name, guid
+end)
+
 ct.test("every settings page has a line of help and its heading in the sidebar", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local function texts(frame, out)
