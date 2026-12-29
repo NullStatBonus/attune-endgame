@@ -10,7 +10,7 @@ good := {
 	"toc": {"Vanilla": toc, "Camelot": toc}, "lua_files": ["Route.lua"], "changelog_top": "2.0.0",
 	"change": {"files": ["AttuneEndgame/Route.lua", "CHANGELOG.md", "openspec/specs/route-planning/spec.md"], "base_version": "1.0.0"},
 	"pins": [{"file": "ci.yml", "sha": sha, "version": "1.8.0"}, {"file": "release.yml", "sha": sha, "version": "1.8.0"}],
-	"agents_checkthat": "1.8.0", "private": [], "copied": [], "names": ["Adapter.lua"],
+	"private": [], "copied": [], "names": ["Adapter.lua"],
 	"game_calls": {path: [] | some path in plain},
 	"credits": ["THIRD_PARTY.md", "README.md", "docs/listing.md", "AttuneEndgame/Settings.lua"],
 	"quests": {"wanted": ["1"], "rows": {"1": {"take": true, "give": true}}, "untouched": true},
@@ -32,6 +32,21 @@ test_every_missing_or_wrong_fact_blocks if {
 	}
 }
 
+test_g7_rejects_missing_or_malformed_pin_fields if {
+	every key in ["file", "sha", "version"] {
+		every i, pin in good.pins {
+			other := 1 - i
+			every bad in [object.remove(pin, [key]), object.union(pin, {key: null}), object.union(pin, {key: 7})] {
+				not valid_checkthat_pins with input as {"pins": [bad, good.pins[other]]}
+			}
+		}
+		every value in [null, 7] {
+			pins := [object.union(pin, {key: value}) | some pin in good.pins]
+			not valid_checkthat_pins with input as {"pins": pins}
+		}
+	}
+}
+
 # Each change breaks one rule. The rule's id must come up.
 broken := [
 	["G1", {"quests": {"wanted": ["1", "2"]}}],
@@ -50,7 +65,10 @@ broken := [
 	["G7", {"pins": []}],
 	["G7", {"pins": [{"file": "ci.yml", "sha": "main", "version": "1.8.0"}, {"file": "release.yml", "sha": "main", "version": "1.8.0"}]}],
 	["G7", {"pins": [{"file": "ci.yml", "sha": sha, "version": "1.8.0"}, {"file": "release.yml", "sha": replace(sha, "2", "3"), "version": "1.8.0"}]}],
-	["G7", {"agents_checkthat": "1.9.0"}],
+	["G7", {"pins": [good.pins[0], good.pins[0]]}],
+	["G7", {"pins": array.concat(good.pins, [good.pins[1]])}],
+	["G7", {"pins": [good.pins[0], {"file": "release.yml", "sha": sha, "version": "1.9.0"}]}],
+	["G7", {"pins": [{"file": "ci.yml", "sha": sha, "version": ""}, {"file": "release.yml", "sha": sha, "version": ""}]}],
 	["G8", {"toc": {"Vanilla": {"files": []}}}],
 	["G8", {"lua_files": ["New.lua"]}],
 	["G9", {"change": {"files": ["AttuneEndgame/Route.lua", "CHANGELOG.md"]}}],

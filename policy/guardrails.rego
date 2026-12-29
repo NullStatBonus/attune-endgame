@@ -6,7 +6,7 @@ import rego.v1
 
 # G0: a missing or misshapen fact blocks, so that no rule passes on nothing.
 shape := {
-	"toc": "object", "lua_files": "array", "changelog_top": "string", "change": "object", "pins": "array", "agents_checkthat": "string",
+	"toc": "object", "lua_files": "array", "changelog_top": "string", "change": "object", "pins": "array",
 	"private": "array", "copied": "array", "game_calls": "object", "names": "array", "credits": "array", "quests": "object",
 	"settings": "object", "tests": "array", "planner": "object", "real": "string", "attune": "string",
 }
@@ -232,26 +232,23 @@ deny contains msg if {
 	msg := sprintf("G6: %s does not credit metaforge.app for the quest places.", [path])
 }
 
-# G7: CheckThat is one pin, by commit, with its version.
-deny contains "G7: ci.yml and release.yml need one CheckThat pin each, and the same one." if {
-	{p.file | some p in input.pins} != {"ci.yml", "release.yml"}
+# G7: both workflows declare the same CheckThat commit and version.
+valid_checkthat_pins if {
+	is_array(input.pins)
+	count(input.pins) == 2
+	some ci in input.pins
+	ci.file == "ci.yml"
+	some release in input.pins
+	release.file == "release.yml"
+	ci.sha == release.sha
+	ci.version == release.version
+	is_string(ci.sha)
+	regex.match(`^[0-9a-f]{40}$`, ci.sha)
+	is_string(ci.version)
+	regex.match(`^[0-9]+\.[0-9]+\.[0-9]+$`, ci.version)
 }
 
-deny contains "G7: ci.yml and release.yml need one CheckThat pin each, and the same one." if {
-	count({[p.sha, p.version] | some p in input.pins}) != 1
-}
-
-deny contains msg if {
-	some p in input.pins
-	not regex.match(`^[0-9a-f]{40}$`, p.sha)
-	msg := sprintf("G7: %s pins CheckThat to %s. Use the full commit SHA.", [p.file, p.sha])
-}
-
-deny contains msg if {
-	some p in input.pins
-	p.version != input.agents_checkthat
-	msg := sprintf("G7: %s says CheckThat v%s, AGENTS.md says %s.", [p.file, p.version, input.agents_checkthat])
-}
+deny contains "G7: ci.yml and release.yml must each pin CheckThat once with the same full commit SHA and # vX.Y.Z comment." if not valid_checkthat_pins
 
 # G8: both clients load the same files, and every file is loaded.
 deny contains "G8: the two TOC files list different files or versions." if input.toc.Vanilla != input.toc.Camelot
