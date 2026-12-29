@@ -32,7 +32,7 @@ flowchart LR
     B --> Y["<b>B is suggested</b><br/>saves a whole run<br/>for 1 hour of travel"]
 ```
 
-- The wings of Dire Maul and the two sides of Stratholme count as runs of their own.
+- The wings of Dire Maul, the two sides of Stratholme, and Lower and Upper Blackrock Spire count as runs of their own.
 - Without the Crescent Key, Dire Maul East comes before the other wings: the key drops there.
 - The suggestion is the best route found, not a promise that no better one exists.
 

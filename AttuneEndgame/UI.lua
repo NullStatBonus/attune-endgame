@@ -20,7 +20,8 @@ local function amber(text) return "|cffffb347" .. text .. "|r" end
 local function green(text) return "|cff7fd48b" .. text .. "|r" end
 local function blue(text) return "|cff8fc4ee" .. text .. "|r" end
 local function link(text) return "|cff8fc7e8" .. text .. "|r" end
-local function dim(text) return "|cff808080" .. text .. "|r" end
+local function over(color, text) return color .. text:gsub("|r", "|r" .. color) .. "|r" end -- names inside keep their own color
+local function dim(text) return over("|cff808080", text) end
 -- LibThatThat dims its own text in a window. These lines are the addon's own.
 local own = setmetatable({}, { __mode = "k" })
 function U.Own(s)
@@ -167,7 +168,7 @@ local function finish(rows, tab)
             if head and not row.expand then row.indent = row.indent or tab and 30 or 12 end
             if row.glyph then
                 row.title = ("|T%s:18:18|t  "):format(row.glyph) .. row.title
-                row.detail = row.detail and BLANK .. row.detail
+                row.detail = row.detail and BLANK .. row.detail:gsub("\n", "\n" .. BLANK)
             end
         end
         if row.separator or not (head and folds and folds[head.id]) then
@@ -257,7 +258,9 @@ function U.Tracker()
     h.title = label(h, "GameFontNormal", 1, 0.82, 0)
     h.where = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     h.whom = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
+    h.how = label(h, "GameFontHighlightSmall", 1, 1, 1)
     h.now = label(h, "GameFontHighlightLarge", 1, 1, 1)
+    h.tick = assert(l.NewControl(h, { kind = "button", title = L["Done"], tip = L["Go on to the next step"], width = 60, minWidth = 24, run = function() if U.ticking then E.Mark(U.ticking, true) end end }))
     h.after = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     -- The current step stands on a gold band, between the one just done and the one after it.
     h.band = h:CreateTexture(nil, "ARTWORK"); h.band:SetColorTexture(1, 0.82, 0, 0.16)
@@ -431,13 +434,17 @@ end
 local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
 -- What the tracker says about the current stop. The way there ends at the stop. Once there, its tasks take the place of the way.
 local function trail(route, stop, next, goal)
-    local lines, _, at, walk = W.Lines(stop, true)
+    local lines, _, at, walk, of = W.Lines(stop, true)
     local now, inside = lines[at], stop.place.instance
     local here, own = at > walk, goal == nil or goal.entry == inside or inside ~= nil and goal.entry == inside.of
     local last = here and #lines or walk
-    local more, title, quest = last - at - 1, W.Title(stop, true)
-    local o = { now = now, coming = at < last and lines[at + 1] or nil, title = not here and title or nil }
-    if at > 1 then o.was = at == 2 and L["1 step done"] or L["%d steps done"]:format(at - 1) end
+    local title, quest = W.Title(stop, true)
+    local more, did, coming = -1, at - 1, nil
+    for j = at + 1, last do
+        if of[j] and of[j].finished then did = did + 1 else more = more + 1; coming = coming or lines[j] end
+    end
+    local o = { now = now, coming = coming, title = not here and title or nil }
+    if did > 0 then o.was = did == 1 and L["1 step done"] or L["%d steps done"]:format(did) end
     if more > 0 then o.rest = more == 1 and L["1 more step"] or L["%d more steps"]:format(more) end
     if not here then
         o.where = L["%s · %s away"]:format(W.Where(stop), W.Time(stop.travel))
@@ -446,6 +453,19 @@ local function trail(route, stop, next, goal)
     else -- the dungeon is only named when it is not the goal at the top
         o.where = not own and W.Run(stop) and L["%s · %s"]:format(stop.place.name, W.Run(stop)) or not own and stop.place.name or W.Run(stop)
     end
+    -- Where inside the zone or dungeon, and the quest it is for.
+    local step = here and of[at]
+    if step then
+        local spot = inside and W.Spot(step) -- outside the waypoint shows it
+        if spot then o.where = o.where and L["%s · %s"]:format(o.where, spot) or spot end
+        if not inside and W.About(step).at then o.where = W.At(step) end
+        o.whom = not step.goods and not step.tool and W.Whose(step) or nil
+        if not o.whom and not inside and ns.Chains.QUEST[step.type] and W.Name(stop) then o.whom = L["Talk to %s"]:format(W.Tint("{" .. W.Name(stop) .. "}")) end
+        o.how = W.How(step)
+        o.close = spot or o.whom ~= nil or o.how ~= nil -- said right below the step
+        o.tick = not U.demo and step.part and (step.loose or step.nth < step.parts) and step or nil
+    end
+    if not here and of[at] and of[at].way and not U.demo then o.tick = of[at] end
     -- "Buy 2 of it" would not say that it can be crafted too.
     if here and now and #stop.steps == 1 and stop.steps[1].goods == "craft" then o.now = title end
     -- On a flight of the player's own choice the way starts where it lands. A plan from another place says nothing about it.
@@ -457,7 +477,7 @@ local function trail(route, stop, next, goal)
     end
     -- The goal at the top is not named again.
     local name = goal and W.Goal(goal.entry)
-    if quest then o.whom = L["For %s"]:format(quest) end
+    if quest and not o.whom then o.whom = L["For %s"]:format(quest) end
     if W.Goals(stop) ~= name and W.For(stop) then o.whom = (o.whom and o.whom .. "\n" or "") .. W.For(stop) end
     if next and name and next.place.instance and next.place.name == name then o.after = next.place.instance.kind == "raid" and L["Then: enter the raid"] or L["Then: enter the dungeon"]
     elseif next then
@@ -507,6 +527,7 @@ function U.DrawTracker()
     for _, s in ipairs(h.dots) do s:Hide() end
     for _, s in ipairs(h.links) do s:Hide() end
     h.clear.frame:SetShown(goal ~= nil and first)
+    h.how:Hide(); h.tick.frame:Hide(); U.ticking = o and o.tick
     h.close:SetShown(not U.moving)
 
     -- At the top: the goal in its color, how far it is, and what it still needs.
@@ -562,14 +583,16 @@ function U.DrawTracker()
             put(h.now, o.now, 30, 0)
             h.band:ClearAllPoints(); h.band:SetPoint("TOPLEFT", 24, top + 5); h.band:SetSize(270, top - y + 10); h.band:Show()
             y = y - 11
+            if o.close then put(h.where, o.where, 30); put(h.how, o.how, 30); put(h.whom, o.whom, 30, 7) end
+            if o.tick then h.tick.frame:ClearAllPoints(); h.tick.frame:SetPoint("TOPLEFT", 30, y); h.tick.frame:Show(); y = y - 34 end
         end
         if o.coming then dot("later", h.next); put(h.next, o.coming, 30, 5) end
         if o.rest then dot("later", h.rest); put(h.rest, o.rest, 30, 5) end
         if o.title then dot("stop", h.title); put(h.title, o.title, 30) end
         local inset = o.title and 30 or 10
-        put(h.where, o.where, inset)
+        if not o.close then put(h.where, o.where, inset) end
         if not o.own then put(h.ready, o.ready, inset) end
-        put(h.whom, o.whom, inset)
+        if not o.close then put(h.whom, o.whom, inset) end
         y = y - 3
         put(h.after, o.after, 10)
     else
@@ -581,7 +604,7 @@ function U.DrawTracker()
     for _, b in ipairs(h.placing) do b.frame:SetShown(U.moving == true) end
     h:SetHeight((waiting and 110 or -y + 6) + (U.moving and 32 or 0))
     U.Look()
-    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.how, h.ready, h.whom, h.after, h.note }) do s:SetAlpha(t.text / 100) end
     for _, list in ipairs({ { h.bar, h.divider }, h.dots, h.links }) do for _, s in ipairs(list) do s:SetAlpha(t.icon / 100) end end
     if not U.dragged then place() end
     h:Show()
@@ -618,7 +641,7 @@ local function nextDungeon()
     local inside = ns.Adapter.instance()
     if inside then
         local e = stop.place.instance
-        if e and e.map == inside and not (e.of and E.Wing() and E.Wing() ~= e) then
+        if e and e.map == inside and not (E.Wing() and E.Wing() ~= e) then
             -- Nobody saw the door: only the dungeon is known, not the wing.
             return L["Dungeon now"], L["%s. The next one is chosen when you leave."]:format(e.of and not E.Wing() and W.Goal(e.of) or stop.place.name)
         end
@@ -703,11 +726,16 @@ local function routeRows()
             trailing = (i == 1 and L["%s away"] or L["then %s travel"]):format(W.Time(stop.travel)),
             expand = { title = L["Show the steps"], expanded = open == i } }
         if open == i then
-            local lines, for_, at = W.Lines(stop)
+            local lines, for_, at, _, of = W.Lines(stop)
             for j, line in ipairs(lines) do
                 local text = ("%d.%d  %s"):format(i, j, line)
-                if i == 1 and not U.demo then text = j < at and TICK .. dim(text) or j == at and gold(text) or text end
-                rows[#rows + 1] = { id = ("s%d.%d"):format(i, j), title = text, detail = for_[j], indent = 22 }
+                local step = of[j]
+                if i == 1 and not U.demo then text = (j < at or step and step.finished) and TICK .. dim(text) or j == at and gold(text) or text end
+                local detail = of[j] and W.Detail(of[j])
+                detail = detail and dim(detail)
+                local ticks = i == 1 and not U.demo and step and (step.way ~= nil or step.part and (step.finished or step.loose or step.nth < step.parts))
+                rows[#rows + 1] = { id = (ticks and "tick:" or "") .. ("s%d.%d"):format(i, j), title = text, trailing = ticks and link(step.finished and L["Not done"] or L["Done"]) or nil, detail = detail and for_[j] and L["%s · %s"]:format(detail, for_[j]) or detail or for_[j], indent = 22,
+                    tip = of[j] and W.Tip(of[j], line) or nil }
             end
             for _, s in ipairs(U.demo and {} or stop.steps) do
                 if s.type == "Earn" then rows[#rows + 1] = { id = "unearn:" .. s.where, title = dim(L["You added this stop"]), trailing = link(L["Take it off my route"]), indent = 22 } end
@@ -812,7 +840,12 @@ local function sheetRows()
             local have = W.Have(n)
             if have and n.step.goods then have = (A.inBags(n.step.ref) or 0) >= n.step.count end
             local row = { id = id .. i, glyph = U.Glyph(n.step), title = W.Step(n.step), detail = n.step.place and W.Place(n.step) or n.step.where,
+                tip = W.Tip(n.step, W.Step(n.step)),
                 trailing = have and L["Done"] or n.stop and L["stop %d"]:format(n.stop) or chosen.number and amber(L["Not on the route"]) or absent(chosen) }
+            if n.step.kit then
+                row.title, row.detail, row.tip = W.Carry(n), W.Source(n) and dim(W.Source(n)), W.Tip(n.step, W.Carry(n))
+                row.trailing = have and L["Done"] or n.bank > 0 and amber(L["In your bank"]) or not n.soft and amber(L["Missing"]) or nil
+            elseif n.from then row.detail = dim(W.Source(n)) end
             if have then got[#got + 1] = row
             else
                 if not headed then headed = true; head(id, title) end
@@ -837,8 +870,16 @@ local function sheetRows()
     need("l", after, L["Starts after this run: go there first, or come back later"])
     need("n", never, L["Not on your route: this run goes without it"])
     need("b", sheet.bring, L["Bring"])
+    need("d", sheet.later, L["Collect after you accept the quest"])
+    need("g", sheet.given, L["The quests give you"])
     if #sheet.run > 0 then head("h2", L["Inside"]) end
-    for i, s in ipairs(sheet.run) do rows[#rows + 1] = { id = "r" .. i, glyph = U.Glyph(s), title = W.Step(s) } end
+    local single = {}
+    for _, s in ipairs(sheet.run) do for _, p in ipairs(W.Parts(s)) do single[#single + 1] = p end end
+    for i, s in ipairs(single) do
+        local title, hint = W.Do(s), W.Hint(s)
+        if hint then title = L["%s. %s"]:format(title, hint) end
+        rows[#rows + 1] = { id = "r" .. i, glyph = U.Glyph(s), title = title, detail = W.Detail(s) and dim(W.Detail(s)), tip = W.Tip(s, title), trailing = s.finished and L["Done"] or nil }
+    end
     local want, heard, others = ns.Party.Count((chosen.place.instance.of or chosen.place.instance).key)
     if others > 0 and profile().party then
         head("h3", L["Your party"])
@@ -913,7 +954,7 @@ local function doneRows()
     for _, goal in ipairs(E.goals) do
         local all, list, seen = 0, {}, {}
         for _, s in ipairs(goal.order) do
-            if s.type ~= "Spacer" and s.type ~= "End" and s.type ~= "Level" and not seen[s.same] then
+            if s.type ~= "Spacer" and s.type ~= "End" and s.type ~= "Level" and not s.tool and not seen[s.same] then
                 seen[s.same] = true; all = all + 1
                 if E.done[s.id] then
                     list[#list + 1] = s
@@ -1083,6 +1124,12 @@ local function pick(id)
     id = tostring(id)
     if id:match("^back:") then U.snoozed = nil; E.Wake(id:sub(6)); return end
     if id:match("^next:") then U.choices, U.open = nil, nil; E.Lead(id:sub(6)); U.window.Refresh(); return end
+    local line = tonumber(id:match("^tick:s1%.(%d+)$"))
+    if line then
+        local step = select(5, W.Lines(U.Route().stops[1]))[line]
+        if step and (step.part or step.way) then E.Mark(step, not step.finished) end
+        return
+    end
     local what, faction = id:match("^(%a+):(%d+)$")
     if what == "helps" then U.helps = U.helps ~= faction and faction or nil; U.window.Refresh(); return end
     if what == "earn" or what == "unearn" then U.helps, U.open = nil, nil; E.Earn(tonumber(faction), what == "earn"); return end

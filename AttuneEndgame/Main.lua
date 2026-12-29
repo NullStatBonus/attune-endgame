@@ -128,6 +128,7 @@ local run = {
         if #lines == 0 then ns.Say(L["No times measured yet. The addon learns them from your dungeon runs and rides."]) end
         for _, line in ipairs(lines) do ns.Say(line) end
     end,
+    macro = function() ns.Target.Create() end,
     demo = function() ns.UI.Demo() end,
     debug = function(rest)
         if rest ~= "on" and rest ~= "off" then ns.Say("/aeg debug on, /aeg debug off"); return end

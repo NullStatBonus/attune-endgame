@@ -80,7 +80,10 @@ local places, index = { { at = start } }, {}
 for _, it in ipairs(deeds) do if not index[it.place] then places[#places + 1] = { at = it.at, dungeon = it.dungeon, key = it.place }; index[it.place] = #places end; it.p = index[it.place] - 1 end
 local P = #places
 local far = ffi.new("double[?]", P * P)
-for a = 0, P - 1 do for b = 0, P - 1 do if a ~= b then far[a * P + b] = (W.travel.Cost(places[a + 1].at, places[b + 1].at, W.travel.State())) + (places[b + 1].dungeon and 0 or 0) end end end
+local twins = W.R.Twins() -- the two halves of Blackrock Spire share a door: going straight from one to the other has a price of its own (#116)
+for a = 0, P - 1 do for b = 0, P - 1 do if a ~= b then
+    far[a * P + b] = (W.travel.Cost(places[a + 1].at, places[b + 1].at, W.travel.State())) + (twins[places[a + 1].key] == places[b + 1].key and W.R.WAIT or 0)
+end end end
 local place, change, quick, hand, inst = ffi.new("int[?]", N + 2), ffi.new("int[?]", N + 2), ffi.new("int[?]", N + 2), ffi.new("int[?]", N + 2), ffi.new("int[?]", P)
 local H = 0
 for i, it in ipairs(deeds) do place[i], change[i], quick[i], hand[i] = it.p, it.load, it.quick, it.hand; H = H + it.hand end

@@ -232,6 +232,161 @@ ct.test("the checklist skips ways not taken and finds quests that goals share", 
     ctx.eq(p.done, 1); ctx.eq(p.all, 2)
 end)
 
+-- One run of Blackrock Depths with steps of our own: { type, item, creature or quest, more }.
+local function brdRun(ns, list)
+    local brd
+    for _, e in ipairs(ns.Instances) do if e.key == "brd" then brd = e end end
+    local inside = { key = "in:brd", at = brd.at, instance = brd, name = "Blackrock Depths" }
+    local goal, stop = { key = "brd", entry = brd, class = 2, steps = {}, order = {} }, { number = 1, key = "in:brd", place = inside, steps = {}, ids = {}, goals = { brd = true }, goalCount = 1, serves = {}, travel = 60, road = 60, work = 1, legs = {}, peak = 0, net = 0 }
+    for i, s in ipairs(list) do
+        local step = { id = "x" .. i, type = s[1], ref = s[2], count = s[3] or 1, needs = {}, text = "", same = s[1] .. ":" .. s[2] .. ":", place = inside }
+        goal.steps[step.id], goal.order[i], stop.steps[i], stop.ids[i] = step, step, step, step.id
+    end
+    ns.Engine.active, ns.Engine.done, ns.Engine.goals, ns.Engine.next, ns.Engine.trip = { goal }, {}, { goal }, nil, nil
+    ns.Engine.route = { stops = { stop }, blocked = {}, seconds = 60, hidden = 0 }
+    ns.Words.at = "in:brd"
+    return stop
+end
+
+ct.test("a step says whom, where, how and for which quest", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local W, U = ns.Words, ns.UI
+    local held, bags, bank = { [4024] = true }, {}, {}
+    ns.Adapter.onQuest = function(id) return held[id] == true end
+    ns.Adapter.inBags = function(id) return bags[id] or 0 end
+    ns.Adapter.itemCount = function(id) return (bags[id] or 0) + (bank[id] or 0) end
+    local stop = brdRun(ns, { { "Item", 11230 }, { "Item", 11129, 10 }, { "Pick Up", 4201 }, { "Turn In", 4241 } })
+    bags[11231] = 1
+    local lines, _, at, _, of = W.Lines(stop)
+    ctx.eq(bare(lines[1]), "Kill Bael'Gar"); ctx.eq(at, 1); ctx.eq(of[1].nth, 1); ctx.eq(of[1].id, stop.steps[1].id)
+    ctx.eq(bare(lines[2]), "Use the Altered Black Dragonflight Molt on Bael'Gar's body")
+    ctx.ok(bare(W.Detail(of[1])):find("The western end of the Dark Iron Highway · Boss: see the dungeon map · For Quest 4024", 1, true), W.Detail(of[1]))
+    ctx.ok(lines[3]:find("(0 of 10)", 1, true), lines[3])
+    ctx.eq(lines[4], "Accept Quest 4201. This quest takes 2 visits")
+    ctx.eq(bare(lines[5]), "Kill High Interrogator Gerstahn"); ctx.ok(lines[6]:find("Hand in Quest 4241", 1, true), lines[6])
+    ctx.ok(W.Tip(of[1], "x"):find("Quest 4024: ", 1, true), "the whole quest in the tooltip")
+    U.Refresh()
+    ctx.eq(U.hud.now:GetText(), lines[1])
+    ctx.ok(U.hud.where:GetText():find("The western end of the Dark Iron Highway", 1, true), U.hud.where:GetText())
+    ctx.eq(U.hud.whom:GetText(), "For Quest 4024")
+    -- One action at a time: the button, a boss that falls, and an item in the bags each bring the next one.
+    ctx.ok(U.hud.tick.frame:IsShown(), "a kill can be ticked"); U.hud.tick.buttons[1]:Click(); ctx.advance(0.1)
+    ctx.eq(select(3, W.Lines(stop)), 2); ctx.eq(bare(U.hud.now:GetText()), bare(lines[2]))
+    ctx.ok(not U.hud.tick.frame:IsShown(), "the last action ends with the step itself")
+    ns.Engine.Mark(W.Parts(stop.steps[1])[1], false); ctx.eq(select(3, W.Lines(stop)), 1)
+    ns.Engine.events.ENCOUNTER_END(nil, 235, "x", 1, 5, 1); ctx.eq(W.Parts(stop.steps[1])[1].finished, false, "taken back by hand stays so")
+    ns.db.char.parts = nil; ctx.eq(W.Parts(stop.steps[1])[1].finished, true)
+    ns.Engine.events.ENCOUNTER_END(nil, 227, "x", 1, 5, 1); ctx.eq(W.Parts(stop.steps[4])[1].finished, false, "dead, but her key is not looted")
+    bags[11140] = 1; ctx.eq(W.Parts(stop.steps[4])[1].finished, true, "the key is in the bags")
+    -- Given up: a new start begins with the first action.
+    ns.Engine.Mark(W.Parts(stop.steps[1])[1], true); ns.Engine.events.QUEST_REMOVED(nil, 4024); ctx.eq(next(ns.db.char.parts), nil)
+    -- Lost: every window says so, and the dungeon is not ready.
+    bags[11231] = nil
+    stop = brdRun(ns, { { "Item", 11230 }, { "Pick Up", 4201 } })
+    ctx.ok(W.Lines(stop, true)[2]:find("You need Item 11231, and it is not in your bags or your bank", 1, true), W.Lines(stop, true)[2])
+    ctx.eq(select(2, W.Ready(ns.Engine.route, stop)), false)
+    -- In the bank: named as such on the checklist.
+    bank[11231] = 1
+    ctx.eq(W.Without(stop.steps[1]), nil)
+    U.Open("sheet"); U.window.Refresh()
+    local sheet = shown(U.lists.sheet.items)
+    ctx.ok(sheet:find("Take Item 11231 from your bank", 1, true), sheet)
+    ctx.ok(sheet:find("Kill Bael'Gar", 1, true), sheet)
+end)
+
+-- One stop outside with steps of our own, and a trip that is on its last walk.
+local function outside(ns, place, list)
+    local at = ns.Travel.ToWorld(place[1], place[2] / 100, place[3] / 100)
+    local spot = { key = place.key, at = at, map = place[1], name = place.name }
+    local stop = { number = 1, key = place.key, place = spot, steps = {}, ids = {}, goals = { brd = true }, goalCount = 1, serves = {}, travel = 600, road = 600, work = 1, peak = 0, net = 0,
+        legs = { { kind = "walk", at = at, secs = 600, name = place.name } } }
+    for i, s in ipairs(list) do stop.steps[i] = { id = "o" .. i, type = s[1], ref = s[2], count = 1, needs = {}, text = "", same = s[1] .. ":" .. s[2] .. ":", place = spot }; stop.ids[i] = "o" .. i end
+    ns.Engine.done, ns.Engine.trip, ns.Engine.aimed = {}, nil, nil
+    ns.Engine.route = { stops = { stop }, blocked = {}, seconds = 600, hidden = 0 }
+    return stop
+end
+
+ct.test("each action outside has its own waypoint", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local E, set = ns.Engine, nil
+    ns.Nav.Set = function(_, t) set = t; return { kind = "native" } end
+    outside(ns, { 1447, 64, 20, key = "do:86746" }, { { "Work", 86746 } })
+    world.at = ns.Travel.ToWorld(1447, 0.4, 0.5); E.last = world.at
+    local stop = E.route.stops[1]
+    E.trip = { key = stop.key, legs = stop.legs, now = 1, since = 0, steps = stop.steps }
+    E.Aim()
+    ctx.ok(set and math.abs(set[4] - 0.66) < 0.002 and math.abs(set[5] - 0.165) < 0.002, set and set[4] .. " " .. set[5] or "none")
+    E.Mark(ns.Words.Parts(E.route.stops[1].steps[1])[1], true); ctx.advance(0.1)
+    ctx.ok(math.abs(set[4] - 0.62) < 0.002 and math.abs(set[5] - 0.25) < 0.002, set[4] .. " " .. set[5])
+end)
+
+ct.test("a door that is hard to find has its way shown point by point", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local E, W, T, set = ns.Engine, ns.Words, ns.Travel, nil
+    ns.Nav.Set = function(_, t) set = t; return { kind = "native" } end
+    local stop = brdRun(ns, { { "Item", 11230 } })
+    stop.legs = { { kind = "walk", at = stop.place.at, secs = 600, name = "Blackrock Depths" } }
+    W.at = nil
+    world.at = T.ToWorld(1428, 0.4, 0.4); E.last = world.at
+    E.trip = { key = stop.key, legs = stop.legs, now = 1, since = 0, steps = stop.steps }
+    E.Aim()
+    ctx.ok(math.abs(set[4] - 0.294) < 0.002 and math.abs(set[5] - 0.383) < 0.002, "the gate on the side of the player: " .. set[4] .. " " .. set[5])
+    local lines, _, at = W.Lines(stop)
+    ctx.eq(lines[at], "Ride up the ramp to the gate of Blackrock Mountain")
+    world.at = T.ToWorld(1428, 0.294, 0.383); E.last = world.at; E.Arrive()
+    lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Follow the path up to the bridge over the lava")
+    ns.UI.Refresh(); ctx.ok(ns.UI.hud.tick.frame:IsShown(), "without a point the player says when it is done"); ns.Engine.Mark(ns.UI.ticking, true)
+    lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Take the big chain down to the rock that hangs in the middle")
+end)
+
+ct.test("the target macro follows the current step, and marks who it is about", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local G, A, E = ns.Target, ns.Adapter, ns.Engine
+    local stop = brdRun(ns, { { "Item", 11230 }, { "Item", 11129, 10 } })
+    ctx.eq(table.concat(G.Names(), ","), "Bael'Gar")
+    G.Update(); ctx.eq(GetMacroIndexByName("AEG Target"), 0, "never made without being asked")
+    ctx.slash("/aeg macro")
+    ctx.ok(GetMacroBody("AEG Target"):find("/targetexact Bael'Gar", 1, true), GetMacroBody("AEG Target"))
+    table.remove(stop.steps, 1); G.Update()
+    local body = GetMacroBody("AEG Target")
+    ctx.ok(body:find("Fireguard", 1, true) and body:find("[noexists] Ragereaver Golem", 1, true) and #body <= 255, body)
+    -- In combat it stays as it is.
+    local fight = A.inCombat; A.inCombat = function() return true end
+    table.remove(stop.steps, 1); G.Update(); ctx.eq(GetMacroBody("AEG Target"), body); A.inCombat = fight
+    -- Nobody to look for: the macro does nothing. A macro of the player with the same name is left alone.
+    stop.steps = {}; G.Update(); ctx.eq(GetMacroBody("AEG Target"), G.MARK)
+    EditMacro(GetMacroIndexByName("AEG Target"), nil, nil, "/say mine"); ctx.slash("/aeg macro"); G.Update()
+    ctx.eq(GetMacroBody("AEG Target"), "/say mine")
+    -- The icon.
+    brdRun(ns, { { "Item", 11230 } }); G.Update()
+    local marked
+    A.mark = function(unit, icon) marked = unit .. icon; return true end
+    A.isCalled = function(unit, names) return names["Bael'Gar"] == true and unit ~= "nameplate2" end
+    G.See("nameplate2"); ctx.eq(marked, nil); G.See("nameplate1"); ctx.eq(marked, "nameplate11")
+    ctx.ok(ns.Settings.Set("target-icon", "skull")); G.See("target"); ctx.eq(marked, "target8")
+    marked = nil; ctx.ok(ns.Settings.Set("target-icon", "none")); G.See("target"); ctx.eq(marked, nil)
+    ctx.ok(not ns.Settings.Set("target-icon", "banana"))
+end)
+
+ct.test("the checklist says what to bring, what to collect after accepting, and what the quests give", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local W, held = ns.Words, {}
+    ns.Adapter.onQuest = function(id) return held[id] == true end
+    local function names(list) local out = {}; for i, n in ipairs(list) do out[i] = W.Carry(n) end; return table.concat(out, ", ") end
+    -- The Love Potion before the first visit.
+    local stop = brdRun(ns, { { "Pick Up", 4201 }, { "Turn In", 4241 }, { "Work", 4024 } })
+    local sheet = W.Sheet(ns.Engine.route, stop)
+    ctx.eq(names(sheet.later), "Item 8846 (0 of 4), Item 11405 (0 of 10), Item 11413")
+    ctx.eq(names(sheet.bring), "Item 11140"); ctx.ok(W.Source(sheet.bring[1]):find("One set is enough for the group", 1, true), W.Source(sheet.bring[1]))
+    ctx.eq(names(sheet.given), "Item 11231")
+    ctx.eq(#W.Lack(sheet), 0, "a key for the group and what comes later hold nobody up")
+    -- Before the second one.
+    held[4201] = true
+    stop = brdRun(ns, { { "Turn In", 4201 } })
+    sheet = W.Sheet(ns.Engine.route, stop)
+    ctx.eq(#sheet.later, 0); ctx.eq(#W.Lack(sheet), 3)
+end)
+
 ct.test("a goal is as ready as the checklist of its run", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local W, E, goal = ns.Words, ns.Engine, nil
@@ -440,6 +595,23 @@ ct.test("the door tells which wing the player is in", { failOnError = true }, fu
     map = nil; E.Entered(); ctx.eq(E.Wing(), nil)
     map = 429; E.seen = { west.at[1], west.at[2] + 2000, west.at[3] }; E.Entered(); ctx.eq(E.Wing(), nil, "summoned from far away: not known")
     A.instance = real
+end)
+
+ct.test("inside Blackrock Spire the half is the one the route led to, until the other one moves on", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local E, A, map = ns.Engine, ns.Adapter, 229
+    local lower, upper
+    for _, e in ipairs(ns.Runnable) do if e.key == "lbrs" then lower = e elseif e.key == "ubrs" then upper = e end end
+    A.instance = function() return map end
+    local function step(id, e) return { id = id, type = "Kill", ref = 1, needs = {}, same = id, place = { key = "in:" .. e.key, at = e.at, instance = e, name = e.name } } end
+    local a, b = step("a", lower), step("b", upper)
+    local goal = { key = "x", entry = lower, steps = { a = a, b = b }, order = { a, b } }
+    E.active, E.done, E.route, E.running = { goal }, {}, { stops = { { key = "in:lbrs", place = a.place, ids = { "a" }, steps = { a } } }, blocked = {}, seconds = 0 }, true -- no plan comes in between
+    E.Entered(); ctx.eq(E.Wing(), lower)
+    E.Tick(); E.done = { b = true }; E.Tick(); ctx.eq(E.Wing(), upper)
+    map = nil; E.Tick(); ctx.eq(ns.db.char.half, "in:ubrs", "the lower half does not come straight after")
+    E.HandedIn(1); ctx.eq(ns.db.char.half, nil)
+    E.running = nil
 end)
 
 ct.test("the minimap button shows and hides the tracker, and can be hidden", { failOnError = true }, function(ctx)

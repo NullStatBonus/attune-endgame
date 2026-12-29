@@ -168,11 +168,14 @@ local function network()
 end
 
 -- The auction house that crafted and bought items are planned for.
+-- The bank for quest items is in the same city. Where in it is not known, so the way there only leads to the area.
 local function market()
     local list = ns.Markets[A.faction()]
     local home, use = A.bindLocation(), list[1]
     for _, m in ipairs(list) do if home and (home:find(m[1], 1, true) == 1 or ns.CityParts[home] == m[1]) then use = m end end
-    return { key = "market:" .. use[1], at = ns.Travel.ToWorld(use[2], use[3] / 100, use[4] / 100), name = ns.L["the auction house"], map = use[2], market = true }
+    local at = ns.Travel.ToWorld(use[2], use[3] / 100, use[4] / 100)
+    return { key = "market:" .. use[1], at = at, name = ns.L["the auction house"], map = use[2], market = true },
+        { key = "bank:" .. use[1], at = at, name = ns.L["the bank"], map = use[2], bank = true, approximate = true }
 end
 
 local function asker(db)
@@ -190,6 +193,15 @@ local function asker(db)
         end
         -- What the player has now counts, not what Attune once saw. Goods in the bank are no use at the quest giver.
         if step.goods then return (A.inBags(step.ref) or 0) >= step.count end
+        -- An item to use is only worth a trip while it lies in the bank.
+        if step.tool then
+            if not A.onQuest(step.quest) or not step.makes and not step.hand and A.questReady(step.quest) then return true end
+            local bags = (A.inBags(step.ref) or 0) + (step.makes and A.inBags(step.makes) or 0)
+            return bags > 0 or (A.itemCount(step.ref) or 0) + (step.makes and A.itemCount(step.makes) or 0) == 0
+        end
+        -- Attune ticks the kill. The quest wants the poison.
+        local poison = step.type == "Kill" and ns.Poisons[step.ref]
+        if poison then return A.questDone(poison) == true or A.onQuest(poison) == true and (A.questReady(poison) or A.suffers(A.questName(poison))) end
         if step.type == "Gold" then
             local enough = (A.money() or 0) >= (step.ref or 0)
             if E.gold then E.gold[step.ref or 0] = enough end
@@ -208,6 +220,7 @@ local function asker(db)
 end
 
 -- The wing the player is in, by the door they took. nil elsewhere, and when nobody saw them at a door.
+-- Lower and Upper Blackrock Spire share one door: there it is the half the route led to, until something gets done in the other one.
 E.DOOR = 150
 function E.Wing()
     local map, key = A.instance(), char().wing
@@ -222,6 +235,11 @@ local function door()
         if d and d < far then near, far = e, d end
     end
     if near then char().wing = near.key end
+    if E.Wing() then return end
+    for _, stop in ipairs(E.route and E.route.stops or {}) do
+        local e = stop.place.instance
+        if e and e.map == map and not e.of and ns.Route.Twins()["in:" .. e.key] then char().wing = e.key; return end
+    end
 end
 
 local function start()
@@ -308,12 +326,72 @@ local function takeOff()
     if now.kind == "fly" then E.flying = now; E.Aim(); changed() end
 end
 
+-- Where the current action of the first stop is, when it has a point of its own outside: { continent, x, y }, uiMapID.
+local function spot()
+    local stop = E.route and E.route.stops[1]
+    if not stop or stop.place.instance then return end
+    for _, s in ipairs(stop.steps) do
+        if not E.done[s.id] then
+            for _, p in ipairs(ns.Words.Parts(s)) do
+                if not p.finished then
+                    local at = ns.Words.About(p).at
+                    if at then return ns.Travel.ToWorld(at[1], at[2] / 100, at[3] / 100), at[1] end
+                    return
+                end
+            end
+        end
+    end
+end
+-- The points that lead to a place that is hard to find, such as a door deep inside a mountain, see ns.Ways.
+-- There can be one way from each side: the one that starts closest to the player counts, and stays for this trip.
+E.PASSED = 40 -- yards
+function E.Way(stop)
+    local ways = ns.Ways[stop.place.instance and stop.place.instance.key or stop.place.key]
+    if not ways then return {}, 0 end
+    local trip = E.trip and E.trip.key == stop.key and E.route and stop == E.route.stops[1] and E.trip or nil
+    if trip and trip.way then return trip.way, trip.via or 0 end
+    -- Where the last ride begins says which side the player comes from.
+    local legs = trip and trip.legs or stop.legs or {}
+    local last = not trip or trip.now == #legs
+    local from = #legs > 1 and not (trip and last) and legs[#legs - 1].at or stop == (E.route and E.route.stops[1]) and E.last or nil
+    local best, near
+    for _, way in ipairs(ways) do
+        local w = way[1]
+        for _, point in ipairs(way) do if point[1] ~= 0 then w = point; break end end
+        local far = from and w[1] ~= 0 and ns.Travel.Distance(from, ns.Travel.ToWorld(w[1], w[2] / 100, w[3] / 100)) or 0
+        if not near or far < near then best, near = way, far end
+    end
+    if trip and last then trip.way, trip.via = best, 0 end
+    return best, 0
+end
+-- A point is passed when the player comes near it, or near a later one.
+local function pass(stop, here)
+    local way, via = E.Way(stop)
+    for i = #way, via + 1, -1 do
+        local w = way[i]
+        if w[1] ~= 0 and ns.Travel.Distance(here, ns.Travel.ToWorld(w[1], w[2] / 100, w[3] / 100)) < E.PASSED then
+            E.trip.via = i
+            E.Aim(); changed()
+            return
+        end
+    end
+end
 -- Aim at the first instruction that is somewhere else.
 function E.Aim()
     local stop = E.route and E.route.stops[1]
     local on = ns.db.profile.waypoint ~= false
     local target, final
     if on and stop and E.trip then target, final = ns.Travel.Target(E.trip, E.flying) end
+    -- The last ride goes by the points of the way, and ends where the current action is.
+    local zone = final and stop.place.map or nil
+    if target and final and target.kind == "walk" then
+        local way, via = E.Way(stop)
+        local w
+        for i = via + 1, E.trip.there and 0 or #way do if way[i][1] ~= 0 then w = way[i]; break end end
+        local at, map = spot()
+        if w then target, zone = { kind = "walk", name = target.name, at = ns.Travel.ToWorld(w[1], w[2] / 100, w[3] / 100) }, w[1]
+        elseif at then target, zone = { kind = "walk", name = target.name, at = at }, map end
+    end
     local key = target and ("%d:%d:%d"):format(unpack(target.at)) or nil
     if key == E.aimed then return end
     E.aimed = key
@@ -326,7 +404,7 @@ function E.Aim()
     if own then E.before = own elseif not native then E.before = nil end
     E.handle = nil
     if target then
-        local map, x, y = ns.Travel.ToMap(target.at, final and stop.place.map or nil)
+        local map, x, y = ns.Travel.ToMap(target.at, zone)
         if map then E.handle = ns.Nav.Set(api, { 0, target.name or "?", map, x, y }, ns.db.profile.navigation or "auto") end
         log("waypoint: %s to %s with %s", target.kind, tostring(target.name), E.handle and E.handle.kind or "FAILED: none")
     end
@@ -359,8 +437,16 @@ function E.ShowAll()
 end
 
 -- The place of a hand-in is worth keeping: it is right even where the data is not.
+-- A quest that leaves the log, handed in or given up, takes the finished actions of its steps along.
+function E.Dropped(quest)
+    for key in pairs(char().parts or {}) do
+        for _, q in ipairs((ns.Steps[key] or {}).quests or {}) do if q == quest then char().parts[key] = nil; break end end
+    end
+end
 function E.HandedIn(quest)
     local at = A.position()
+    if not A.instance() then char().half = nil end
+    E.Dropped(quest)
     if at and not A.instance() and type(quest) == "number" and ns.Quests[quest] then
         shared().handins = shared().handins or {}
         local old = shared().handins[quest]
@@ -373,7 +459,7 @@ E.CELL = 4000 -- yards: about a zone away, the rides to the dungeons are compare
 -- What decides which dungeon is best next. While it stays the same, nothing is compared again.
 function sign(ask)
     local log, n = ask.log or {}, 0
-    local out = { ns.db.profile.where, log.have or 0, log.max or 0, E.net_key, tostring(ns.db.profile.teleports), tostring(A.bindLocation()),
+    local out = { ns.db.profile.where, log.have or 0, log.max or 0, E.net_key, tostring(ns.db.profile.teleports), tostring(A.bindLocation()), tostring(ask.half),
         ask.start[1], math.floor(ask.start[2] / E.CELL), math.floor(ask.start[3] / E.CELL) }
     for k, g in ipairs(ask.goals) do
         out[#out + 1] = g.key
@@ -460,11 +546,25 @@ local function left()
         local wing = E.Wing()
         if (E.inside ~= map or E.within ~= wing) and E.active then -- after a reload the first plan has to tell what is done
             E.inside, E.within, E.had = map, wing, {}
-            for _, e in ipairs(ns.Runnable) do if e.map == map and (not wing or e == wing) then E.had[#E.had + 1] = { "in:" .. e.key, tally("in:" .. e.key) } end end
+            for _, e in ipairs(ns.Runnable) do if e.map == map and (not wing or not wing.of or e == wing) then E.had[#E.had + 1] = { "in:" .. e.key, tally("in:" .. e.key) } end end
+        end
+        -- Something got done in the other half of the Spire, and nothing here: that is where the player is.
+        local other
+        for _, had in ipairs(wing and not wing.of and E.had or {}) do
+            local more = tally(had[1]) > had[2]
+            if had[1] == "in:" .. wing.key then if more then other = nil; break end elseif more then other = had[1] end
+        end
+        if other then
+            char().wing = other:sub(4)
+            E.within = E.Wing()
+            log("inside: the other half, %s", other)
+            E.Refresh("zone")
         end
     elseif E.inside and not A.dead() then
         for _, had in ipairs(E.had) do
             local key = had[1]
+            -- The other half does not come next only because its door is here. See E.HandedIn.
+            if #E.had > 1 and tally(key) > had[2] and ns.Route.Twins()[key] then char().half = key; E.Refresh("run") end
             if (#E.had == 1 or tally(key) > had[2]) and (char().lead and char().lead.key == key or char().next == key) then
                 char().lead, char().next, E.next = nil, nil, nil
                 E.Refresh("run")
@@ -495,8 +595,9 @@ local function plan(why)
     if not known or E.data ~= data or E.stale or E.trades ~= trades then
         E.zones = E.zones or A.zones()
         E.stale = nil -- first, so an entrance learned meanwhile counts for the next plan
+        local shop, bank = market()
         known = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
-            zones = E.zones, places = ns.Places, shut = shut, earn = char().earn, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = market(), log = log, pause = pause })
+            zones = E.zones, places = ns.Places, shut = shut, earn = char().earn, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = shop, bank = bank, log = log, pause = pause })
         E.data, E.trades = data, trades
     end
     E.gold = {} -- which sums this plan finds in the purse
@@ -517,7 +618,7 @@ local function plan(why)
     local fresh = E.fresh
     E.fresh = nil
     local ask = { goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
-        budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), run = not char().pin and char().lead or nil,
+        budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), run = not char().pin and char().lead or nil, half = char().half, chosen = char().next,
         travel = network(), runs = E.Runs(), log = A.questLog(), clearing = not fresh and E.route and E.route.clearing or nil, onQuest = A.onQuest, inside = A.instance(), wing = E.Wing() and "in:" .. E.Wing().key or nil, locked = ns.Locked(function(item) return (A.inBags(item) or 0) > 0 end), hide = hide(),
         pause = pause }
     local route = ns.Route.Build(ask)
@@ -622,6 +723,40 @@ function E.Step(id)
     for _, g in ipairs(E.active or {}) do if g.steps[id] then return g.steps[id] end end
 end
 
+-- Steps with several actions, see W.Parts. What the player ticked or the game proved is kept for the character.
+-- What was done inside a dungeon counts until that run is over: the next one starts anew.
+local function called(step) return step.type .. ":" .. step.ref end
+function E.PartDone(step)
+    local part, kept = step.part, (char().parts or {})[called(step)]
+    if kept and kept[step.nth] ~= nil then return kept[step.nth] end
+    if part.item then return (A.itemCount(part.item) or 0) >= (part.count or 1) end
+    if part.taken then return A.onQuest(part.taken) == true end
+    for _, q in ipairs(part.goal and part.quests or {}) do
+        local done = A.onQuest(q) and A.goal(q, part.goal, part.no)
+        if done ~= nil and done ~= false then return true end
+    end
+    -- A kill is only enough when nothing has to be looted.
+    for _, id in ipairs(not part.goal and part.boss or {}) do if (char().slain or {})[id] then return true end end
+    return false
+end
+function E.Mark(step, on)
+    if step.way then
+        if E.trip then E.trip.via = on and step.way or step.way - 1 end
+        E.Aim(); changed()
+        return
+    end
+    local all = char().parts or {}
+    char().parts = all
+    local kept = all[called(step)] or { inside = step.place ~= nil and step.place.instance ~= nil }
+    all[called(step)] = kept
+    kept[step.nth] = on
+    A.after(0, function() if ns.enabled then E.Aim() end end)
+    -- In a fixed order a later part proves the earlier ones, so taking one back takes the later ones back too.
+    if not on and not step.loose then for i = step.nth + 1, step.parts do kept[i] = false end end
+    changed()
+end
+local function forget(test) for key, kept in pairs(char().parts or {}) do if test(key, kept) then char().parts[key] = nil end end end
+
 -- A run that ended counts for a dungeon when most of what the route wanted there is done.
 local TALK = { ["Pick Up"] = true, ["Turn In"] = true }
 local function ran(run)
@@ -658,7 +793,11 @@ local function watchRun()
             if step and (E.done[id] or ask(step)) then run.done[id] = true end
         end
     end
-    if over then ran(over) end
+    if over then
+        char().slain = nil
+        forget(function(_, kept) return kept.inside end)
+        ran(over)
+    end
 end
 
 local function landed()
@@ -701,6 +840,11 @@ function E.Tick()
     end
     -- For what no event tells: a dock has no one to talk to, and Attune marks kills and talks itself.
     E.Arrive(); E.Check()
+    -- Mother's Milk wears off: then her step is open again.
+    local ill = false
+    for _, q in pairs(ns.Poisons) do ill = ill or A.onQuest(q) == true and A.suffers(A.questName(q)) == true end
+    if E.ill ~= nil and E.ill ~= ill then E.Refresh("poison") end
+    E.ill = ill
     local at = A.position()
     if not at then return end
     -- A teleport or a landing shows as one big step between two looks.
@@ -729,7 +873,14 @@ function E.Check()
             if E.ticks then E.ticks[id] = true end
         end
     end
-    if done then E.done = done; changed(); E.Refresh("progress") end
+    if done then E.done = done; changed(); E.Refresh("progress"); return end
+    -- One action of a step is done: the next one has a point and a name of its own.
+    local now = { stop.key }
+    for _, step in ipairs(stop.steps) do for _, p in ipairs(ns.Words.Parts(step)) do if p.finished then now[#now + 1] = p.id .. ":" .. p.nth end end end
+    now = table.concat(now, " ")
+    local moved = E.parted and E.parted ~= now
+    E.parted = now
+    if moved then E.Aim(); changed() end
 end
 -- Several events come with one deed, some before the game has counted it.
 function E.Soon()
@@ -755,8 +906,13 @@ function E.Arrive(who)
     if who == "fly" and leg.kind == "fly" then trip.met = here end -- the trip began beside the flight master
     if leg.kind ~= "walk" or trip.there then return end
     local far, final = ns.Travel.Distance(here, leg.at), trip.now == #trip.legs
+    if final then
+        pass(stop, here)
+        local at = spot()
+        if at then trip.wide = true; if ns.Travel.Distance(here, at) < E.CLOSE then who, far = ns.Words.Name(stop) or "spot", 0 end end
+    end
     local met = who and far < ns.Travel.ARRIVED and (who == "fly" and leg.to == "fly"
-        or final and (who == "market" and stop.place.market or who == ns.Words.Name(stop)))
+        or final and (who == "market" and stop.place.market or who == "bank" and stop.place.bank or who == ns.Words.Name(stop) or who == "spot"))
     if met then
         trip.met = here
         if final then trip.there = true else trip.now, trip.since = trip.now + 1, A.now() end
@@ -854,13 +1010,18 @@ E.events = {
     SPELLS_CHANGED = trade, SKILL_LINES_CHANGED = trade,
     UI_SCALE_CHANGED = function() ns.UI.Rescaled() end, DISPLAY_SIZE_CHANGED = function() ns.UI.Rescaled() end,
     QUEST_ACCEPTED = function() E.Soon(); E.Refresh("quest accepted") end, QUEST_TURNED_IN = function(_, quest) E.Soon(); E.HandedIn(quest) end,
-    QUEST_REMOVED = function() E.Refresh("quest removed") end, UNIT_QUEST_LOG_CHANGED = function(_, unit) if unit == "player" then E.Soon() end end,
+    QUEST_REMOVED = function(_, quest) E.Dropped(quest); E.Refresh("quest removed") end, UNIT_QUEST_LOG_CHANGED = function(_, unit) if unit == "player" then E.Soon() end end,
     ZONE_CHANGED = function() E.Arrive() end, ZONE_CHANGED_INDOORS = function() E.Arrive() end,
     AUCTION_HOUSE_SHOW = function() E.Arrive("market") end, GOSSIP_CLOSED = E.Soon, PLAYER_LEVEL_UP = function() E.Refresh("level") end,
-    ENCOUNTER_END = function(_, _, _, _, _, success) if success == 1 and char().run then char().run.bosses = char().run.bosses + 1 end end,
+    ENCOUNTER_END = function(_, id, _, _, _, success)
+        if success ~= 1 then return end
+        if char().run then char().run.bosses = char().run.bosses + 1 end
+        if A.open(id) then char().slain = char().slain or {}; char().slain[id] = true; changed() end
+    end,
     PLAYER_REGEN_ENABLED = function()
         if E.held then local go = E.held; E.held = nil; go() end
         if E.late then E.late = nil; E.Refresh("after combat") end
+        ns.Target.Update()
     end,
     -- Money changes with every coin. Only a sum that a quest waits for matters.
     PLAYER_MONEY = function()
@@ -870,13 +1031,14 @@ E.events = {
     end,
     -- The game loads item names when they are first asked for.
     GET_ITEM_INFO_RECEIVED = function(_, item)
-        local named = ns.Goods[item]
+        local named = ns.Goods[item] or ns.Words.Named(item)
         for _, e in ipairs(ns.Runnable) do named = named or e.pass and e.pass.item == item end
         if named then ns.UI.Refresh() end
     end,
     BAG_UPDATE_DELAYED = function() E.Soon(); E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
 }
 -- Every way to talk to someone.
-for _, event in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW", "BANKFRAME_OPENED" }) do
+for _, event in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW" }) do
     E.events[event] = function() E.Arrive(A.talkingTo()) end
 end
+E.events.BANKFRAME_OPENED = function() E.Arrive("bank") end

@@ -197,7 +197,7 @@ function T.Follow(trip, key, fresh, clock, here)
     for i, leg in ipairs(legs) do if trip.legs[#trip.legs - #legs + i] then trip.legs[#trip.legs - #legs + i] = leg end end -- the newest times
     -- Arrived. The walk only comes back when the player really leaves: no flipping at the edge.
     if trip.now == #trip.legs and last.kind == "walk" then
-        if last.secs < 5 or met then trip.there = true elseif last.secs > 20 then trip.there, trip.near = nil, nil end
+        if last.secs < 5 or met then trip.there = true elseif last.secs > (trip.wide and 150 or 20) then trip.there, trip.near = nil, nil end
     else trip.there = nil end
     return trip
 end

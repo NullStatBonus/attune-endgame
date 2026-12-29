@@ -15,6 +15,7 @@ This guide explains how Attune Endgame plans routes, estimates travel, tracks pr
 - [The route window](#the-route-window)
 - [Controlling your route](#controlling-your-route)
 - [Waypoints](#waypoints)
+- [Find people and enemies](#find-people-and-enemies)
 - [Party needs](#party-needs)
 - [Minimap button and login window](#minimap-button-and-login-window)
 - [Profiles and saved data](#profiles-and-saved-data)
@@ -53,6 +54,8 @@ Attune Endgame reads your character's attunement chains, quest givers, and compl
 - **Accept, do, hand in.** A quest can have three places. The route plans each part where it happens, and mixes the parts of different quests. When the place of an objective or a hand-in is not known, the step says so and your quest log has the answer. After you hand a quest in, the addon remembers the place for your other characters.
 - **Requirements.** Quests for the other faction are left out. Quests that need a level, a reputation or gold wait until you have it.
 - **Items to craft or buy.** When a quest asks for something a profession makes or the auction house sells, the route gets a stop at the auction house before the trip that needs it. The step says how many you need, how many are in your bags, and whether some are in your bank. Craft or gather them yourself if you like: the stop goes away once they are in your bags.
+- **Items to use.** Some quests give you an item to use later. When it is in your bank, the route stops at the bank before the trip that needs it. When it is in neither your bags nor your bank, the step says so.
+- **Blackrock Spire.** The lower and the upper half are separate runs. The route puts another stop between them when it can. To go to the other half right away, choose it under **Other choices**.
 - **Quest log.** The planner counts the quests in your log along the route. It avoids going over the limit. When your log is full or a quest will not fit, the Route tab shows a notice, with a button that lists the quests in your log that are not on your route. Those ready to hand in come first, and a quest for a goal you turned off says so. Finish or drop them yourself: the addon never drops a quest. When your log is full, **Shortest route** makes room first: it goes to the hand-ins that free places for the least travel, until 2 places are free.
 - **Prerequisites and branches.** The planner respects chain order. When a chain finishes, or when one branch of an either-or choice is completed, the remaining branches drop off the route.
 - **Dungeon quests first.** The planner prefers to collect quests and items needed for a dungeon before routing the dungeon run itself.
@@ -90,6 +93,7 @@ The on-screen tracker shows the current stop so you do not have to keep the full
 - **Move and customize.** Drag the unlocked tracker to move it. Set its size (25% to 250%), background color, opacity and lock, or reset its place, under **Settings > Appearance > Tracker**. The size and opacity of the windows are on the **Theme** tab. At `0%` background opacity, only text and icons are drawn.
 - **When to bring others.** A stop outside with an elite target says **Elite: bring help**. A dungeon or raid says **Needs a group**, and the tracker says so one stop ahead too, below the bar, next to whether you are ready. The tracker leaves these notes out while you are in a group. No note does not mean that you can do a step alone: the rank of some targets is not known.
 - **When a step is ticked.** As soon as you do it: opening the flight map ends the walk to the flight master, taking off ends the flight step, talking to the right person ends the walk to them, and a quest you take, finish or hand in is ticked at once.
+- **One action at a time.** Below the current step you read where it is, what to know for it, and for which quest. Some actions the game does not report, such as opening a door. Click **Done** below the step to go on. In the Route tab, **Not done** takes it back.
 - **Notices.** With **Show notices on screen** under **Settings > Home**, a short notice names the new next stop whenever it changes, never in combat. It shares one stack with the notices of other addons that use LibThatThat. Under **Settings > Appearance > Notices** you set the place, size and opacity.
 - **Items for your route.** Another addon that sells, deletes or mails items can ask whether your route still needs one. Attune Endgame then answers for the items of your open quests until you hand them in, and for the key of a dungeon on your route. For a moment after login, while your first route loads, it asks them to wait. This works only with addons that ask through LibThatThat.
 
@@ -101,7 +105,7 @@ Open the route window with `/aeg`, or by clicking **Route** on the tracker. The 
 
 ### Route
 
-Lists every numbered stop with its location, coordinates when exact, the goals it serves, and travel time. Click a stop (or its chevron) to expand its numbered instructions (`1.1`, `1.2`, and so on). Steps that take or hand in a quest name the person, the zone and the coordinates when exact. When a stop serves multiple goals, each step names which goals it is for.
+Lists every numbered stop with its location, coordinates when exact, the goals it serves, and travel time. Click a stop (or its chevron) to expand its numbered instructions (`1.1`, `1.2`, and so on). Steps that take or hand in a quest name the person, the zone and the coordinates when exact. Other steps say what to kill, click or use, where, and for which quest. Point at a step to read the whole quest. When a stop serves multiple goals, each step names which goals it is for.
 
 **Filters** opens a menu that stays open while you choose. Click **Filters** again, or anywhere else, to close it. Choose what is planned: **Attunements**, **Dungeon quests**, **Raid quests**, and where:
 
@@ -121,8 +125,10 @@ Gold headings say how many entries follow. Click one to fold or open it; **Colle
 
 - **Access.** The attunement of a raid: without it you are not ready. Also the Shadowforge Key, the Scholomance Key, and the Seal of Ascension for Upper Blackrock Spire. One person in the group with the key is enough, so a missing key is shown but does not hold you up.
 - **Collect first.** Quests outside the dungeon that you still need, and which stop collects each.
-- **Bring.** Items needed from outside the dungeon, also those to craft or buy.
-- **Inside.** Tasks to do inside the dungeon.
+- **Bring.** Items to have before you enter, also those to craft or buy, with where each comes from. It says when one set is enough for the group, and when an item is in your bank.
+- **Collect after you accept the quest.** Items that only drop or only count once you have the quest.
+- **The quests give you.** Items a quest hands you to use. Keep them in your bags.
+- **Inside.** Tasks to do inside the dungeon: what to do, where, and for which quest.
 - **Collected.** What you have already. Click it to see the list.
 - **Starts after this run.** Quests your route only reaches after this run, with their stop. Go there first, or come back later.
 - **Not on your route.** Quests for this run that you snoozed or that no stop covers.
@@ -171,9 +177,19 @@ When **Point to the next place** is on, Attune Endgame sets a waypoint to the fi
 
 - **Providers.** Under **Settings > Navigation**, choose **Automatic** (tries TomTom, then WaypointUI, then the game's own waypoint, then chat coordinates), or pick **TomTom**, **WaypointUI**, or **Game waypoint** directly.
 - **Your own map pin.** Before setting a game waypoint, the addon saves your existing map pin and restores it when the route no longer needs the waypoint, including across a `/reload`.
+- **Each action outside.** When a step has several places, the waypoint goes to the one of the current action.
+- **Doors that are hard to find.** Steps lead you point by point to entrances such as Blackrock Depths. Where the map has no point, inside a mountain, read the step and click **Done** when you are there.
+- **Inside a dungeon** waypoints do not work. The step describes the place. When it says **Boss: see the dungeon map**, your map shows roughly where the boss is.
 - **Approximate places.** When Attune gives only a zone, the waypoint marks the center of that zone and the stop instructions note that the waypoint marks the area, not the exact spot.
 
 ---
+
+## Find people and enemies
+
+Every step names who it is about, in a color of its own.
+
+- **The target macro.** Type `/aeg macro`, or click **Get the target macro** under **Settings > Navigation**, and put the macro on an action bar. It targets the person or enemy of the current step when they are close. The addon changes its names as you go on, but never in combat.
+- **The icon.** When you see them, point at them or target them, the addon puts an icon above them. Choose which one, or **No icon**, under **Settings > Navigation**. It finds them by their name plates, so turn those on for enemies and friends. It never replaces an icon that is already there. In a raid only the leader and assistants can set icons.
 
 ## Party needs
 

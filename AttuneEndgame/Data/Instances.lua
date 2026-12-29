@@ -73,6 +73,13 @@ ns.Wings = {
         [13174] = "stratdead", [13176] = "stratdead", [13180] = "stratdead", [13251] = "stratdead", [15880] = "stratdead" },
 }
 
+-- Items that lie in the other half of Blackrock Spire than Attune says: the Rookery is in the upper one (#116).
+ns.Rooms = { [12352] = "Upper Blackrock Spire", [12358] = "Upper Blackrock Spire" }
+-- Creatures whose death proves nothing: the player has to be poisoned, by a poison with the name of this quest (#120).
+ns.Poisons = { [10596] = 4866 }
+-- Quests to hand in right after the run, before the poison wears off.
+ns.Soon = { [4866] = true }
+
 -- Attune places that are not a map of their own: { continent, x, y }.
 ns.Places = { ["Blackrock Mountain"] = { 0, -7494, -1123 } }
 

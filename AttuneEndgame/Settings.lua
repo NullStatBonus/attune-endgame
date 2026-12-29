@@ -4,7 +4,7 @@ local L, E = ns.L, ns.Engine
 local S = {}
 ns.Settings = S
 
-ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", teleports = true, boats = true, show = { true, true, true }, where = "both", order = "short", theme = "classic", windows = {},
+ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", targetIcon = "star", teleports = true, boats = true, show = { true, true, true }, where = "both", order = "short", theme = "classic", windows = {},
     minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 100, text = 100, icon = 100, locked = false }, look = {} } }
 
 -- Up to 0.26 the addon started with the Black theme and a tracker background of 80%, and the text opacity counted for the icons too.
@@ -76,7 +76,7 @@ end
 S.KEYS = {
     tracker = { "tracker", "bool" }, toast = { "toast", "bool" }, party = { "party", "bool" }, ["login-window"] = { "loginWindow", "bool" },
     ["minimap-button"] = { "minimap", "bool" }, waypoint = { "waypoint", "bool", "route" }, teleports = { "teleports", "bool", "route" },
-    boats = { "boats", "bool", "route" }, navigation = { "navigation", "nav", "route" }, theme = { "theme", "theme" },
+    boats = { "boats", "bool", "route" }, navigation = { "navigation", "nav", "route" }, ["target-icon"] = { "targetIcon", "icon" }, theme = { "theme", "theme" },
     ["show.attunements"] = { 1, "bool", "route" }, ["show.dungeon-quests"] = { 2, "bool", "route" }, ["show.raid-quests"] = { 3, "bool", "route" },
     ["show.where"] = { "where", "where", "route" }, order = { "order", "order", "route" },
     ["tracker.scale"] = { "scale", "number", nil, 25, 250 }, ["tracker.background-opacity"] = { "background", "number", nil, 0, 100 },
@@ -101,6 +101,10 @@ function S.Set(key, value)
         local text = value:lower()
         if k[2] == "bool" then value = text == "on" or text == "true" or (text ~= "off" and text ~= "false" and value) end
         if k[2] == "number" then value = tonumber(text) end
+        if k[2] == "icon" then
+            value = nil
+            for _, c in ipairs(ns.Target.ICONS) do if c[1] == text then value = text end end
+        end
         if k[2] == "nav" then value = ns.Nav.FindProvider(text) end
         if k[2] == "theme" then
             value = nil
@@ -121,6 +125,7 @@ function S.Set(key, value)
     end
     if k[2] == "where" and not value then return false, L["Use both, outside or inside."] end
     if k[2] == "order" and not value then return false, L["Use short or attunements."] end
+    if k[2] == "icon" and not value then return false, L["Use none, star, circle, diamond, triangle, moon, square, cross or skull."] end
     if k[2] == "nav" and not value then return false, L["Use auto, tomtom, waypointui or native."] end
     if k[2] == "number" and not (type(value) == "number" and value >= k[4] and value <= k[5]) then
         return false, L["Use a number from %d to %d."]:format(k[4], k[5])
@@ -226,6 +231,7 @@ S.TOPICS = {
         { "/aeg time <minutes>", L["Limit the travel time, such as /aeg time 120."] }, { "/aeg time 0", L["Remove the limit."] },
         { "/aeg shop", L["See the items and gold your route needs."] },
         { "/aeg times", L["See the dungeon and riding times of your own runs."] }, { "/aeg times clear", L["Ask to clear the measured times."] },
+        { "/aeg macro", L["Get a macro that targets who the current step is about."] },
         { "/aeg intro", L["Choose a persona and see how the addon works."] },
     },
 }
@@ -311,6 +317,13 @@ local function pages(l)
                 for i, n in ipairs(ns.Nav.PROVIDERS) do c[i] = { id = n[1], title = n[2] } end
                 return c
             end)(), get = function() return p().navigation end, set = function(v) return S.Set("navigation", v) end },
+            { heading = L["Find people and enemies"] },
+            { kind = "choice", title = L["Icon above who you look for"], fieldKey = "target-icon", choices = (function()
+                local c = {}
+                for i, n in ipairs(ns.Target.ICONS) do c[i] = { id = n[1], title = n[2] } end
+                return c
+            end)(), get = function() return p().targetIcon end, set = function(v) return S.Set("target-icon", v) end },
+            { actions = { { title = L["Get the target macro"], run = function() ns.Target.Create() end } } },
             { heading = L["Ways to travel"] },
             live(flightsNow),
             check("teleports", L["Hearthstone and other teleports"], L["Used when ready, or when waiting is still faster."]),

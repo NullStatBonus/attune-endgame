@@ -14,6 +14,7 @@ good := {
 	"game_calls": {path: [] | some path in plain},
 	"credits": ["THIRD_PARTY.md", "README.md", "docs/listing.md", "AttuneEndgame/Settings.lua"],
 	"quests": {"wanted": ["1"], "rows": {"1": {"take": true, "give": true}}, "untouched": true},
+	"guide": {"gaps": [], "crossed": [], "current": true},
 	"settings": {"toast": true}, "tests": [test | some test in lessons],
 	"real": "passed",
 	"attune": "accepted",
@@ -51,7 +52,9 @@ test_g7_rejects_missing_or_malformed_pin_fields if {
 broken := [
 	["G1", {"quests": {"wanted": ["1", "2"]}}],
 	["G1", {"quests": {"rows": {"1": {"give": false}}}}],
-	["G1", {"quests": {"rows": {"95790": {"give": true}}}}],
+	["G12", {"guide": {"gaps": ["quest 1: no text"]}}],
+	["G12", {"guide": {"crossed": ["1"]}}],
+	["G12", {"guide": {"current": false}}],
 	["G1", {"quests": {"untouched": false}}],
 	["G2", {"planner": {"warm": {"stretch": 100001}}}],
 	["G2", {"planner": {"cold": {"stretch": 100001}}}],

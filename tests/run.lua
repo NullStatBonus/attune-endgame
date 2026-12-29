@@ -1,7 +1,7 @@
 -- luajit tests/run.lua: the plain Lua modules, no game needed.
 local dir = "AttuneEndgame/"
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", "Route", "Runs", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Guide", "Data/Orders", "Travel", "Chains", "Route", "Runs", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
 local fix = dofile("tests/fixture.lua")
 local T, C, R = ns.Travel, ns.Chains, ns.Route
 local passed, failed = 0, 0
@@ -716,6 +716,44 @@ test("the next dungeon is the one that saves a visit", function()
     o.run = { key = "in:none", full = true }; assert(#R.Build(o).stops > 0)
     o.order = nil; eq(X.Compare(o), nil, "only with a prepared order")
 end)
+test("Lower and Upper Blackrock Spire are two runs, with something else between them", function()
+    local function row(attune, id, kind, where, ref, follows) return { ID_ATTUNE = attune, ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    -- Attune puts the clasp in the lower half. It lies in the upper one.
+    local rows = { row("345", 10, "Kill", "Lower Blackrock Spire", 9568), row("345", 20, "End", "", 0, "10"), row("365", 10, "Item", "Lower Blackrock Spire", 12352), row("365", 20, "End", "", 0, "10"),
+        row("390", 10, "Pick Up", "Burning Steppes", 1002), row("390", 20, "End", "", 0, "10") }
+    local g = goals({ lbrs = true, ubrs = true, brd = true }, nil, { data = { attunes = { { ID = "345" }, { ID = "365" }, { ID = "390" } }, questGivers = fix.data.questGivers, steps = rows } })
+    local function first(more, n)
+        local o = { goals = g, done = {}, start = { 0, -7523, -1233 }, travel = T.New { faction = "Alliance", known = all }, order = R.Order("K9568 I12352 P1002"), log = { have = 0, max = 40 }, onQuest = function() return false end }
+        for k, v in pairs(more or {}) do o[k] = v end
+        local list = {}
+        for i, s in ipairs(R.Build(o).stops) do if i <= (n or 9) then list[i] = s.place.instance and s.place.instance.key or "out" end end
+        return table.concat(list, " ")
+    end
+    eq(first(), "lbrs out ubrs")
+    local over = { ["345-10"] = true, ["345-20"] = true }
+    eq(first({ done = over, half = "in:lbrs" }), "out ubrs", "right after the lower half")
+    eq(first({ done = over, half = "in:lbrs", run = { key = "in:ubrs" }, chosen = "in:ubrs" }, 1), "ubrs", "the player's own choice")
+    eq(first({ inside = 229, wing = "in:ubrs" }, 1), "ubrs", "whoever is in the upper half stays there")
+    eq(first({ inside = 229, wing = "in:lbrs" }, 1), "lbrs")
+    eq(first({ skip = { ["Pick Up:1002:"] = true } }), "lbrs ubrs", "nothing else is open: still two runs")
+    eq(first({ order = false }), "lbrs out ubrs", "the live planner")
+end)
+test("an item to use is taken from the bank before the trip, and only while it lies there", function()
+    local d, base = fix.data, #fix.data.steps
+    d.steps[base + 1] = { ID_ATTUNE = "390", ID = "950", TYPE = "Quest", STEP = "", LOCATION = "Burning Steppes", ID_WOWHEAD = "4024", FOLLOWS = "0", STAGE = "1", MARKER = "dungeon" }
+    local ok, err = pcall(function()
+        local bank = { key = "bank:x", at = { 0, -4900, -950 }, name = "the bank", bank = true }
+        local g = goals({ brd = true }, { [4024] = ns.Quests[4024] }, { bank = bank })[1]
+        local tool, work, give
+        for _, s in ipairs(g.order) do if s.tool then tool = s elseif s.ref == 4024 then if s.type == "Work" then work = s elseif s.type == "Turn In" then give = s end end end
+        eq(tool.ref, 11231); eq(tool.makes, 11230); eq(tool.quest, 4024); eq(tool.place, bank)
+        for _, s in ipairs { work, give } do eq(s.also[#s.also], tool.id, s.type) end
+        local out = {}; C.Items(g, {}, function() return true end, out); eq(out[11231], true, "nobody sells it"); eq(out[11230], true)
+        for _, s in ipairs(goals({ brd = true }, { [4024] = ns.Quests[4024] })[1].order) do assert(not s.tool, "not without a bank") end
+    end)
+    d.steps[base + 1] = nil
+    assert(ok, err)
+end)
 test("nobody leaves a dungeon with something open there", function()
     local function row(id, kind, where, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
     local rows = { row(10, "Pick Up", "Blackrock Depths", 2001), row(20, "Pick Up", "Burning Steppes", 1001), row(30, "Turn In", "Burning Steppes", 1001, "20"),
@@ -859,7 +897,30 @@ test("quests are done where their own text says, not where they are taken", func
     end
 end)
 test("a delivery has no stop between taking and handing in", function()
-    for _, id in ipairs { 1429, 1469, 3702, 4062, 4183, 4184, 4186, 4808, 4810, 5462, 5465, 5522, 6501, 6568, 6601 } do eq(ns.Quests[id].work, nil, id) end
+    for _, id in ipairs { 1429, 1469, 3702, 4062, 4183, 4184, 4186, 4808, 4810, 5462, 5465, 5522, 6501, 6568, 6601, 4142, 4983, 5002, 5531, 5160 } do eq(ns.Quests[id].work, nil, id) end
+    eq(ns.Quests[4734].work, "Upper Blackrock Spire", "an item to use is no delivery")
+end)
+test("the guide has words for every quest, and no quest waits for one of the other faction", function()
+    local uses = 0
+    for id, q in pairs(ns.Quests) do
+        assert(ns.Guide[id] and #ns.Guide[id].text > 20, id .. " has no text")
+        uses = uses + (ns.Guide[id].tools and 1 or 0)
+        for _, before in ipairs(q.after or {}) do local other = ns.Quests[before]; assert(not (q.side and other and other.side and other.side ~= q.side), id .. " waits for " .. before) end
+    end
+    eq(uses, 30, "quests with an item to use")
+    for key, s in pairs(ns.Steps) do
+        for _, id in ipairs(s.quests) do assert(ns.Quests[id], key .. " is for " .. id) end
+        local kind = key:match("^[^:]+")
+        for _, p in ipairs(s.parts or { s }) do
+            if kind == "Item" or kind == "Kill" or kind == "Work" then assert(p.what and (p.where or p.at) and s.quests[1], key .. " does not say what, where and for which quest") end
+            if p.at then local map = T.ToMap(T.ToWorld(p.at[1], p.at[2] / 100, p.at[3] / 100), p.at[1]); eq(map, p.at[1], key) end
+        end
+    end
+    for key, ways in pairs(ns.Ways) do for _, way in ipairs(ways) do for _, w in ipairs(way) do
+        assert(w[4] ~= "" and (w[1] == 0 or T.ToWorld(w[1], w[2] / 100, w[3] / 100)), key)
+    end end end
+    eq(ns.Quests[95790].give, 95924, "Curator Thorius")
+    eq(table.concat(ns.Quests[5582].after, " "), "5529"); eq(table.concat(ns.Quests[6821].after, " "), "6804 6805")
 end)
 -- One invented chain with real quests and creatures. Every row follows the one before it.
 local function chain(rows, givers)

@@ -26,6 +26,21 @@ R.SAVE = 60 -- seconds a later stop of a prepared order has to save to come befo
 R.FREE = 8 -- free places in the quest log from which on a quest at hand is always taken
 local Chains = ns.Chains
 
+-- Two dungeons behind one door, by stop key: { ["in:lbrs"] = "in:ubrs", ["in:ubrs"] = "in:lbrs" }. Each is a run of its own.
+-- Going from one to the other costs no travel, so without a rule the planner would always do them in one go (#116).
+local twins
+function R.Twins()
+    if twins then return twins end
+    local maps = {}
+    twins = {}
+    for _, e in ipairs(ns.Instances) do
+        local other = e.map and maps[e.map]
+        if other then twins["in:" .. other], twins["in:" .. e.key] = "in:" .. e.key, "in:" .. other end
+        if e.map then maps[e.map] = e.key end
+    end
+    return twins
+end
+
 -- What each goal has open, kept with the done table it was worked out for.
 local seen = setmetatable({}, { __mode = "k" })
 local function copy(t)
@@ -93,6 +108,12 @@ function R.Build(o)
     local pause = o.pause or function() end
     local skip = o.skip or {}
     o.travel.Slice(pause)
+    local twins = R.Twins()
+    -- Whether a stop is the other half of the run right before it. last: a stop, or nil for the start.
+    local function apart(key, last)
+        local half = last and last.key or not last and (o.inside and o.wing or not o.inside and o.half) or nil
+        return half ~= nil and twins[key] == half
+    end
 
     -- Which dungeons a step leads into, without going through another dungeon first. Kept with the goal.
     local feeds = {}
@@ -350,7 +371,7 @@ function R.Build(o)
     end
     -- Whether the player is in that dungeon now. o.wing: the wing they went into, when it has some.
     local function home(p)
-        return o.inside and p.instance and p.instance.map == o.inside and not (o.wing and p.instance.of and p.key ~= o.wing) or false
+        return o.inside and p.instance and p.instance.map == o.inside and not (o.wing and p.key ~= o.wing) or false
     end
     local function prepared(keys, early_ids)
         taken, hidden, held, all = {}, {}, {}, {}
@@ -431,8 +452,9 @@ function R.Build(o)
         for _, stop in ipairs(list) do for _, id in ipairs(stop.ids) do firstOpen = math.min(firstOpen, rank[id] or #keys) end end
         local finished, known_steps = 0, 0
         for id, i in pairs(rank) do
-            known_steps = known_steps + 1
-            if o.done[id] then finished = finished + 1; if i > firstOpen + R.WINDOW then early_done = early_done + 1 end end
+            local tool = owner[id].steps[id].tool -- mostly done from the start: it says nothing about how far the player is
+            known_steps = known_steps + (tool and 0 or 1)
+            if o.done[id] and not tool then finished = finished + 1; if i > firstOpen + R.WINDOW then early_done = early_done + 1 end end
         end
         local share = finished / known_steps
         local partial = early_done >= R.HOLES and share >= R.LEAD
@@ -645,6 +667,10 @@ function R.Build(o)
                         if lead and o.pin and not o.inside and next(shut) and s.same == lead.same and p.key == lead.place.key then tier = -1 end
                         if (tier >= 1 or tier == 0) and not (run and p.key == run.key) and barred(p, out) then tier = tier == 0 and 0.2 or 4
                         elseif tier == 0 and #out == 0 and o.wing and home(p) then tier = -0.1 end
+                        -- The other half of Blackrock Spire is another run: anything else that is open comes between, unless the player chose it.
+                        if p.instance and (tier == 2 or tier == 1.8) and not (o.chosen == p.key and #out == 0) and apart(p.key, out[#out]) then tier = 2.5 end
+                        -- A poison wears off: straight from the dungeon to whoever wants to see it.
+                        if s.type == "Turn In" and ns.Soon[s.ref] then tier = #out > 0 and math.min(tier, 1.35) or o.inside and math.min(tier, 0.45) or -0.2 end
                         local group = together[s.id]
                         if group and #group > 1 and tier == 2 then
                             for _, other in ipairs(group) do
@@ -753,7 +779,9 @@ function R.Build(o)
             for j = 2, last do
                 local to = math.min(#out, j + 1)
                 local was_secs, was_over = drive(to)
-                for i = held_first and 2 or 1, not out[j].place.instance and j - 1 or 0 do
+                -- What keeps the two halves of Blackrock Spire apart stays between them.
+                local between = out[j + 1] and twins[out[j + 1].key] == out[j - 1].key
+                for i = held_first and 2 or 1, not between and not out[j].place.instance and j - 1 or 0 do
                     local secs, over = drive(to, j, i)
                     if secs and was_secs - secs > gain and over >= was_over then
                         -- The rest of the route counts too: a teleport used here is missing later.
@@ -817,6 +845,7 @@ function R.Build(o)
                 if cost < math.huge then
                     stop.wait = early(done, stop)
                     if stop.wait or barred(stop.place, out) then cost = cost + R.WAIT end
+                    if apart(stop.key, out[#out]) then cost = cost + R.WAIT end
                     if full(load, stop) then cost = cost + R.FULL end
                     if focus and need > room and stop.net > 0 and stop.key ~= focus and stop.far >= R.HERE and not leads(stop, focus) then
                         cost = cost + R.FULL / 2
@@ -892,6 +921,7 @@ function R.Build(o)
             if i > 1 and order[i].turn < order[i - 1].turn and not order[i].leaps then return end
             if o.locked and barred(order[i].place, order, i - 1) then return end
             if full(load, order[i]) then late = late + R.FULL end
+            if apart(order[i].key, order[i - 1]) then late = late + R.WAIT end
             load = load + order[i].net
             o.travel.Go(at, order[i].place.at, state)
             state.clock = state.clock + order[i].work
@@ -931,8 +961,9 @@ function R.Build(o)
 
     local function total(order)
         local state, at, load, late = o.travel.State(), o.start, o.log and o.log.have or 0, 0
-        for _, stop in ipairs(order) do
+        for i, stop in ipairs(order) do
             if full(load, stop) then late = late + R.FULL end
+            if apart(stop.key, order[i - 1]) then late = late + R.WAIT end
             load = load + stop.net
             o.travel.Go(at, stop.place.at, state)
             state.clock = state.clock + stop.work

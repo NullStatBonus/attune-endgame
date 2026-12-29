@@ -1,5 +1,5 @@
 CT ?= ct
-.PHONY: test test-lua test-ct test-intake intake accept plan screens stage check guard real orders
+.PHONY: test test-lua test-ct test-intake intake accept plan screens screen stage check guard real orders
 test: test-lua test-ct test-intake
 test-lua:
 	@luajit tests/run.lua
@@ -25,6 +25,11 @@ plan: stage
 # Draws every screen into build/screens/index.html for a visual check.
 screens: stage
 	@"$(CT)" test build/stage/AttuneEndgame --tests tests/render --client forever --render build/screens
+# The same for one file on one client: make screen FILE=test_guide CLIENT=era
+CLIENT ?= forever
+screen: stage
+	@rm -rf build/one; mkdir -p build/one; cp tests/render/$(FILE).lua build/one/
+	@"$(CT)" test build/stage/AttuneEndgame --tests build/one --client $(CLIENT) --render build/screens-$(CLIENT)
 # Plays whole routes on the chains of an installed Attune, read as text: make real ATTUNE=<folder>. Run it before every install.
 real:
 	@mkdir -p build; rm -f build/real.json; python3 -I tools/read_attune.py "$(ATTUNE)" build/real.lua > build/read.log

@@ -38,6 +38,36 @@ ct.test("the route follows the player and the quests", { failOnError = true }, f
     ctx.eq(ns.Engine.route.stops[1].place.name, "Steppes Giver")
 end)
 
+ct.test("an item in the bank is a step, and Mother Smolderweb is done with her poison", { failOnError = true }, function(ctx)
+    local ns = stage(ctx, IRONFORGE)
+    local A, E, held, ready, bags, bank, ill = ns.Adapter, ns.Engine, {}, {}, {}, {}, nil
+    A.onQuest = function(id) return held[id] == true end
+    A.questReady = function(id) return ready[id] == true end
+    A.inBags = function(id) return bags[id] or 0 end
+    A.itemCount = function(id) return (bags[id] or 0) + (bank[id] or 0) end
+    A.questName = function(id) return "Quest " .. id end
+    A.suffers = function(name) return name == ill end
+    local place = { key = "a", at = { 0, 0, 0 } }
+    local tool, kill = { id = "t", type = "Item", ref = 11231, makes = 11230, count = 1, quest = 4024, tool = true, loose = true, needs = {}, same = "Tool:11231:", place = place },
+        { id = "k", type = "Kill", ref = 10596, count = 1, needs = {}, same = "Kill:10596:", place = place }
+    -- E.Check asks the same questions as a plan.
+    local function look()
+        E.active, E.done = { { key = "x", entry = {}, steps = { t = tool, k = kill }, order = { tool, kill } } }, {}
+        E.route = { stops = { { key = "a", place = place, ids = { "t", "k" }, steps = {} } }, blocked = {} }
+        E.Check()
+        return E.done.t == true, E.done.k == true
+    end
+    Attune_DB.toons, E.listeners = {}, {}
+    ctx.eq((look()), true, "without the quest there is nothing to fetch")
+    held[4024] = true
+    ctx.eq((look()), true, "lost: the bank is no help")
+    bank[11231] = 1; ctx.eq((look()), false, "it lies in the bank")
+    bags[11231] = 1; ctx.eq((look()), true)
+    bags[11231], bank[11231], bank[11230] = nil, nil, 1; ctx.eq((look()), false, "what it turned into lies in the bank")
+    held[4866] = true
+    ctx.eq(select(2, look()), false); ill = "Quest 4866"; ctx.eq(select(2, look()), true)
+end)
+
 ct.test("moving far re-plans without any event", { failOnError = true }, function(ctx)
     local ns, world = stage(ctx, IRONFORGE)
     local before = ns.Engine.planned

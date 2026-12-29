@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.28.0
+
+- **Every step says what to do.** For 246 quests the tracker, the Route tab and the checklist now say whom to kill or what to click or use, where in the dungeon or zone that is, and for which quest. Point at a step to read the whole quest in a few sentences.
+- **One action, one step.** A step that used to say "kill him, then loot the safe" is now two. A boss that falls, an item in your bags or a line in your quest log ticks an action by itself. For the rest there is a **Done** button on the tracker and in the Route tab, and **Not done** takes it back.
+- **Shown, not told.** Outside, each action has its own waypoint. Inside a dungeon, where waypoints do not work, the step describes the place, and says when the boss is on the dungeon map.
+- **The way to hard-to-find doors.** Steps lead you point by point to Blackrock Depths, Blackrock Spire, the Temple of Atal'Hakkar, Dire Maul, Scholomance, Stratholme and other places that are hard to reach.
+- **Find who you look for.** People and enemies stand out by name in every step. `/aeg macro` gives you a macro that always targets who the current step is about. When they come into sight, the addon marks them with an icon of your choice, under **Settings > Navigation**.
+- **What to bring, before you leave.** The Dungeon checklist lists the items to bring, what to collect after you accept a quest, and what the quests give you to use, each with where it comes from. One set is enough for the group where that is so. The Love Potion now names all it needs.
+- **Items in your bank.** When a quest gave you an item to use and it lies in your bank, the route stops there first. When it is in neither your bags nor your bank, the step says so.
+- **Lower and Upper Blackrock Spire are separate runs.** The route puts something else between them when it can. You can still choose the other half yourself.
+- **Mother's Milk:** the step at Mother Smolderweb is done when you carry her poison, not when she dies. Handing it in comes next.
+- **Fewer wrong ways.** Quests that only deliver something no longer have a step in between. Two quests no longer come before they are offered. Several quests are done, taken or handed in at the right place, among them those of Awbee and Curator Thorius.
+- The prepared orders behind **Shortest route** were searched again.
+
 ## 0.27.0
 
 - **Notices of all addons share one stack.** The notice that names your new next stop no longer covers those of other addons that use LibThatThat. Under **Settings > Appearance > Notices** you set the place, size and opacity, or choose **Show in its own group**.
