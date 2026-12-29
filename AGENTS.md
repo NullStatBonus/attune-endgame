@@ -5,9 +5,18 @@
 - Start with the affected route, adapter or UI test. For tracker changes follow the [single-case example](docs/maintainers/agent-guide.md#one-tracker-case).
   Confirm one result per client. Keep missing results pending.
 - After a failure, check the prerequisite, failed case or plan first. Preserve the exit code through log filtering.
-- Set `CT_BIN` to the pinned `tools/ct` executable. When the change is complete and focused checks pass,
-  run `make check test plan CT="${CT_BIN:?}"` once. Repeat only on request or for a mandatory gate.
-  Use `make screens` for a complete visual review. Wait on the existing job for long route searches.
+- Set `CT_BIN` to the pinned `tools/ct` executable. Wait on the existing job for long route searches.
+- When the code is complete, use CT Visual in a browser to test the staged tracker or route on Era and Forever.
+  Verify the changed state, clipping, overlap and expected interaction. HIGH confidence never waives this.
+  Fix defects and recheck affected cases. Missing, failed or incomplete browser checks block playtesting.
+  `make screens` renders Forever only. Verify the Era flow too. Keep live evidence separate.
+- After direct and visual checks pass, prepare the final build for an authorized install. Verify the installed files.
+- After owner playtest approval, open the PR and run the full suite once per piece of work alongside CI.
+  Use `make check test plan CT="${CT_BIN:?}"`. Record the tested commit in the PR. Count equivalent required checks where permitted.
+  Do not repeat the full suite for pushes, merges or fixes. Rerun failed and affected cases. Get fresh playtest approval for player-facing fixes.
+  When the full result and required CI are green, ask for separate merge approval.
+- For work with no playable changes, keep the applicable checks and approvals. Skip the game install and playtest.
+- Repeat a full run only by request or for a mandatory gate.
 - A test in `tests/ct` plays at most 150 simulated seconds (`tests/ct_head.lua`). Test long play in `tests/run.lua`, and fill in the state in the client test.
 - Copy nothing from Attune into this repository, tests included. It has no license. `tests/fixture.lua` is invented data in the same shape.
 - Only `Adapter.lua` and the frame code in `UI.lua` and `Intro.lua` call the game. `Travel`, `Chains`, `Route` and `Runs` stay plain Lua.
