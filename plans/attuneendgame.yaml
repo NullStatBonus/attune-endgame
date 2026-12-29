@@ -30,7 +30,7 @@ requirements:
     probe: addon-loaded
     name: AttuneEndgame
 offline:
-  level: 9
+  level: 11
   toc: AttuneEndgame/AttuneEndgame_Vanilla.toc
   tocs:
     era: AttuneEndgame/AttuneEndgame_Vanilla.toc
