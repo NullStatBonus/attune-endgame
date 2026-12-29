@@ -96,7 +96,6 @@ facts = {
     "changelog_top": (re.search(r"^## (\d\S*)", read("CHANGELOG.md"), re.M) or [0, ""])[1],
     "change": change(),
     "pins": pins(),
-    "agents_checkthat": (re.search(r"checkthat (\d+\.\d+\.\d+)", read("AGENTS.md")) or [0, ""])[1],
     "private": sorted(f for f, t in texts.items() if PRIVATE.search(t)),
     "copied": sorted(f for f, t in texts.items() if COPIED.search(t) and not f.startswith(("tests/", "tools/guard"))),
     "game_calls": {f: sorted(set(m.strip("( ") for m in GAME.findall(re.sub(r"--.*", "", t)))) for f, t in lua.items()},
