@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.2
+
+- **More waypoints on the way to dungeons.** The way now has waypoints inside Blackrock Mountain, under the Temple of Atal'Hakkar, through Dire Maul, to Scholomance, to the back gate of Stratholme and into Blackmaw Hold.
+- **More waypoints on quests:** the stairs of Jintha'Alor, the volcano and the hot springs in Un'Goro Crater, and the caves of Haleh and Cyrus Therepentous.
+- **Haleh:** the waypoint led to the wrong place for the mouth of the cave.
+
 ## 0.32.1
 
 - **Entering a dungeon is a step of its own.** At the door the tracker says "Enter The Shapers Terrace". The steps inside show when you are in, or when you click **Done**.

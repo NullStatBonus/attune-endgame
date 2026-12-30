@@ -52,7 +52,7 @@ deny contains msg if {
 }
 
 # A point of a way without a position is only a sentence (#156). There may be fewer, never more: lower the number when you measure one.
-blind_limit := 60
+blind_limit := 23
 
 deny contains msg if {
 	object.get(input.guide, "blind", blind_limit + 1) > blind_limit

@@ -419,9 +419,17 @@ ct.test("a door that is hard to find has its way shown point by point", { failOn
     world.at = T.ToWorld(1428, 0.271, 0.25); E.last = world.at; E.Arrive()
     lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Take the big chain down to the rock that hangs in the middle")
     E.Arrive(); ctx.eq(select(3, W.Lines(stop)), at, "still there")
-    for _ = 1, 3 do ns.UI.Refresh(); ctx.ok(ns.UI.hud.tick.frame:IsShown(), "without a point the player says when it is done"); E.Mark(ns.UI.ticking, true) end
+    local function aims(p, what) ctx.ok(T.Distance(T.ToWorld(set[3], set[4], set[5]), T.ToWorld(1428, p[1], p[2])) < 5, what) end
+    aims({ 0.303, 0.242 }, "the waypoint is at the chain")
+    world.at = T.ToWorld(1428, 0.303, 0.242); E.last = world.at; E.Arrive()
+    lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Go down through the tomb inside the rock"); aims({ 0.293, 0.287 }, "the tomb")
+    world.at = T.ToWorld(1428, 0.293, 0.287); E.last = world.at; E.Arrive()
+    lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Walk down around the outside of the rock")
+    ns.UI.Refresh(); ctx.ok(ns.UI.hud.tick.frame:IsShown(), "without a point the player says when it is done"); E.Mark(ns.UI.ticking, true)
     world.at = T.ToWorld(1428, 0.264, 0.245); E.last = world.at; E.Arrive()
-    lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Go through the arch to the quarry", "down at the lower landing")
+    lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Go through the arch to the quarry", "down at the lower landing"); aims({ 0.224, 0.162 }, "the corner of the quarry")
+    world.at = T.ToWorld(1428, 0.224, 0.162); E.last = world.at; E.Arrive()
+    lines, _, at = W.Lines(stop); ctx.ok(lines[at]:find("Go to Blackrock Depths", 1, true), lines[at])
 end)
 
 -- A stop outside, a walk away from where the player is. who: a name and a place on a map, with the zones the client would name.
