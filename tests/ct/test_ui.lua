@@ -1843,31 +1843,37 @@ ct.test("a window at 250% fits the screen, and has its old size again at 100%", 
     local function size(scale) ctx.ok(ns.Themes().SetLook({ scale = scale }, false)); ctx.advance(1) end
     local open = { route = function() ns.UI.Open("route") end, settings = function() ns.OpenSettings("home") end }
     local function frame(id) return (id == "route" and ns.UI.window or ns.window).frame end
-    for _, id in ipairs({ "route", "settings" }) do
-        open[id](); ctx.advance(0.5)
-        local wide, high = frame(id):GetWidth(), frame(id):GetHeight()
-        for _, own in ipairs({ false, true }) do
-            if own then wide, high = wide + 20, high - 20; frame(id):SetSize(wide, high); frame(id):Hide(); open[id](); ctx.advance(0.5) end
-            local what = id .. (own and " with the player's size" or "")
-            local function fits(when)
-                local f = frame(id)
-                ctx.ok(f:GetWidth() * f:GetScale() <= UIParent:GetWidth() + 1 and f:GetHeight() * f:GetScale() <= UIParent:GetHeight() + 1, what .. " fits " .. when .. " at " .. f:GetScale())
-                ctx.ok(f:GetScale() > 1, what .. " is larger " .. when)
-            end
-            size(2.5); fits("while open")
-            frame(id):Hide(); open[id](); ctx.advance(0.5); fits("opened again")
-            ctx.reload(); ctx.advance(4); ns = ctx.ns; open[id](); ctx.advance(0.5); fits("after a reload")
-            size(1); near(frame(id):GetScale(), 1, what .. " scale"); near(frame(id):GetWidth(), wide, what .. " width"); near(frame(id):GetHeight(), high, what .. " height")
-            if own then -- pulled by the corner while large
-                size(2.5)
-                local f = frame(id)
-                f:StartSizing("BOTTOMRIGHT"); f:SetSize(f:GetWidth() - 10, f:GetHeight()); f:StopMovingOrSizing()
-                wide, high = f:GetWidth(), f:GetHeight()
-                f:Hide(); open[id](); ctx.advance(0.5); size(1); near(frame(id):GetWidth(), wide, what .. " width after a pull"); near(frame(id):GetHeight(), high, what .. " height after a pull")
-            end
-            size(0.25); near(frame(id):GetWidth(), wide, what .. " width at 25%"); near(frame(id):GetScale(), 0.25, what .. " scale at 25%"); size(1)
+    -- Both windows go through every step side by side, so that they share each reload: it is the slowest step here (#150).
+    local want = { route = {}, settings = {} }
+    local function each(todo) for _, id in ipairs({ "route", "settings" }) do todo(id, frame(id), want[id]) end end
+    local function again() each(function(id, f) f:Hide(); open[id]() end); ctx.advance(0.5) end
+    open.route(); open.settings(); ctx.advance(0.5)
+    each(function(_, f, w) w.wide, w.high = f:GetWidth(), f:GetHeight() end)
+    for _, own in ipairs({ false, true }) do
+        local by = own and " with the player's size" or ""
+        if own then each(function(_, f, w) w.wide, w.high = w.wide + 20, w.high - 20; f:SetSize(w.wide, w.high) end); again() end
+        local function fits(when)
+            each(function(id, f)
+                ctx.ok(f:GetWidth() * f:GetScale() <= UIParent:GetWidth() + 1 and f:GetHeight() * f:GetScale() <= UIParent:GetHeight() + 1, id .. by .. " fits " .. when .. " at " .. f:GetScale())
+                ctx.ok(f:GetScale() > 1, id .. by .. " is larger " .. when)
+            end)
         end
-        frame(id):Hide()
+        local function back(when, scale)
+            each(function(id, f, w)
+                near(f:GetWidth(), w.wide, id .. by .. " width " .. when); near(f:GetHeight(), w.high, id .. by .. " height " .. when)
+                ctx.ok(math.abs(f:GetScale() - scale) < 0.01, id .. by .. " scale " .. when .. ": " .. f:GetScale())
+            end)
+        end
+        size(2.5); fits("while open")
+        again(); fits("opened again")
+        ctx.reload(); ctx.advance(4); ns = ctx.ns; open.route(); open.settings(); ctx.advance(0.5); fits("after a reload")
+        size(1); back("at 100%", 1)
+        if own then -- pulled by the corner while large
+            size(2.5)
+            each(function(_, f, w) f:StartSizing("BOTTOMRIGHT"); f:SetSize(f:GetWidth() - 10, f:GetHeight()); f:StopMovingOrSizing(); w.wide, w.high = f:GetWidth(), f:GetHeight() end)
+            again(); size(1); back("after a pull", 1)
+        end
+        size(0.25); back("at 25%", 0.25); size(1)
     end
 end)
 
