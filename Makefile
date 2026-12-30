@@ -12,7 +12,8 @@ stage:
 	@{ echo 'local fixture = (function()'; cat tests/fixture.lua; echo 'end)()'; echo 'Attune_Data, AttuneLang, Attune_DB = fixture.data, fixture.lang, Attune_DB or { toons = {} }'; } > build/stage/Attune/Attune.lua
 # The window tests and the virtual player are most of the work: they are dealt out over PARTS files, each with every PARTS-th test, so that several run at once.
 # tests/ct_head.lua does that, and limits the simulated time of each test.
-PARTS ?= 6
+# At level 11 every case loads the client for 3 to 7 seconds, and ct test stops a file after 300. With 12 parts the longest takes about 170 on the CI runner (#150).
+PARTS ?= 12
 HEAD = grep -v '^--' tests/ct_head.lua | tr '\n' ' '
 test-ct: stage
 	@rm -rf build/ct; mkdir -p build/ct
