@@ -398,6 +398,15 @@ ct.test("the commands follow the standard of all addons", { failOnError = true }
     for _, word in ipairs({ "next", "goals", "done", "shop", "intro", "on", "off", "time", "times", "settings", "status", "get", "set", "demo", "debug", "log", "log clear", "testsettings", "help" }) do
         ctx.ok(listed:find("/aeg " .. word, 1, true), word .. " is listed")
         ctx.ok(not reply(word):find("Unknown command", 1, true), word .. " still works")
+        -- The right answer is not enough: the page has to be the one the command names. "done" comes right after "goals".
+        if word == "goals" or word == "done" then
+            local U = ns.UI
+            ctx.eq(U.tab, word, word .. " selects its tab")
+            for i, id in ipairs({ "route", "sheet", "shop", "goals", "done" }) do ctx.eq(U.tabs.buttons[i].mark:IsShown() == true, id == word, word .. ": the line under " .. id) end
+            ctx.eq(U.goals.frame:IsVisible(), word == "goals", word .. ": the Goals page")
+            ctx.eq(U.lists.done.frame:IsVisible(), word == "done", word .. ": the Completed list")
+            ctx.eq(U.search.frame:IsVisible(), word == "done", word .. ": the search box")
+        end
     end
     ctx.ok(listed:find("brd (", 1, true), "the goal keys")
     ns.confirm.Close(); ctx.advance(16)
