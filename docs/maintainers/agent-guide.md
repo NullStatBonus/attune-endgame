@@ -1,5 +1,17 @@
 # Attune Endgame focused checks
 
+## A way to a place that is hard to find
+
+Ways are in `ways` of `tools/guide.json`. `tools/build_guide.py` explains the format and writes `Data/Guide.lua`.
+
+- Start on open ground where the player arrives: from the flight master, the road or the border of the zone. The step to another zone is made by the addon.
+- Give every turn outside a measured point and one short sentence with a landmark. Record them with `/aeg way <note>` while walking.
+- Where the game gives no position, name what the player sees. They tick it.
+- Add `true` to a point that lies right above or below an earlier one, such as a door over the path or a landing under a bridge. Otherwise it is ticked too early.
+- Name the source of each point, and in `check` what nobody has confirmed in the game.
+- The map of the Eastern Plaguelands differs between Era and Forever. Say which client a point there is from.
+- `make guard` limits the points without a position (`blind_limit`). Lower the limit when you measure one.
+
 ## One tracker case
 
 Use Bash in a disposable checkout on the test machine. Set `CT_BIN` to the pinned toolkit executable.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.1
+
+- **Blackrock Mountain:** the waypoint now leads to the bridge over the lava. Standing on it no longer skips the steps down to Blackrock Depths.
+- **Cyrus Therepentous:** the waypoint now leads to the way into the cave first.
+
 ## 0.32.0
 
 - **Changing zones is a step of its own.** When the next step is in another zone, the tracker first says "Go to Un'Goro Crater", and your waypoint leads to the pass or tunnel into it. The step is done when you are there. When the way leads through more zones, each has its own step.

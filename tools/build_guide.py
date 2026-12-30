@@ -14,7 +14,7 @@ guide.json is written by hand, in our own words, from the quest audit of 2026-12
           use: the item that the quest hands out is needed here.
   ways    How to reach a door that is hard to find, by key of the dungeon or of the place. from: one list of points for each side.
           A point is [map, x, y, what to do there]. Map 0: the game has no point there, so only the words lead on.
-          true after that: it lies right above the way to an earlier point, so it only counts once the player was at that one.
+          true after that: it lies right above or below an earlier point, so it only counts once all points before it are done.
           Measure them with /aeg way while walking.
 Use: python3 tools/build_guide.py [--gaps]   (--gaps only lists what is missing)
 """
@@ -137,7 +137,7 @@ ns.Guide = {
 ns.Steps = {
 %s
 }
--- The way to a door that is hard to find, by key of the dungeon or place: one list of { map, x, y, what to do there } for each side. Map 0 has no point. true: only counts after the points before it.
+-- The way to a door that is hard to find, by key of the dungeon or place: one list of { map, x, y, what to do there } for each side. Map 0 has no point. true: only counts once the points before it are done.
 ns.Ways = {
 %s
 }

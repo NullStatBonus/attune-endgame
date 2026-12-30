@@ -415,8 +415,13 @@ ct.test("a door that is hard to find has its way shown point by point", { failOn
     ctx.eq(lines[at], "Ride up the ramp to the gate of Blackrock Mountain")
     world.at = T.ToWorld(1428, 0.294, 0.383); E.last = world.at; E.Arrive()
     lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Follow the path up to the bridge over the lava")
-    ns.UI.Refresh(); ctx.ok(ns.UI.hud.tick.frame:IsShown(), "without a point the player says when it is done"); ns.Engine.Mark(ns.UI.ticking, true)
+    -- The bridge is right above a later point of the way: standing on it does not skip what lies between.
+    world.at = T.ToWorld(1428, 0.271, 0.25); E.last = world.at; E.Arrive()
     lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Take the big chain down to the rock that hangs in the middle")
+    E.Arrive(); ctx.eq(select(3, W.Lines(stop)), at, "still there")
+    for _ = 1, 3 do ns.UI.Refresh(); ctx.ok(ns.UI.hud.tick.frame:IsShown(), "without a point the player says when it is done"); E.Mark(ns.UI.ticking, true) end
+    world.at = T.ToWorld(1428, 0.264, 0.245); E.last = world.at; E.Arrive()
+    lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Go through the arch to the quarry", "down at the lower landing")
 end)
 
 -- A stop outside, a walk away from where the player is. who: a name and a place on a map, with the zones the client would name.

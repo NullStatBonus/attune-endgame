@@ -8143,9 +8143,9 @@
       "Ride up the ramp to the gate of Blackrock Mountain"
      ],
      [
-      0,
-      0,
-      0,
+      1428,
+      27.1,
+      25,
       "Follow the path up to the bridge over the lava"
      ],
      [
@@ -8170,7 +8170,8 @@
       1428,
       26.4,
       24.5,
-      "Take the lower chain to {Lothos Riftwaker}"
+      "Take the lower chain to {Lothos Riftwaker}",
+      true
      ],
      [
       0,
@@ -8193,9 +8194,9 @@
       "Enter the tunnel between the two stone faces"
      ],
      [
-      0,
-      0,
-      0,
+      1428,
+      27.1,
+      25,
       "Follow the path to the bridge over the lava"
      ],
      [
@@ -8220,7 +8221,8 @@
       1428,
       26.4,
       24.5,
-      "Take the lower chain to {Lothos Riftwaker}"
+      "Take the lower chain to {Lothos Riftwaker}",
+      true
      ],
      [
       0,
@@ -8240,7 +8242,8 @@
     "https://theforeverguides.com/zones/blackrock-mountain/",
     "https://classicwowforever.com/dungeons/blackrock-depths/",
     "https://blizzardwatch.com/2019/09/11/wow-classic-end-game-dungeon-entrance-levels-45-60/",
-    "https://metabot.gg/en/wow-forever/npcs/lothos-riftwaker-14387"
+    "https://metabot.gg/en/wow-forever/npcs/lothos-riftwaker-14387",
+    "https://github.com/Polestar-Guides/polestar/issues/7019"
    ],
    "check": "Which way the arch and the quarry turn after the lower chain; the name of the quarry corner"
   },
@@ -8254,9 +8257,9 @@
       "Ride up the ramp to the gate of Blackrock Mountain"
      ],
      [
-      0,
-      0,
-      0,
+      1428,
+      27.1,
+      25,
       "Follow the path up to the bridge over the lava"
      ],
      [
@@ -8298,9 +8301,9 @@
       "Enter the tunnel between the two stone faces"
      ],
      [
-      0,
-      0,
-      0,
+      1428,
+      27.1,
+      25,
       "Follow the path to the bridge over the lava"
      ],
      [
@@ -8339,7 +8342,8 @@
     "https://theforeverguides.com/zones/blackrock-mountain/",
     "https://classicwowforever.com/dungeons/blackrock-depths/",
     "https://blizzardwatch.com/2019/09/11/wow-classic-end-game-dungeon-entrance-levels-45-60/",
-    "https://classicwowforever.com/dungeons/blackrock-spire/"
+    "https://classicwowforever.com/dungeons/blackrock-spire/",
+    "https://github.com/Polestar-Guides/polestar/issues/7019"
    ],
    "check": "The chain, the ledge and the balcony. One guide walks up the wall ledge without the chain"
   },
@@ -8353,9 +8357,9 @@
       "Ride up the ramp to the gate of Blackrock Mountain"
      ],
      [
-      0,
-      0,
-      0,
+      1428,
+      27.1,
+      25,
       "Follow the path up to the bridge over the lava"
      ],
      [
@@ -8397,9 +8401,9 @@
       "Enter the tunnel between the two stone faces"
      ],
      [
-      0,
-      0,
-      0,
+      1428,
+      27.1,
+      25,
       "Follow the path to the bridge over the lava"
      ],
      [
@@ -8438,7 +8442,8 @@
     "https://theforeverguides.com/zones/blackrock-mountain/",
     "https://classicwowforever.com/dungeons/blackrock-depths/",
     "https://blizzardwatch.com/2019/09/11/wow-classic-end-game-dungeon-entrance-levels-45-60/",
-    "https://classicwowforever.com/dungeons/blackrock-spire/"
+    "https://classicwowforever.com/dungeons/blackrock-spire/",
+    "https://github.com/Polestar-Guides/polestar/issues/7019"
    ],
    "check": "As for the lower half"
   },
@@ -8903,9 +8908,9 @@
       "Ride to the far northeast end of the zone"
      ],
      [
-      0,
-      0,
-      0,
+      1428,
+      93.2,
+      32.6,
       "Find the cave hidden in the hills"
      ]
     ]
@@ -8913,7 +8918,7 @@
    "sources": [
     "https://theforeverguides.com/quests/a-taste-of-flame/"
    ],
-   "check": "The path to the cave"
+   "check": "The path to the cave. The point is where drakes guard the way in, not a surveyed entrance"
   },
   "1447:79.2:73.6": {
    "from": [
@@ -8984,9 +8989,9 @@
       "Ride up the ramp to the gate of Blackrock Mountain"
      ],
      [
-      0,
-      0,
-      0,
+      1428,
+      27.1,
+      25,
       "Follow the path up to the bridge over the lava"
      ],
      [
@@ -9010,9 +9015,9 @@
       "Enter the tunnel between the two stone faces"
      ],
      [
-      0,
-      0,
-      0,
+      1428,
+      27.1,
+      25,
       "Follow the path to the bridge over the lava"
      ],
      [
@@ -9033,7 +9038,8 @@
     "https://theforeverguides.com/zones/blackrock-mountain/",
     "https://classicwowforever.com/dungeons/blackrock-depths/",
     "https://blizzardwatch.com/2019/09/11/wow-classic-end-game-dungeon-entrance-levels-45-60/",
-    "https://worstguidesever.com/wow-forever-shadowforge-key-guide/"
+    "https://worstguidesever.com/wow-forever-shadowforge-key-guide/",
+    "https://github.com/Polestar-Guides/polestar/issues/7019"
    ],
    "check": "The stairs in the rock"
   }

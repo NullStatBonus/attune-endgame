@@ -384,7 +384,7 @@ function E.Way(stop, i)
     if now and not E.flying then trip.way = out end
     return out, 0
 end
--- A point is passed when the player comes near it, or near a later one. Some are right above the way to an earlier one: those only count in order.
+-- A point is passed when the player comes near it, or near a later one. Some lie right above or below an earlier one: those only count in order.
 -- A zone is reached when the game says so, or at the other side of the crossing.
 local function pass(stop, here, map)
     local way, via = E.Way(stop)
@@ -395,7 +395,7 @@ local function pass(stop, here, map)
     for i = #way, via + 1, -1 do
         local w = way[i]
         local there = w.to and (w[1] == map or near(w.to)) or not w.to and near(point(w))
-        for j = via + 1, w[5] and i - 1 or 0 do there = there and not point(way[j]) end
+        there = there and (not w[5] or i == via + 1)
         if there then
             way.via = i
             E.Aim(); changed()
