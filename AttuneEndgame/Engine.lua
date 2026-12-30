@@ -10,6 +10,7 @@ E.REST, E.JUMP = 30, 2000 -- a jump this far, such as a teleport, does not wait
 E.AGE = 60 -- seconds before the times are refreshed for a player who stands still
 E.TICK = 5
 E.SLICE = 2 -- milliseconds of planning a frame
+E.SHAKES = 3 -- how often a plan tries something quite different
 
 local function log(...) if ns.Log then ns.Log(...) end end
 local function char() return ns.db.char end
@@ -618,11 +619,14 @@ local function plan(why)
     local fresh = E.fresh
     E.fresh = nil
     local ask = { goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
-        budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), run = not char().pin and char().lead or nil, half = char().half, chosen = char().next,
+        budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), mine = not fresh and E.mine or nil, shakes = E.SHAKES, run = not char().pin and char().lead or nil, half = char().half, chosen = char().next,
         travel = network(), runs = E.Runs(), log = A.questLog(), clearing = not fresh and E.route and E.route.clearing or nil, onQuest = A.onQuest, inside = A.instance(), wing = E.Wing() and "in:" .. E.Wing().key or nil, locked = ns.Locked(function(item) return (A.inBags(item) or 0) > 0 end), hide = hide(),
         pause = pause }
     local route = ns.Route.Build(ask)
     ask.sign = sign(ask)
+    -- The next plan goes on from this route, so it only gets better, and the way ahead stays the same.
+    E.mine = not ask.pin and route.keys or nil
+    ask.mine = E.mine
     E.ask = route.prepared and not ask.pin and ask or nil
     if not E.ask then E.next, char().lead, char().next = nil, nil, nil end -- nothing to compare: an old choice does not come back later
     -- Steps of whole types that are switched off count as hidden too, unless a shown goal has them.

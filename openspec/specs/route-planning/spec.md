@@ -112,7 +112,7 @@ A quest that starts from a dropped item SHALL be taken where the item drops, and
 - **THEN** the route does not ask for Incendius!
 
 ### Requirement: An open stop at hand comes first
-When the player stands at a person with an open step and the quest log has room, that step SHALL come before the route leaves, whatever it is for.
+When the player stands at a person with an open step and the quest log has room, that step SHALL come before the route leaves, whatever it is for. With 15 or more free places, that SHALL include quests whose turn is much later. Quests of one person SHALL be at one place.
 
 #### Scenario: Two camps
 - **WHEN** the player stands next to a quest giver of a less important goal
@@ -151,8 +151,15 @@ Items that a quest asks for and that are crafted, gathered or bought SHALL be a 
 - **WHEN** the items were used for the quest
 - **THEN** the route does not ask for them again
 
+### Requirement: The least time from here decides
+With Shortest route, the planner SHALL take the player's place, quest log, items and finished steps, and SHALL look for the order with the least travel, waiting and dungeon runs together. It SHALL go on from the best route it found before. It SHALL never return a route that costs more than the one it started from, and SHALL change the current stop only when that saves minutes.
+
+#### Scenario: A quest giver on the way out
+- **WHEN** the player stands at Light's Hope Chapel with an empty quest log
+- **THEN** its quests come before a trip to another zone
+
 ### Requirement: Shortest route follows a prepared order
-With Shortest route, the planner SHALL follow the order prepared for the player's faction and filters, and SHALL respect prerequisites, snoozes, a goal put first and the quest log limit. A step the prepared order does not know SHALL still be planned. Without a prepared order that fits, the live planner SHALL decide. A new prepared order SHALL replace an old one only when whole routes with a tight quest log need no more dungeon visits with it.
+With Shortest route, the planner SHALL start from the order prepared for the player's faction and filters, and SHALL respect prerequisites, snoozes, a goal put first and the quest log limit. A step the prepared order does not know SHALL still be planned. Without a prepared order that fits, the live planner SHALL decide. A new prepared order SHALL replace an old one only when whole routes with a tight quest log need no more dungeon visits with it.
 
 #### Scenario: Much is done already
 - **WHEN** the player has done many steps in another order

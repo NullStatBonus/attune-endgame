@@ -129,8 +129,22 @@ Inside a dungeon and at a place of work, the tracker SHALL say below the current
 - **THEN** the step names the item and says that it is not in the bags or the bank
 
 ### Requirement: One line is one action
-Every line of a step SHALL be one action, and SHALL name the person or enemy it is about. An action SHALL be ticked by a defeated boss, an item in the bags, a quest in the log or a line of the quest log that proves it. For any other action the tracker SHALL offer "Done", and the Route tab SHALL offer "Done" and "Not done". Kills and ticks inside a dungeon SHALL be forgotten when the run ends.
+Every line of a step SHALL be one action, and SHALL name the person or enemy it is about. An action SHALL be ticked by a defeated boss, an item in the bags, a quest in the log or a line of the quest log that proves it. For any other action the tracker SHALL offer "Done", and the details window SHALL offer "Done" and "Not done". Kills and ticks inside a dungeon SHALL be forgotten when the run ends.
 
 #### Scenario: A kill, then a use
 - **WHEN** a step needs Bael'Gar killed and an item used on his body
 - **THEN** the kill is the current step first, and using the item follows once he is dead or the player clicks "Done"
+
+### Requirement: The details window tells everything about a step
+A right-click on the tracker SHALL open a window with the current step: where, how, what to have, every action, whom to hand in to, the whole quest, and what completes the step. Opened from the tracker it SHALL follow the tracker, and opened from a step of the Route tab it SHALL keep that step. It SHALL not open on top of the route window until the player drags it. A left-click on the tracker SHALL open the route.
+
+#### Scenario: What completes it
+- **WHEN** the game does not report an action, such as opening a door
+- **THEN** the window says so, and says to click "Done"
+
+### Requirement: The tracker goes on by itself
+When the game reports what a step asks for, the tracker SHALL go to the next step without a click, and its waypoint SHALL lead to where that step is done. Being in a zone SHALL never complete a step.
+
+#### Scenario: A quest is accepted
+- **WHEN** the player accepts the quest of the current step
+- **THEN** the next action is shown within a few seconds

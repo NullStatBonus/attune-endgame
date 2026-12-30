@@ -264,7 +264,10 @@ ct.test("a step says whom, where, how and for which quest", { failOnError = true
     ctx.ok(lines[3]:find("(0 of 10)", 1, true), lines[3])
     ctx.eq(lines[4], "Accept Quest 4201. This quest takes 2 visits")
     ctx.eq(bare(lines[5]), "Kill High Interrogator Gerstahn"); ctx.ok(lines[6]:find("Hand in Quest 4241", 1, true), lines[6])
-    ctx.ok(W.Tip(of[1], "x"):find("Quest 4024: ", 1, true), "the whole quest in the tooltip")
+    -- The mouseover: short lines, and what completes the step.
+    local tip = bare(W.Tip(of[1], nil, "click"))
+    for _, text in ipairs({ "Kill Bael'Gar\nBlackrock Depths\n", "In your bags: Item 11231", "Next: Use the Altered Black Dragonflight Molt", "Quest: Quest 4024", "Hand in to: Cyrus Therepentous", "Done when the boss is dead." }) do ctx.ok(tip:find(text, 1, true), text .. " in " .. tip) end
+    ctx.ok(not tip:find("prerequisite", 1, true), "the whole story is for the details window")
     U.Refresh()
     ctx.eq(U.hud.now:GetText(), lines[1])
     ctx.ok(U.hud.where:GetText():find("The western end of the Dark Iron Highway", 1, true), U.hud.where:GetText())
@@ -292,6 +295,41 @@ ct.test("a step says whom, where, how and for which quest", { failOnError = true
     local sheet = shown(U.lists.sheet.items)
     ctx.ok(sheet:find("Take Item 11231 from your bank", 1, true), sheet)
     ctx.ok(sheet:find("Kill Bael'Gar", 1, true), sheet)
+end)
+
+ct.test("the details window tells everything about a step, and says what completes it", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local W, U, E = ns.Words, ns.UI, ns.Engine
+    ns.Adapter.onQuest = function(id) return id == 4024 end
+    ns.Adapter.inBags = function(id) return id == 11231 and 1 or 0 end
+    ns.Adapter.itemCount = ns.Adapter.inBags
+    local stop = brdRun(ns, { { "Item", 11230 }, { "Item", 11309 } })
+    U.Refresh()
+    local function text() local out = {}; for _, s in ipairs(U.parts.lines) do if s:IsShown() then out[#out + 1] = bare(s:GetText()) end end; return table.concat(out, "\n") end
+    -- A right-click on the tracker: the current step, and the window goes along with it.
+    U.hud:GetScript("OnMouseUp")(U.hud, "RightButton"); ctx.advance(0.1)
+    ctx.ok(U.detail.frame:IsShown() and not (U.window and U.window.frame:IsShown()), "the details, not the route")
+    for _, want in ipairs({ "Kill Bael'Gar", "Blackrock Depths", "In your bags: Item 11231", "All steps here", "2. Use the Altered Black Dragonflight Molt", "What completes it\nDone when the boss is dead.", "Hand in to: Cyrus Therepentous", "bring his Altered Black Dragonflight Molt" }) do ctx.ok(text():find(want, 1, true), want .. " in " .. text()) end
+    U.parts.tick.buttons[1]:Click(); ctx.advance(0.1)
+    ctx.eq(select(3, W.Lines(stop)), 2); ctx.ok(text():find("^Use the Altered Black Dragonflight Molt"), text())
+    ctx.ok(not U.parts.tick.frame:IsShown(), "this one ends with the item")
+    -- A click on a step of the route: that step, whatever the tracker is at. It is not marked as done.
+    U.Open("route"); U.Pick("s1.3"); ctx.advance(0.1)
+    local d, r = U.detail.frame, U.window.frame
+    ctx.ok(d:GetRight() <= r:GetLeft() or d:GetLeft() >= r:GetRight(), "beside the route, not on top of it")
+    ctx.ok(text():find("^Open the 12 relic coffer doors"), text()); ctx.ok(text():find("Click Done when you did it", 1, true), text())
+    ctx.eq(W.Parts(stop.steps[2])[1].finished, false)
+    U.Pick("s1.1"); ctx.advance(0.1); ctx.ok(U.parts.back.frame:IsShown(), "a finished one can be taken back")
+    U.parts.back.buttons[1]:Click(); ctx.advance(0.1); ctx.eq(select(3, W.Lines(stop)), 1)
+    -- The last action of a step ends with the step: a recipe that is not looted yet, not only the boss.
+    ctx.ok(W.Proof(W.Parts(stop.steps[1])[2]):find("Done when you have", 1, true), W.Proof(W.Parts(stop.steps[1])[2]))
+    -- On the way there: the walk, and what follows it.
+    stop.legs, W.at = { { kind = "walk", at = stop.place.at, secs = 600, name = "Blackrock Depths" } }, nil
+    E.trip = { key = stop.key, legs = stop.legs, now = 1, since = 0, steps = stop.steps }; U.Refresh(); U.Details(); ctx.advance(0.1)
+    ctx.ok(text():find("Done when you get there", 1, true) and text():find("From here", 1, true) and not text():find("^Way"), text())
+    stop.legs, W.at, E.trip = {}, stop.key, nil; U.Refresh()
+    -- The mouseover of the tracker.
+    U.hud:GetScript("OnEnter")(U.hud); ctx.ok(GameTooltip:IsShown() and GameTooltip:IsOwned(U.hud)); U.hud:GetScript("OnLeave")(U.hud); ctx.ok(not GameTooltip:IsShown())
 end)
 
 -- One stop outside with steps of our own, and a trip that is on its last walk.

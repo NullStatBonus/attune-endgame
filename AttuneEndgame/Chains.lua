@@ -107,6 +107,11 @@ function C.Read(o)
         if type(spot) == "string" then return inName[spot] and within(inName[spot]) end
         if type(spot) == "table" then return person(spot[1], spot[2], spot[3], spot[4], zone) end
     end
+    -- Our own spots first, so that nobody ends up at two places.
+    local ids = {}
+    for id in pairs(quests) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do for _, spot in ipairs({ quests[id].take or false, quests[id].give or false }) do if type(spot) == "table" then known(spot) end end end
     local function giver(quest, zone)
         local g = o.data.questGivers[quest]
         -- Attune's spot is on a map of its own. That map says more about the person than the zone of the quest does.
@@ -116,8 +121,9 @@ function C.Read(o)
     local function parts(step)
         local q, inside = quests[step.ref] or {}, byName[step.where]
         local from = giver(step.ref, step.where)
-        local take = type(q.take) == "string" and known(q.take)
-            or from and not from.unsure and from or known(q.take, step.where) or from or inside and within(inside)
+        local own = known(q.take, step.where)
+        -- Our own spot for a person wins: Attune's can be from an older map. It may name somebody else who gives the quest too.
+        local take = own and (own.instance or not from or from.unsure or from.name == own.name) and own or from or inside and within(inside)
         local give
         if type(q.give) == "number" then give = giver(q.give) else give = known(q.give, step.where) end
         -- The player's own hand-in wins where the data has none, or is clearly somewhere else.

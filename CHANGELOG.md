@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.29.0
+
+- **The route starts from where you are.** With **Shortest route** the addon now takes your position, your quest log, your bags and what is done, and looks for the order that costs you the least time from there: travel, waiting and dungeon runs together. The prepared order is only its first guess. It keeps the better route it found, so your next stop does not jump around.
+- **Nobody beside you is walked past.** With 15 or more free places in your quest log, you take every quest at hand before you leave, whatever it is for.
+- **Quest givers stand where they stand.** About 50 quests were planned at an old or inexact spot, among them those of Betina Bigglezink at Light's Hope Chapel. Quests of one person are now always one stop.
+- **All details in one window.** Right-click the tracker, or click a step in the Route tab, to read everything about a step: where, how, what to have with you, every action, whom to hand in to, the whole quest, and what completes it. From the tracker, the window goes along with you.
+- **A mouseover you can scan.** Point at the tracker or a step for the short version: where, what you have or miss, what comes next, for which quest, and what completes the step.
+- **Done** and **Not done** moved from the rows of the Route tab to the new window. **Done** on the tracker stays.
+
 ## 0.28.0
 
 - **Every step says what to do.** For 246 quests the tracker, the Route tab and the checklist now say whom to kill or what to click or use, where in the dungeon or zone that is, and for which quest. Point at a step to read the whole quest in a few sentences.

@@ -63,7 +63,7 @@ Headings of the Dungeon checklist and the Shopping list SHALL fold and open with
 - **THEN** its entries are hidden, and the heading says that 1 is missing
 
 ### Requirement: Steps show details
-A numbered step SHALL show below it where it is done and for which quest. Its tooltip SHALL tell the whole quest.
+A numbered step SHALL show below it where it is done and for which quest. Its tooltip SHALL be short lines: the action, where, what the player has or misses, the next action, the quest, whom to hand in to, and what completes the step. A click on a step SHALL open the details window.
 
 #### Scenario: Open a dungeon stop
 - **WHEN** the player opens the stop for Blackrock Depths

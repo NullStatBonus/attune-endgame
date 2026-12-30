@@ -47,7 +47,7 @@ function X.Compare(o, keep)
         local ask = {}
         for k, v in pairs(o) do ask[k] = v end
         -- The stop the player is on the way to would win every comparison.
-        ask.run, ask.before, ask.clearing, ask.budget, ask.stops = run, nil, nil, nil, X.STOPS
+        ask.run, ask.before, ask.clearing, ask.budget, ask.stops, ask.shakes = run, nil, nil, nil, X.STOPS, nil
         return ns.Route.Build(ask)
     end
     local first = play()

@@ -252,11 +252,96 @@ function W.Detail(step)
     if about.how then return text and text .. "\n" .. W.How(step) or W.How(step) end
     return text
 end
--- For the tooltip: the whole quest in a few sentences.
-function W.Tip(step, title)
-    for _, q in ipairs(step.ref and not ns.Chains.GATE[step.type] and whose(step) or {}) do
-        if ns.Guide[q] then return L["%s\n\n%s: %s"]:format(title, W.Quest(q, true) or L["a quest"], L[ns.Guide[q].text]) end
+-- What completes a step. Second: whether the addon sees it by itself. Otherwise the player says so.
+function W.Proof(step)
+    local part, kind = step.part, step.type
+    if step.ride then return L["Done when you get there."], true end
+    if step.way then return L["Done when you get there. You can also click Done."], true end
+    -- The last action ends with the step itself.
+    if part and not step.loose and step.nth == step.parts then part = nil end
+    if part then
+        if part.item then return L["Done when you have %s."]:format(W.Item(part.item)), true end
+        if part.taken then return L["Done when the quest is in your log."], true end
+        if part.goal then return L["Done when your quest log counts it."], true end
+        if part.boss then return L["Done when the boss is dead."], true end
+        return L["The game does not report this. Click Done when you did it."], false
     end
+    if step.goods or step.tool then return L["Done when it is in your bags."], true end
+    if kind == "Pick Up" then return L["Done when you accept the quest."], true end
+    if kind == "Turn In" or kind == "Quest" then return L["Done when you hand in the quest."], true end
+    if kind == "Work" and (ns.Needs[step.ref] or {}).fetch then return L["Done when your quest log counts it."], true end
+    if kind == "Work" then return L["Done when the quest is ready to hand in."], true end
+    if kind == "Item" then return (step.count or 1) > 1 and L["Done when you have %d of %s."]:format(step.count, W.Item(step.ref)) or L["Done when you have %s."]:format(W.Item(step.ref)), true end
+    if kind == "Kill" and ns.Poisons[step.ref] then return L["Done when you have the poison."], true end
+    if kind == "Kill" then return L["Done when Attune counts the kill."], true end
+    if kind == "Interact" or kind == "Click" then return L["Done when Attune counts it."], true end
+    if kind == "Rep" or kind == "Earn" then return L["Done when your reputation is high enough."], true end
+end
+-- Everything about one step, in the order a player asks: what, where, how, what to have, what comes next, for which quest, what completes it.
+-- The mouseover shows a part of it, the details window all. title: the words of the row, when it has its own.
+local TONE = { gold = "|cffffd100", teal = "|cff5ce0cc", green = "|cff7fd48b", amber = "|cffffb347", dim = "|cff808080" }
+local function tone(color, text) return TONE[color] .. text:gsub("|r", "|r" .. TONE[color]) .. "|r" end
+W.Tone = tone
+-- A colored label with plain words after it.
+local function lead(color, words, rest) return TONE[color] .. words:format("|r" .. rest) end
+function W.Details(step, title)
+    local d = { title = title or W.Do(step), done = step.finished == true, where = {}, have = {}, actions = {}, quests = {} }
+    local function where(text) if text then d.where[#d.where + 1] = text end end
+    d.proof, d.seen = W.Proof(step)
+    if step.way or step.ride then
+        where(step.to)
+        for i, text in ipairs(step.after or {}) do d.actions[i] = { text = text, now = i == 1 } end
+        return d
+    end
+    local place, list = step.place, step.ref and not step.goods and not ns.Chains.GATE[step.type] and whose(step) or step.quest and { step.quest } or {}
+    if place and place.instance then where(tone("teal", place.instance.name and place.name or place.name or "?")) elseif place and not step.goods then where(W.At(step)) end
+    where(W.Spot(step))
+    d.how = W.How(step)
+    for _, q in ipairs(list) do
+        local about, quest = ns.Guide[q] or {}, ns.Quests[q] or {}
+        d.quests[#d.quests + 1] = { name = W.Quest(q, true) or L["a quest"], story = about.text and L[about.text],
+            back = step.type ~= "Turn In" and type(quest.give) == "table" and quest.give[4] and L["%s, %s (%.0f, %.0f)"]:format(W.Tint("{" .. quest.give[4] .. "}"), A.mapName(quest.give[1]) or "?", quest.give[2], quest.give[3]) or nil }
+        for _, t in ipairs(step.type ~= "Pick Up" and not step.tool and not step.goods and about.tools or {}) do
+            local made = t[2] and t[2] ~= 0 and (A.itemCount(t[2]) or 0) > 0
+            if step.type == "Turn In" then made = not t[3] elseif A.questReady(q) then made = true end -- some are only for the hand-in
+            local bags, all = A.inBags(t[1]) or 0, A.itemCount(t[1]) or 0
+            if not made then d.have[#d.have + 1] = { W.Item(t[1]), bags > 0 and "bags" or all > 0 and "bank" or "missing" } end
+        end
+    end
+    local whole = step.part and getmetatable(step) and getmetatable(step).__index or nil
+    for _, p in ipairs(type(whole) == "table" and W.Parts(whole) or {}) do
+        d.actions[#d.actions + 1] = { text = W.Do(p), done = p.finished, now = p.nth == step.nth }
+    end
+    return d
+end
+local HAVE = { bags = { "green", L["In your bags: %s"] }, bank = { "amber", L["In your bank: %s"] }, missing = { "amber", L["Missing: %s"] } }
+function W.HaveLine(h) return lead(HAVE[h[2]][1], HAVE[h[2]][2], h[1]) end
+W.TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t "
+-- The mouseover: short lines to scan, in the colors that the windows use. hint: what a click does, or nil.
+function W.Tip(step, title, hint)
+    local d = W.Details(step, title)
+    local out = { d.done and W.TICK .. tone("dim", d.title) or tone("gold", d.title) }
+    local function add(text, gap) if text then out[#out + 1] = (gap and "\n" or "") .. text end end
+    for _, text in ipairs(d.where) do add(text) end
+    add(d.how)
+    if not d.done then
+        for i, h in ipairs(d.have) do add(W.HaveLine(h), i == 1) end
+        local after, more = false, 0
+        for _, a in ipairs(d.actions) do
+            if after and not a.done then more = more + 1; if more == 1 then add(lead("gold", L["Next: %s"], a.text), #d.have == 0) end end
+            after = after or a.now
+        end
+        if more > 1 then add(tone("dim", more == 2 and L["1 more step"] or L["%d more steps"]:format(more - 1))) end
+    end
+    local names = {}
+    for i, q in ipairs(d.quests) do if i <= 2 then names[i] = q.name end end
+    if names[1] then add(lead("dim", #d.quests == 1 and L["Quest: %s"] or L["Quests: %s"], table.concat(names, ", ")), true) end
+    if #d.quests > 2 then add(tone("dim", L["and %d more"]:format(#d.quests - 2))) end
+    if d.quests[1] and d.quests[1].back then add(lead("dim", L["Hand in to: %s"], d.quests[1].back)) end
+    if not d.done and d.proof then add(d.seen and tone("dim", d.proof) or tone("amber", d.proof), not names[1]) end
+    if #out == 1 then return end
+    if hint then add(tone("dim", hint), true) end
+    return table.concat(out, "\n")
 end
 -- Whether the guide names this item, so the windows wait for its name.
 local named

@@ -10,13 +10,13 @@ test-intake:
 stage:
 	@rm -rf build/stage; mkdir -p build/stage; cp -R AttuneEndgame tests/stub/Attune build/stage/
 	@{ echo 'local fixture = (function()'; cat tests/fixture.lua; echo 'end)()'; echo 'Attune_Data, AttuneLang, Attune_DB = fixture.data, fixture.lang, Attune_DB or { toons = {} }'; } > build/stage/Attune/Attune.lua
-# The window tests are most of the work: they are dealt out over PARTS files, each with every PARTS-th test, so that several run at once.
+# The window tests and the virtual player are most of the work: they are dealt out over PARTS files, each with every PARTS-th test, so that several run at once.
 # tests/ct_head.lua does that, and limits the simulated time of each test.
 PARTS ?= 6
 HEAD = grep -v '^--' tests/ct_head.lua | tr '\n' ' '
 test-ct: stage
 	@rm -rf build/ct; mkdir -p build/ct
-	@for f in tests/ct/test_*.lua; do n=$$(basename $$f .lua); parts=1; [ $$n != test_ui ] || parts=$(PARTS); \
+	@for f in tests/ct/test_*.lua; do n=$$(basename $$f .lua); parts=1; case $$n in test_ui|test_player) parts=$(PARTS);; esac; \
 		for i in $$(seq 1 $$parts); do { $(HEAD) | sed "s/PARTS/$$parts/g; s/PART/$$i/g"; echo; tail -n +2 $$f; } > build/ct/$$n"_"$$i.lua; done; done
 	@"$(CT)" test build/stage/AttuneEndgame --tests build/ct --client both $(if $(CTJOBS),-j $(CTJOBS))
 plan: stage

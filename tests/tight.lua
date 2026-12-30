@@ -1,7 +1,7 @@
 -- Plays whole routes with a tight quest log on the chains of an installed Attune: make real ATTUNE=<folder>.
 -- The log is counted as the game does: quests nobody needs, and those the route takes and hands in.
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Guide", "Data/Orders", "Travel", "Chains", arg[1] or "AttuneEndgame/Route", "Learn", "Runs" } do
+for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Guide", "Data/Orders", "Travel", "Chains", arg[1] or "AttuneEndgame/Route", "Shorten", "Learn", "Runs" } do
     assert(loadfile((f:find("/Route$") and f or "AttuneEndgame/" .. f) .. ".lua"))("AttuneEndgame", ns)
 end
 local real, T, C, R = dofile("build/real.lua"), ns.Travel, ns.Chains, ns.Route
@@ -106,20 +106,21 @@ for _, side in ipairs(part and { only } or {}) do for _, mode in ipairs(arg[3] a
     local travel, at, before, clearing = T.New { faction = side, known = all }, starts[side], nil, nil
     local road, runs, short, seen, last, visits, over, slow = 0, 0, 0, {}, nil, 0, 0, 0
     local run, weigh, key, barred = nil, compare, false, 0
+    local mine -- the game goes on from the route it had, unless another dungeon is to come first (Engine.lua)
     while visits < 400 do
         local have = own + carried
         local ask = { order = order, goals = goals, done = done, start = at, travel = travel, before = before, clearing = clearing,
-            log = { have = have, max = max }, onQuest = function(id) return on[id] == true end, locked = ns.Locked(function() return key end) }
+            log = { have = have, max = max }, mine = mine, shakes = 3, onQuest = function(id) return on[id] == true end, locked = ns.Locked(function() return key end) }
         if weigh then
             local c = ns.Runs.Compare(ask, run)
             local new = c and c.best.run or nil
-            if new and not (run and run.key == new.key and run.full == new.full) then ask.before = nil end
+            if new and not (run and run.key == new.key and run.full == new.full) then ask.before, ask.mine = nil, nil end
             run, weigh = new, false
         end
         local t = os.clock()
         ask.run = run
         local r = R.Build(ask)
-        slow = math.max(slow, os.clock() - t)
+        slow, mine = math.max(slow, os.clock() - t), r.keys
         local stop = r.stops[1]
         if not stop then
             local waits = {}

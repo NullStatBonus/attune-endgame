@@ -145,6 +145,8 @@ lessons := {
 	"#74 nobody rides over mountains": "nobody rides over the mountains around Mount Hyjal and Winterspring",
 	"#73 the next dungeon saves a visit": "the next dungeon is the one that saves a visit",
 	"#73 a dungeon is finished before leaving": "nobody leaves a dungeon with something open there",
+	"#141 nobody walks past a quest giver": "nobody walks past the people of Light's Hope Chapel",
+	"#142 the order is a first guess": "a prepared order is followed, and whoever stands at an open stop does it first",
 	"#73 the player can choose another dungeon": "the Route tab names the next dungeon, and another can be chosen",
 	"#73 a choice does not lead out of a dungeon": "a chosen dungeon does not lead out of the one the player is in",
 	"#73 comparing survives new teleports": "a comparison survives a teleport that comes in between",
@@ -214,7 +216,7 @@ deny contains msg if {
 }
 
 # G4: plain Lua stays plain, so it can be tested without the game.
-plain := {"Travel.lua", "Chains.lua", "Route.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Walks.lua", "Data/Instances.lua", "Data/Guide.lua"}
+plain := {"Travel.lua", "Chains.lua", "Route.lua", "Shorten.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Walks.lua", "Data/Instances.lua", "Data/Guide.lua"}
 
 deny contains msg if {
 	some path in plain

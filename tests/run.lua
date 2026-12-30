@@ -1,7 +1,7 @@
 -- luajit tests/run.lua: the plain Lua modules, no game needed.
 local dir = "AttuneEndgame/"
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Guide", "Data/Orders", "Travel", "Chains", "Route", "Runs", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Guide", "Data/Orders", "Travel", "Chains", "Route", "Shorten", "Runs", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
 local fix = dofile("tests/fixture.lua")
 local T, C, R = ns.Travel, ns.Chains, ns.Route
 local passed, failed = 0, 0
@@ -189,13 +189,17 @@ test("a prepared order is followed, and whoever stands at an open stop does it f
     local g = goals({ brd = true }, nil, { data = data })
     local function refs(more) local o = {}; for i, s in ipairs(build(g, nil, more).stops) do o[i] = s.steps[1].ref end; return table.concat(o, " ") end
     local order = R.Order("Q1003 Q1002 Q1001")
+    local plain, shorter = build(g, nil, { start = SW, order = order, shorten = false }), build(g, nil, { start = SW, order = order })
     eq(order[1], "Quest:1003:"); eq(R.Order(nil), nil); eq(R.Order("Q1003 Q1002 Q1001"), order, "read once")
-    eq(refs { start = SW, order = order }, "1003 1002 1001", "as prepared")
+    eq(refs { start = SW, order = order, shorten = false }, "1003 1002 1001", "as prepared")
+    -- The order is only a first guess: from here another way is shorter.
+    assert(shorter.seconds < plain.seconds and #shorter.stops == #plain.stops, "the whole route got shorter")
+    eq(table.concat(build(g, nil, { start = SW, order = order, mine = shorter.keys }).keys, " "), table.concat(shorter.keys, " "), "the next plan goes on from it")
     assert(refs { start = SW }:find("^100[12]"), "the live planner starts nearby")
     local giver = T.ToWorld(1455, 0.4, 0.5)
     eq(refs { start = giver, order = order, log = { have = 5, max = 20 } }, "1001 1002 1003", "the one right here is first, and then the way without going back")
     -- The map does not know every step. Nothing may get lost.
-    local some = refs { start = SW, order = R.Order("Q1003 Q1002") }
+    local some = refs { start = SW, order = R.Order("Q1003 Q1002"), shorten = false }
     assert(some:find("1001") and some:find("1003 1002"), some)
     eq(refs { start = SW, order = R.Order("Q77 Q78") }, refs { start = SW }, "a map that knows none of the steps is left out")
 end)
@@ -529,7 +533,7 @@ test("a step in a dungeon with wings belongs to one wing, with its own door", fu
     local o = { goals = g, done = {}, start = wings.dmeast.at, travel = T.New { faction = "Alliance", known = {} }, order = R.Order("Q5528 I18261"), log = { have = 0, max = 40 }, onQuest = function() return false end, inside = 429 }
     for _, key in ipairs { "in:dmeast", "in:dmnorth" } do o.wing = key; eq(R.Build(o).stops[1].key, key) end
     -- Without the key the wing where it drops comes first, unless the player chooses.
-    o.inside, o.wing = nil, nil; eq(R.Build(o).stops[1].key, "in:dmnorth")
+    o.inside, o.wing, o.shorten = nil, nil, false; eq(R.Build(o).stops[1].key, "in:dmnorth"); o.shorten = nil
     o.locked = ns.Locked(function() return false end); eq(R.Build(o).stops[1].key, "in:dmeast"); eq(R.Build(o).stops[2].key, "in:dmnorth")
     local c = ns.Runs.Compare(o); eq(c.best.key, "in:dmeast"); eq(c.list[2].key, "in:dmnorth"); eq(c.list[2].locked, 18249)
     o.pin = "dm"; eq(R.Build(o).stops[1].key, "in:dmeast", "also when this goal comes first"); o.pin = nil
@@ -699,7 +703,7 @@ test("the next dungeon is the one that saves a visit", function()
         row(40, "Pick Up", "Blackrock Depths", 2002, "30"), { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10&40", STAGE = "60" } }
     local g = goals({ brd = true }, nil, { data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = rows } })
     local travel = T.New { faction = "Alliance", known = all }
-    local o = { goals = g, done = {}, start = SW, travel = travel, order = R.Order("P2001 P1001 T1001 P2002"), log = { have = 0, max = 40 }, onQuest = function() return false end, before = { "in:brd" } }
+    local o = { goals = g, done = {}, start = SW, travel = travel, order = R.Order("P2001 P1001 T1001 P2002"), shorten = false, log = { have = 0, max = 40 }, onQuest = function() return false end, before = { "in:brd" } }
     local X = ns.Runs
     local c = X.Compare(o)
     eq(c.base.all, 2, "the usual route goes in twice"); eq(c.best.all, 1); eq(c.best.run.full, true); eq(c.best.key, "in:brd"); eq(c.best.stops, 2)
@@ -931,6 +935,45 @@ local function chain(rows, givers)
         entries = ns.Instances, quests = ns.Quests, zones = { ["Eastern Plaguelands"] = 1423, ["Western Plaguelands"] = 1422, ["Arathi Highlands"] = 1417, Azshara = 1447 } }
     for _, g in ipairs(list) do if g.key == "brd" then return g end end
 end
+test("a poison that wears off is handed in right after the people at hand", function()
+    local at, far = { 0, 0, 0 }, { 0, 9000, 0 }
+    local function spot(name, x) return { key = name, name = name, at = { 0, x, 0 } } end
+    local function quest(id, kind, ref, place, needs) return { id = id, type = kind, ref = ref, count = 1, needs = needs or {}, text = "", same = kind .. ":" .. ref .. ":", place = place } end
+    local list = { quest("1", "Turn In", 4866, spot("John", 9000)), quest("2", "Pick Up", 1, spot("Beside", 10)), quest("3", "Pick Up", 2, spot("Way", 4500)), quest("4", "Pick Up", 3, spot("Other", -3000)) }
+    local g = { key = "x", entry = { key = "x", kind = "dungeon" }, class = 2, steps = {}, order = list }
+    for _, s in ipairs(list) do g.steps[s.id] = s end
+    local route = R.Build({ goals = { g }, done = {}, start = at, travel = T.New({ faction = "Alliance", known = {} }), onQuest = function(q) return q == 4866 end, log = { have = 1, max = 40 },
+        order = R.Order("P3 P2 P1 T4866"), shakes = 3 })
+    eq(route.stops[1].key, "Beside"); eq(route.stops[2].key, "John", "the poison")
+    -- Also when the player put another goal first.
+    local pin = { key = "y", entry = { key = "y", kind = "dungeon" }, class = 2, steps = {}, order = { quest("9", "Pick Up", 9, spot("Pinned", -6000)) } }
+    pin.steps["9"] = pin.order[1]
+    route = R.Build({ goals = { g, pin }, pin = "y", done = {}, start = at, travel = T.New({ faction = "Alliance", known = {} }), onQuest = function(q) return q == 4866 end, log = { have = 1, max = 40 },
+        order = R.Order("P9 P3 P2 P1 T4866"), shakes = 3 })
+    eq(route.stops[1].key, "Beside"); eq(route.stops[2].key, "John", "the poison before the pinned goal")
+end)
+
+test("nobody walks past the people of Light's Hope Chapel", function()
+    -- Attune has them where they stood on an older map (#141).
+    local old, rows, order = { 1423, 81.4, 59.6, "Betina Bigglezink" }, {}, {}
+    local who = { { 5529, old }, { 5212, old }, { 5243, { 1423, 81.6, 57.8, "Leonid Barthalomew the Revered" } }, { 5251, { 1423, 81.4, 59.8, "Duke Nicholas Zverenhoff" } } }
+    local givers = {}
+    for i, w in ipairs(who) do rows[i], givers[w[1]], order[i] = { "Pick Up", w[1], "Eastern Plaguelands", "0" }, w[2], "Pick Up:" .. w[1] .. ":" end
+    local g = chain(rows, givers)
+    for _, s in ipairs(g.order) do if s.ref == 5529 then eq(s.place.key, "1423:71.7:49.9", "our own spot") end end
+    g.class = g.class or 2
+    for i, s in ipairs(g.order) do if s.type == "End" then local all = {}; for _, x in ipairs(g.order) do if x ~= s then all[#all + 1] = x.id end end; s.needs = all end end
+    local at = T.ToWorld(1423, 0.717, 0.499)
+    local function first(have)
+        local n = 0
+        for _, stop in ipairs(R.Build({ goals = { g }, done = C.Finished({ g }, function(s) return C.GATE[s.type] == true end), start = at, travel = T.New { faction = "Alliance", known = all }, order = order, log = { have = have, max = 40 }, onQuest = function() return false end }).stops) do
+            if T.Distance(at, stop.place.at) >= 112 then return n end
+            n = n + #stop.steps
+        end
+        return n
+    end
+    eq(first(10), 4, "all of them, before the player leaves")
+end)
 test("an item, a kill or a talk with only a zone gets the known spot", function()
     local g = chain { { "Pick Up", 5781, "Eastern Plaguelands" }, { "Item", 14613, "Eastern Plaguelands" }, { "Turn In", 5781, "Eastern Plaguelands" },
         { "Pick Up", 5803, "Western Plaguelands" }, { "Kill", 1852, "Western Plaguelands" }, { "Item", 14610, "Western Plaguelands" }, { "Pick Up", 5461, "Western Plaguelands" }, { "Item", 13585, "Arathi Highlands" } }
