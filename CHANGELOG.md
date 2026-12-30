@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.1
+
+- **The icon comes from the target macro.** The game does not let an addon put an icon above someone, and showed an error for it. Now `/aeg macro` targets who you look for and sets your icon with the same key press. A macro you already have changes by itself.
+
 ## 0.29.0
 
 - **The route starts from where you are.** With **Shortest route** the addon now takes your position, your quest log, your bags and what is done, and looks for the order that costs you the least time from there: travel, waiting and dungeon runs together. The prepared order is only its first guess. It keeps the better route it found, so your next stop does not jump around.

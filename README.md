@@ -21,7 +21,7 @@ Attune Endgame is made for **WoW Forever**. It is not published yet: the first r
 - **Tracker and route window.** A movable on-screen tracker shows your current stop, coordinates when exact, which goals the stop serves, how many steps are done, the current one, and what comes next. Click **Route** on the tracker or type `/aeg` to open the full route window.
 - **Waypoints.** The addon points to the next place you must walk to using TomTom, WaypointUI, or the game's own map waypoint. Your own map pin is restored when the route no longer needs it.
 - **A guide for every quest.** Each step is one action: whom to kill, what to click or use, where, and for which quest. Outside, a waypoint leads to each of them, also to doors that are hard to find. Right-click the tracker for everything about the current step.
-- **Find who you look for.** A macro always targets the person or enemy of the current step, and an icon of your choice marks them when you see them.
+- **Find who you look for.** A macro always targets the person or enemy of the current step, and puts an icon of your choice above them.
 - **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. Choose any open dungeon or raid and see what is missing first: attunement or key, quests to collect, and items to bring.
 - **Come prepared.** Items to craft or buy get a stop at the auction house before the trip that needs them.
 - **Shopping list.** Every item and all the gold your route needs, with what is in your bags and your bank, and the stop that needs it.

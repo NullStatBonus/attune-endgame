@@ -1,11 +1,11 @@
--- Helps to find the person or enemy of the current step: a macro that targets them, and an icon above them.
--- The player presses the macro. The addon keeps its names up to date, and marks who comes into sight.
+-- Helps to find the person or enemy of the current step: a macro that targets them and puts an icon above them.
+-- The player presses the macro. The addon keeps its names up to date. The game lets no addon set an icon itself.
 local _, ns = ...
 local A, E, W, L = ns.Adapter, ns.Engine, ns.Words, ns.L
 local G = {}
 ns.Target = G
 
-G.MACRO, G.LONGEST, G.REST = "AEG Target", 255, 10
+G.MACRO, G.LONGEST = "AEG Target", 255
 G.ICONS = { { "none", L["No icon"] }, { "star", L["Star"] }, { "circle", L["Circle"] }, { "diamond", L["Diamond"] }, { "triangle", L["Triangle"] },
     { "moon", L["Moon"] }, { "square", L["Square"] }, { "cross", L["Cross"] }, { "skull", L["Skull"] } }
 local function icon()
@@ -31,14 +31,17 @@ end
 -- The macro targets the first of them that is close. The mark does nothing in the game: it tells this macro from the player's own.
 G.MARK = "# Attune Endgame"
 function G.Body(names)
-    for _, how in ipairs({ "\n/targetexact ", "\n/tar " }) do -- the short one only when they are many
-        local out = ""
+    if not names[1] then return "" end
+    -- ~ leaves an icon that is there already.
+    local mark = icon() > 0 and "\n/tm [exists] ~" .. icon() or ""
+    for try = 1, 4 do -- when they are many: the short command first, then without the icon
+        local how, last, out = try % 2 == 1 and "\n/targetexact " or "\n/tar ", try < 3 and mark or "", ""
         for i, name in ipairs(names) do
             local line = how .. (i > 1 and "[noexists] " or "") .. name
-            if #G.MARK + #"\n/cleartarget" + #out + #line > G.LONGEST then out = nil; break end
+            if #G.MARK + #"\n/cleartarget" + #out + #line + #last > G.LONGEST then out = nil; break end
             out = out .. line
         end
-        if out then return (names[1] and "\n/cleartarget" or "") .. out end
+        if out then return "\n/cleartarget" .. out .. last end
     end
     return ""
 end
@@ -46,10 +49,7 @@ end
 -- create: only when the player asked for it. A macro cannot change in combat, so it waits for the end.
 function G.Update(create)
     if not ns.enabled and not create then return end
-    local names = G.Names()
-    G.names = {}
-    for _, name in ipairs(names) do G.names[name] = true end
-    return A.macro(G.MACRO, G.MARK, G.Body(names), create)
+    return A.macro(G.MACRO, G.MARK, G.Body(G.Names()), create)
 end
 function G.Create()
     local ok, why = G.Update(true)
@@ -59,15 +59,4 @@ function G.Create()
     else ns.Say(L["There is no room for another macro. Delete one and try again."]) end
 end
 
--- unit: "target", "mouseover" or a nameplate. In a group of the same enemy the icon stays on one for a while.
-function G.See(unit)
-    if not ns.enabled or not next(G.names or {}) or not A.isCalled(unit, G.names) then return end
-    local mark = icon()
-    if mark == 0 or unit ~= "target" and G.marked and A.now() - G.marked < G.REST then return end
-    if A.mark(unit, mark) then G.marked = A.now() end
-end
-
 E.OnChange(function() G.Update() end)
-E.events.NAME_PLATE_UNIT_ADDED = function(_, unit) G.See(unit) end
-E.events.PLAYER_TARGET_CHANGED = function() G.See("target") end
-E.events.UPDATE_MOUSEOVER_UNIT = function() G.See("mouseover") end

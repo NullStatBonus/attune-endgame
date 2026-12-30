@@ -248,19 +248,6 @@ function A.money() return call("GetMoney", GetMoney) end
 
 -- Whether the player stands in the place with this name.
 -- The person whose window is open. Never a player.
--- Whether a unit is a living creature with one of these names. Never a player.
-function A.isCalled(unit, names)
-    if call("UnitIsPlayer", UnitIsPlayer, unit) ~= false or call("UnitIsDead", UnitIsDead, unit) then return false end
-    local name = A.open(call("UnitName", UnitName, unit))
-    return name ~= nil and names[name] == true
-end
--- Puts a target icon on a unit that has none. In a raid only leaders and assistants may.
-function A.mark(unit, icon)
-    if call("GetRaidTargetIndex", GetRaidTargetIndex, unit) then return false end
-    if call("IsInRaid", IsInRaid) and not (call("UnitIsGroupLeader", UnitIsGroupLeader, "player") or call("UnitIsGroupAssistant", UnitIsGroupAssistant, "player")) then return false end
-    call("SetRaidTarget", SetRaidTarget, unit, icon)
-    return true
-end
 -- Changes the macro with this name. create: makes it when there is none, and puts it on the cursor.
 -- One that does not begin with the mark is the player's own, and stays as it is.
 function A.macro(name, mark, body, create)

@@ -190,7 +190,7 @@ When **Point to the next place** is on, Attune Endgame sets a waypoint to the fi
 Every step names who it is about, in a color of its own.
 
 - **The target macro.** Type `/aeg macro`, or click **Get the target macro** under **Settings > Navigation**, and put the macro on an action bar. It targets the person or enemy of the current step when they are close. The addon changes its names as you go on, but never in combat.
-- **The icon.** When you see them, point at them or target them, the addon puts an icon above them. Choose which one, or **No icon**, under **Settings > Navigation**. It finds them by their name plates, so turn those on for enemies and friends. It never replaces an icon that is already there. In a raid only the leader and assistants can set icons.
+- **The icon.** The macro also puts an icon above them, so press it when they are near. Choose which one, or **No icon**, under **Settings > Navigation**. It never replaces an icon that is already there. In a raid only the leader and assistants can set icons.
 
 ## Party needs
 

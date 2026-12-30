@@ -59,7 +59,7 @@ For a door or place that is hard to find, the steps SHALL lead there point by po
 - **THEN** the waypoint marks the gate on that side, and the way through the mountain follows step by step
 
 ### Requirement: The addon helps to find who the step is about
-On request the addon SHALL make a macro that targets the person or enemy of the current step. It SHALL keep the macro up to date outside combat, and SHALL never make one unasked. When one of them is seen, the addon SHALL put the icon chosen in the settings above them, unless there is an icon already, the choice is none, or the group does not allow it.
+On request the addon SHALL make a macro that targets the person or enemy of the current step. It SHALL keep the macro up to date outside combat, and SHALL never make one unasked. The macro SHALL also put the icon chosen in the settings above them, unless there is an icon already, the choice is none, or the group does not allow it. The addon SHALL never set an icon itself, because the game blocks that.
 
 #### Scenario: The next step
 - **WHEN** the current step changes outside combat

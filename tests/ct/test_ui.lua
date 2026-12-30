@@ -395,14 +395,20 @@ ct.test("the target macro follows the current step, and marks who it is about", 
     stop.steps = {}; G.Update(); ctx.eq(GetMacroBody("AEG Target"), G.MARK)
     EditMacro(GetMacroIndexByName("AEG Target"), nil, nil, "/say mine"); ctx.slash("/aeg macro"); G.Update()
     ctx.eq(GetMacroBody("AEG Target"), "/say mine")
-    -- The icon.
+    -- The icon comes from the macro as well: the game blocks an addon that sets one itself.
+    EditMacro(GetMacroIndexByName("AEG Target"), nil, nil, G.MARK)
     brdRun(ns, { { "Item", 11230 } }); G.Update()
-    local marked
-    A.mark = function(unit, icon) marked = unit .. icon; return true end
-    A.isCalled = function(unit, names) return names["Bael'Gar"] == true and unit ~= "nameplate2" end
-    G.See("nameplate2"); ctx.eq(marked, nil); G.See("nameplate1"); ctx.eq(marked, "nameplate11")
-    ctx.ok(ns.Settings.Set("target-icon", "skull")); G.See("target"); ctx.eq(marked, "target8")
-    marked = nil; ctx.ok(ns.Settings.Set("target-icon", "none")); G.See("target"); ctx.eq(marked, nil)
+    ctx.ok(GetMacroBody("AEG Target"):find("/targetexact Bael'Gar\n/tm [exists] ~1", 1, true), GetMacroBody("AEG Target"))
+    ctx.ok(ns.Settings.Set("target-icon", "skull")); ctx.ok(GetMacroBody("AEG Target"):find("~8", 1, true), "at once")
+    ctx.ok(ns.Settings.Set("target-icon", "none")); ctx.ok(not GetMacroBody("AEG Target"):find("/tm", 1, true), "no icon")
+    ns.Settings.Set("target-icon", "star")
+    for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }) do ctx.eq(E.events[event], nil) end
+    for key, about in pairs(ns.Guide) do
+        if type(about) == "table" and about.npc then
+            local body = G.MARK .. G.Body(about.npc)
+            ctx.ok(#body <= 255 and body:find("\n/tar", 1, true) and body:find("/tm", 1, true), tostring(key) .. ": " .. body)
+        end
+    end
     ctx.ok(not ns.Settings.Set("target-icon", "banana"))
 end)
 

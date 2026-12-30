@@ -132,6 +132,7 @@ function S.Set(key, value)
     end
     if key == "order" then ns.db.char.pin = nil end -- the order is for all goals, so none stays first
     if goal then E.SetEnabled(goal, value) else home(key)[k[1]] = value; apply(k[3], key) end
+    if k[2] == "icon" then ns.Target.Update() end
     ns.Log("setting %s = %s", key, tostring(value))
     return true
 end
@@ -318,7 +319,7 @@ local function pages(l)
                 return c
             end)(), get = function() return p().navigation end, set = function(v) return S.Set("navigation", v) end },
             { heading = L["Find people and enemies"] },
-            { kind = "choice", title = L["Icon above who you look for"], fieldKey = "target-icon", choices = (function()
+            { kind = "choice", title = L["Icon the target macro sets"], fieldKey = "target-icon", choices = (function()
                 local c = {}
                 for i, n in ipairs(ns.Target.ICONS) do c[i] = { id = n[1], title = n[2] } end
                 return c
