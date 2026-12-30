@@ -19,6 +19,10 @@ Every setting can be changed in the settings window (`/aeg settings`) or with sl
 | `/aeg on <goal>` | Turns one goal on (for example, `/aeg on brd`). |
 | `/aeg off <goal>` | Turns one goal off (for example, `/aeg off brd`). |
 | `/aeg macro` | Puts a macro on your cursor that targets who the current step is about. The addon keeps it up to date outside combat. |
+| `/aeg way <note>` | Saves where you stand, with your note, to describe a way that is hard to find. |
+| `/aeg way` | Shows the saved points to copy. |
+| `/aeg way undo` | Removes the last point. |
+| `/aeg way clear` | Removes all points, after a confirmation. |
 | `/aeg times` | Lists the dungeon and riding times measured on your own runs. |
 | `/aeg times clear` | Forgets the measured times, after a confirmation. |
 | `/aeg time <minutes>` | Sets how many minutes of travel to plan for. Use `0` to remove the limit. |

@@ -51,6 +51,14 @@ deny contains msg if {
 	msg := sprintf("G12: quest %s waits for a quest of the other faction. Correct AFTER in tools/build_quests.py.", [id])
 }
 
+# A point of a way without a position is only a sentence (#156). There may be fewer, never more: lower the number when you measure one.
+blind_limit := 69
+
+deny contains msg if {
+	object.get(input.guide, "blind", blind_limit + 1) > blind_limit
+	msg := sprintf("G12: more than %d points of the ways have no position. Measure them with /aeg way.", [blind_limit])
+}
+
 deny contains "G12: Data/Guide.lua is not what tools/guide.json says. Run tools/build_guide.py." if {
 	object.get(input.guide, "current", false) != true
 }
@@ -87,6 +95,9 @@ lessons := {
 	"#116 the half is the one the route led to": "inside Blackrock Spire the half is the one the route led to, until the other one moves on",
 	"#118 a step says what to do, where and for what": "a step says whom, where, how and for which quest",
 	"#125 one line is one action, each with its own waypoint": "each action outside has its own waypoint",
+	"#153 changing zones is a step of its own": "a next step in another zone starts with going to that zone",
+	"#155 the way up starts at the ramp": "the way up to The Shapers Terrace starts at the ramp, also from below the door",
+	"#152 a quest that the game hides": "a quest that the game can hide says what to do",
 	"#125 the way to a hidden door is shown": "a door that is hard to find has its way shown point by point",
 	"#147 the first dungeon does not defend itself": "the dungeon that leads is compared fairly with the others",
 	"#147 complete means every quest that can be had": "Complete enters a dungeon only with every quest that can be had, and a goal put first does so too",

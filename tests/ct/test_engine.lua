@@ -102,7 +102,7 @@ ct.test("the first visit teaches an entrance that is not confirmed, and a summon
     local E, A, inside = ns.Engine, ns.Adapter, nil
     A.instance = function() return inside end
     local door
-    for _, e in ipairs(ns.Instances) do if e.key == "shaper" then door = e.at end end
+    for _, e in ipairs(ns.Instances) do if e.key == "shaper" then door = e.at; e.near = true end end -- every door is confirmed by now
     local function enter(from, map) E.last = from; inside, world.at = map, nil; E.Entered(); inside = nil end
     enter({ 0, -7178, -929 }, 3001)
     ctx.ok(not (ns.db.global.entrances and ns.db.global.entrances[3001]), "summoned from another continent")

@@ -1604,7 +1604,7 @@ function U.Record(stop, line)
     if step and not step.way or not lines[line] then return step end
     local after = {}
     for j = line, math.min(#lines, line + 5) do after[#after + 1] = lines[j] end
-    return { ride = not step or nil, way = step and step.way, type = "Way", finished = step and step.finished, to = W.Where(stop), place = stop.place, after = after, line = lines[line] }
+    return { ride = not step or nil, way = step and step.way, leg = step and step.leg, type = "Way", finished = step and step.finished, to = W.Where(stop), place = stop.place, after = after, line = lines[line] }
 end
 -- Whether the player may say that a step is done, or not done after all.
 local function markable(step, stop) return E.route and stop == E.route.stops[1] and (step.way ~= nil or step.part ~= nil and (step.finished or step.loose or step.nth < step.parts)) end
@@ -1616,7 +1616,7 @@ local function about()
         if stop.key == want.stop then
             nth = nth + 1
             for i, s in pairs((select(5, W.Lines(stop)))) do
-                if s.way and nth == want.nth and "way" .. s.way == want.name then return U.Record(stop, i), stop end
+                if s.way and nth == want.nth and "way" .. s.leg .. "." .. s.way == want.name then return U.Record(stop, i), stop end
                 if not s.way and s.id .. ":" .. (s.nth or 0) == want.name then return s, stop end
             end
         end
@@ -1717,7 +1717,7 @@ function U.Details(step, stop)
     end
     local nth = 0
     for _, s in ipairs(step and U.Route().stops or {}) do if s.key == stop.key then nth = nth + 1 end; if s == stop then break end end
-    U.about = step and { stop = stop.key, nth = nth, name = step.way and "way" .. step.way or step.id .. ":" .. (step.nth or 0) } or {}
+    U.about = step and { stop = stop.key, nth = nth, name = step.way and "way" .. step.leg .. "." .. step.way or step.id .. ":" .. (step.nth or 0) } or {}
     U.detail.Open(); U.detail.Refresh(); U.Look()
 end
 

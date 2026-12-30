@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.0
+
+- **Changing zones is a step of its own.** When the next step is in another zone, the tracker first says "Go to Un'Goro Crater", and your waypoint leads to the pass or tunnel into it. The step is done when you are there. When the way leads through more zones, each has its own step.
+- **The way up to The Shapers Terrace.** The waypoint now starts at the ramp up from the crater, and leads along the path and the stairs to the door. Riding past below the door no longer counts as being there.
+- **Jintha'Alor:** the way to the top now starts with a waypoint at the foot.
+- **A quest that does not show.** The game can hide A Reliquary of Purity. The step now says what helps: log out, wait 5 minutes and log in again.
+- **Record a way.** Stand at a place and type `/aeg way` with a few words, such as `/aeg way the ramp up`. `/aeg way` alone shows all points to copy, so you can send them with a report.
+
 ## 0.31.0
 
 - **It says why you come back.** When a dungeon needs another run, the tracker says after which step you return, before you go in. **Step details** also names the quests for that run.

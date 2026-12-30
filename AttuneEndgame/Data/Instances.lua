@@ -28,7 +28,7 @@ ns.Instances = {
         { key = "stratlive", name = "Stratholme Live", at = { 0, 3392, -3378 }, pass = { item = 7146 } },
         { key = "stratdead", name = "Stratholme Undead", at = { 0, 3237, -4061 }, pass = { item = 12382 } } } },
     { key = "blackmaw", kind = "dungeon", name = "Blackmaw Hold", levels = "55-60", attune = { Alliance = "405", Horde = "406" }, map = 2974, at = { 1, 4216, -5229 }, zone = 1447, minutes = 60 },
-    { key = "shaper", kind = "dungeon", name = "The Shapers Terrace", levels = "58-60", attune = { Alliance = "415", Horde = "417" }, map = 3001, at = { 1, -6117, -1246 }, near = true, zone = 1449, minutes = 60 },
+    { key = "shaper", kind = "dungeon", name = "The Shapers Terrace", levels = "58-60", attune = { Alliance = "415", Horde = "417" }, map = 3001, at = { 1, -6117, -1246 }, zone = 1449, minutes = 60 },
 
     { key = "ony", kind = "raid", name = "Onyxia's Lair", levels = "60", attune = { Alliance = "40", Horde = "30" }, map = 249, at = { 1, -4753, -3752 }, minutes = 60 },
     { key = "barrow", kind = "raid", name = "Barrow Deeps", levels = "60" },

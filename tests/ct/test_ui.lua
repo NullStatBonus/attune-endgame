@@ -419,6 +419,89 @@ ct.test("a door that is hard to find has its way shown point by point", { failOn
     lines, _, at = W.Lines(stop); ctx.eq(lines[at], "Take the big chain down to the rock that hangs in the middle")
 end)
 
+-- A stop outside, a walk away from where the player is. who: a name and a place on a map, with the zones the client would name.
+local function walkTo(ns, world, from, to)
+    local E, A, T, W = ns.Engine, ns.Adapter, ns.Travel, ns.Words
+    local stop, set = brdRun(ns, { { "Pick Up", 4201 } }), {}
+    A.position = function() return world.at, world.map end
+    A.mapName = function(id) return ({ [1449] = "Un'Goro Crater", [1451] = "Silithus", [1446] = "Tanaris" })[id] end
+    ns.Nav.Set = function(_, t) set.name, set.map, set.x, set.y = t[2], t[3], t[4], t[5]; return { kind = "native" } end
+    if to.key then stop.key, stop.place = "in:" .. to.key, { key = "in:" .. to.key, at = to.at, map = to.zone, instance = to, name = to.name }
+    else stop.key, stop.place = "p", { key = "p", name = "Krakle", at = T.ToWorld(unpack(to)), map = to[1] } end
+    stop.steps[1].place = stop.place
+    stop.legs, W.at = { { kind = "walk", at = stop.place.at, secs = 600, name = stop.place.name } }, nil
+    E.trip, E.aimed = { key = stop.key, legs = stop.legs, now = 1, since = 0, steps = stop.steps }, nil
+    local function go(map, x, y) world.at, world.map = T.ToWorld(map, x, y), map; E.last = world.at; E.Arrive() end
+    world.at, world.map = T.ToWorld(unpack(from)), from[1]; E.last = world.at; E.Aim()
+    return stop, set, go, function() local lines, _, at = W.Lines(stop); return lines[at], lines end
+end
+
+ct.test("a next step in another zone starts with going to that zone", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local E, T = ns.Engine, ns.Travel
+    local stop, set, go, now = walkTo(ns, world, { 1451, 0.632, 0.553 }, { 1449, 0.5, 0.4 })
+    ctx.eq(now(), "Go to Un'Goro Crater"); ctx.eq(set.map, 1451); ctx.eq(set.name, "Un'Goro Crater")
+    ctx.ok(select(2, now())[2]:find("Krakle", 1, true), "then the person there")
+    -- At the mouth of the pass the waypoint leads through it. The step stays until the player is there.
+    local c = T.Crossings(world.at, stop.place.at)[1]
+    local map, x, y = T.ToMap(c.at, 1451); go(map, x, y)
+    ctx.eq(now(), "Go to Un'Goro Crater"); ctx.eq(set.map, 1449)
+    map, x, y = T.ToMap(c.to, 1449); go(1449, x, y + 0.05)
+    ctx.ok(now():find("Krakle", 1, true), now()); ctx.ok(math.abs(set.x - 0.5) < 0.002 and math.abs(set.y - 0.4) < 0.002, "to the person")
+    -- A step back over the border changes nothing. Another zone does.
+    map, x, y = T.ToMap(c.at, 1451); go(map, x, y); ctx.ok(now():find("Krakle", 1, true), now())
+    go(1446, 0.3, 0.6); ctx.eq(now(), "Go to Un'Goro Crater"); ctx.eq(set.map, 1446)
+    -- The current instruction can be ticked by hand, and shows in the tracker.
+    ns.UI.Refresh(); ctx.ok(ns.UI.hud.tick.frame:IsShown()); ctx.eq(ns.UI.hud.now:GetText(), "Go to Un'Goro Crater")
+    E.Mark(ns.UI.ticking, true); ctx.ok(now():find("Krakle", 1, true), now())
+    -- In the zone already: no extra step.
+    _, set, go, now = walkTo(ns, world, { 1449, 0.7, 0.7 }, { 1449, 0.5, 0.4 })
+    ctx.ok(now():find("Krakle", 1, true), now())
+end)
+
+ct.test("the way up to The Shapers Terrace starts at the ramp, also from below the door", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local E, door = ns.Engine, nil
+    for _, e in ipairs(ns.Instances) do if e.key == "shaper" then door = e end end
+    local _, set, go, now = walkTo(ns, world, { 1449, 0.452, 0.058 }, door)
+    local function at(x, y, what) ctx.ok(math.abs(set.x - x) < 0.002 and math.abs(set.y - y) < 0.002, what .. ": " .. set.x .. " " .. set.y) end
+    ctx.eq(now(), "Go up the ramp just west of the northern crystal pylon"); at(0.54, 0.13, "the ramp")
+    -- The ride there leads past the foot of the stairs, and right below the door.
+    go(1449, 0.484, 0.086); go(1449, 0.497, 0.093); go(1449, 0.481, 0.062)
+    ctx.ok(not E.trip.there, "below the door is not there")
+    ctx.eq(now(), "Go up the ramp just west of the northern crystal pylon"); at(0.54, 0.13, "still the ramp")
+    go(1449, 0.54, 0.13); at(0.55, 0.07, "up the path"); go(1449, 0.55, 0.07); at(0.497, 0.093, "west")
+    go(1449, 0.497, 0.093); at(0.484, 0.086, "the stairs"); ctx.eq(now(), "Climb the stone stairs to the door")
+    go(1449, 0.484, 0.086); at(0.481, 0.061, "the door"); ctx.ok(now():find("The Shapers Terrace", 1, true), now())
+end)
+
+ct.test("a quest that the game can hide says what to do", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local stop = brdRun(ns, { { "Pick Up", 5527 }, { "Pick Up", 4201 } })
+    local function how(i) return ns.Words.How(stop.steps[i]) or "" end
+    ctx.ok(how(1):find("log out, wait 5 minutes and log in again", 1, true), how(1)); ctx.eq(how(2), "")
+end)
+
+ct.test("a way is recorded while walking it", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local said, shown = {}, nil
+    ns.Say = function(text) said[#said + 1] = text end
+    ns.Adapter.position = function() return world.at, world.map end
+    ns.Adapter.mapName = function() return "Un'Goro Crater" end
+    local function last(text) ctx.ok(said[#said]:find(text, 1, true), said[#said]) end
+    ctx.slash("/aeg way"); last("No points saved yet")
+    world.at, world.map = ns.Travel.ToWorld(1449, 0.54, 0.13), 1449
+    ctx.slash("/aeg way The ramp"); last("Point 1 saved: Un'Goro Crater (54.0, 13.0)")
+    world.at, world.map = nil, nil
+    ctx.slash("/aeg way in the \"cave\""); last("Point 2 saved without a position")
+    ns.copy = { Show = function(_, _, text) shown = text end }
+    ctx.slash("/aeg way"); ctx.eq(shown, '[1449, 54.0, 13.0, "The ramp"],\n[0, 0.0, 0.0, "in the \'cave\'"]')
+    ns.copy = nil; ctx.slash("/aeg way"); ctx.ok(ns.copy, "the real window opens"); ns.copy.Close()
+    ctx.eq(ns.db.global.way[1][4], "The ramp"); ctx.eq(ns.db.global.way[2][1], 0)
+    ctx.slash("/aeg way UNDO"); last("Removed: in the"); ctx.eq(#ns.db.global.way, 1)
+    ctx.slash("/aeg way clear"); ctx.eq(#ns.db.global.way, 1, "it asks first")
+end)
+
 ct.test("the target macro follows the current step, and marks who it is about", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local G, A, E = ns.Target, ns.Adapter, ns.Engine

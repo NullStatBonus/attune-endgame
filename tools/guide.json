@@ -7245,6 +7245,12 @@
    "where": "{Princess Moira Bronzebeard} in the Imperial Seat",
    "how": "Take it before you leave"
   },
+  "Pick Up:5527": {
+   "quests": [
+    5527
+   ],
+   "how": "If {Rabine Saturna} shows no quest, log out, wait 5 minutes and log in again"
+  },
   "Pick Up:4201": {
    "quests": [
     4201
@@ -8719,21 +8725,37 @@
     [
      [
       1449,
-      48.4,
-      8.6,
-      "Climb the stone stairs in the crater wall"
+      54,
+      13,
+      "Go up the ramp just west of the northern crystal pylon"
      ],
      [
-      0,
-      0,
-      0,
-      "Stay on the upper path to the doorway with roots"
+      1449,
+      55,
+      7,
+      "Follow the path up"
+     ],
+     [
+      1449,
+      49.7,
+      9.3,
+      "Follow the path to the west",
+      true
+     ],
+     [
+      1449,
+      48.4,
+      8.6,
+      "Climb the stone stairs to the door",
+      true
      ]
     ]
    ],
    "sources": [
+    "Measured in the game on 2026-12-30 (#155): the first three points and the door",
     "https://mmonster.co/wow-forever/guides/dungeons/shapers-terrace",
-    "https://www.wowforeveraddon.com/dungeons/shapers-terrace/"
+    "https://www.wowforeveraddon.com/dungeons/shapers-terrace/",
+    "https://www.almostgaming.com/forever/shapers-terrace-entrance-location/"
    ],
    "check": "The start of the stairs"
   },
@@ -8792,6 +8814,12 @@
    "from": [
     [
      [
+      1425,
+      66.3,
+      66.5,
+      "Go up the ramp at the foot of Jintha'Alor"
+     ],
+     [
       0,
       0,
       0,
@@ -8807,6 +8835,7 @@
    ],
    "sources": [
     "https://worstguidesever.com/wow-forever-yehkinyas-scroll-guide/",
+    "https://github.com/Polestar-Guides/polestar/issues/5748",
     "https://www.wow-pro.com/the-hinterlands-leveling-guide-wow-classic/"
    ],
    "check": "The mouth of the cave"

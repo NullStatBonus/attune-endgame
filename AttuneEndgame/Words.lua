@@ -634,12 +634,12 @@ function W.Lines(stop, brief)
         local show = (leg.guess or leg.secs >= 5) and not (#legs == 1 and stop.number == 1 and W.at == stop.key)
         if trip then show = not trip.near or i < #legs end
         if show then
-            -- A door that is hard to find: the points that lead there, one by one.
+            -- The zones on the way, and the points that lead to a door that is hard to find, one by one.
             local way, via = {}, 0
-            if i == #legs and leg.kind == "walk" then way, via = E.Way(stop) end
+            if leg.kind == "walk" then way, via = E.Way(stop, i) end
             for n, w in ipairs(way) do
-                out[#out + 1] = W.Tint(L[w[4]])
-                of[#out] = { type = "Way", way = n, finished = trip ~= nil and n <= via }
+                out[#out + 1] = w.to and L["Go to %s"]:format(A.mapName(w[1]) or "?") or W.Tint(L[w[4]])
+                of[#out] = { type = "Way", way = n, leg = i, finished = trip ~= nil and n <= via }
                 if trip and i == trip.now and not trip.there and not now and n > via then now = #out end
             end
             out[#out + 1] = i == #legs and leg.kind == "walk" and W.Go(stop, leg, brief) or W.Leg(leg)

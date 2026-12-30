@@ -183,7 +183,8 @@ When **Point to the next place** is on, Attune Endgame sets a waypoint to the fi
 - **Providers.** Under **Settings > Navigation**, choose **Automatic** (tries TomTom, then WaypointUI, then the game's own waypoint, then chat coordinates), or pick **TomTom**, **WaypointUI**, or **Game waypoint** directly.
 - **Your own map pin.** Before setting a game waypoint, the addon saves your existing map pin and restores it when the route no longer needs the waypoint, including across a `/reload`.
 - **Each action outside.** When a step has several places, the waypoint goes to the one of the current action.
-- **Doors that are hard to find.** Steps lead you point by point to entrances such as Blackrock Depths. Where the map has no point, inside a mountain, read the step and click **Done** when you are there.
+- **Another zone.** When the next place is in another zone, going to that zone is a step of its own. The waypoint leads to the pass or tunnel first, and the step is done when you are in the zone.
+- **Doors that are hard to find.** Steps lead you point by point to entrances such as Blackrock Depths. Where the map has no point, inside a mountain, read the step and click **Done** when you are there. Know a better way? Record it with `/aeg way` and send it with a report.
 - **Inside a dungeon** waypoints do not work. The step describes the place. When it says **Boss: see the dungeon map**, your map shows roughly where the boss is.
 - **Approximate places.** When Attune gives only a zone, the waypoint marks the center of that zone and the stop instructions note that the waypoint marks the area, not the exact spot.
 

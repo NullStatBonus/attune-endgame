@@ -54,9 +54,26 @@ ct.test("guide", {}, function(ctx)
     local stop = E.route.stops[1]
     stop.legs = { { kind = "walk", at = stop.place.at, secs = 600, name = "Blackrock Depths" } }
     W.at, E.last = nil, A.position()
-    E.trip = { key = stop.key, legs = stop.legs, now = 1, since = 0, steps = stop.steps, via = 1 }
-    E.Aim(); E.trip.via = 1; ns.UI.Refresh(); ctx.advance(0.1); ctx.capture("guide-way")
+    E.trip = { key = stop.key, legs = stop.legs, now = 1, since = 0, steps = stop.steps }
+    E.Aim(); E.trip.way.via = 1; ns.UI.Refresh(); ctx.advance(0.1); ctx.capture("guide-way")
     ns.UI.Open("route"); ctx.advance(0.2); ctx.capture("guide-way-route"); ns.UI.window.Close()
+    -- Another zone first, then the way up to a door above it.
+    local shaper; for _, e in ipairs(ns.Instances) do if e.key == "shaper" then shaper = e end end
+    local old, names = { stop.key, stop.place }, A.mapName
+    A.mapName = function(id) return ({ [1449] = "Un'Goro Crater", [1451] = "Silithus" })[id] or names(id) end
+    stop.key, stop.place = "in:shaper", { key = "in:shaper", at = shaper.at, map = shaper.zone, instance = shaper, name = shaper.name }
+    stop.legs = { { kind = "walk", at = shaper.at, secs = 600, name = shaper.name } }
+    A.position = function() return ns.Travel.ToWorld(1451, 0.632, 0.553), 1451 end
+    E.last = A.position(); E.trip = { key = stop.key, legs = stop.legs, now = 1, since = 0, steps = stop.steps }
+    E.Aim(); ns.UI.Refresh(); ctx.advance(0.1); ctx.capture("guide-zone")
+    ns.UI.Details(); ctx.advance(0.2); ctx.capture("guide-zone-details"); ns.UI.detail.Close()
+    ns.UI.Open("route"); ctx.advance(0.2); ctx.capture("guide-zone-route"); ns.UI.window.Close()
+    ns.UI.hud.tick.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("guide-zone-done")
+    local steps = stop.steps
+    stop.key, stop.place = "p", { key = "p", name = "Rabine Saturna", map = 1450, at = ns.Travel.ToWorld(1450, 0.517, 0.451) }
+    stop.steps, stop.legs, E.trip, W.at = { { id = "h", type = "Pick Up", ref = 5527, needs = {}, text = "", same = "h", place = stop.place } }, {}, nil, "p"
+    ns.UI.Refresh(); ctx.advance(0.1); ctx.capture("guide-hidden")
+    stop.key, stop.place, stop.steps, A.mapName = old[1], old[2], steps, names
     ctx.slash("/aeg settings navigation"); ctx.advance(0.3); ctx.capture("guide-settings")
     held[4866] = true; draw("lbrs", "poison", { { "Kill", 10596 }, { "Work", 4867 }, { "Item", 12562 } })
 end)

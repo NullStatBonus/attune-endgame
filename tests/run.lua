@@ -341,6 +341,27 @@ test("ways on foot lead through the crossings of the zones", function()
         end
     end
 end)
+test("the zones on the way are named, one after the other", function()
+    local n = ns.TravelData.nodes
+    local function zones(a, b) local out = {}; for i, c in ipairs(T.Crossings(a, b)) do out[i] = c[1]; assert(c.from ~= c[1] or T.Zone(a) == "blackrock") end; return table.concat(out, " ") end
+    local silithus, crater = T.ToWorld(1451, 0.632, 0.553), T.ToWorld(1449, 0.5, 0.4)
+    eq(zones(silithus, crater), "1449"); eq(zones(crater, silithus), "1451")
+    local c = T.Crossings(silithus, crater)[1]
+    eq(T.Zone(c.at), 1451, "the waypoint starts on this side"); eq(c.to[4], 1449); eq(c.from, 1451)
+    eq(zones(crater, T.ToWorld(1449, 0.7, 0.7)), "", "the same zone")
+    eq(zones(n[65], n[52]), "1452", "Felwood to Winterspring, not by Moonglade, which has the same tunnel")
+    eq(zones(n[26], n[65]), "1440 1448", "Darkshore to Felwood"); eq(zones(n[6], n[74]), "1432 1418 1427", "Ironforge to Searing Gorge")
+    eq(zones(n[74], n[70]), "1428", "through the mountain"); eq(zones({ 0, -7523, -1233 }, n[70]), "1428", "out of the mountain")
+    eq(zones(n[70], { 0, -7523, -1233 }), "", "into the mountain"); eq(zones(n[2], n[26]), "", "over the sea")
+    -- From every flight master to every other: the last zone is the one to go to, and none comes twice.
+    for _, a in pairs(n) do for _, b in pairs(n) do
+        if a[1] == b[1] and T.Walk(a, b) < math.huge and T.Distance(a, b) >= T.NEAR and type(T.Zone(b)) == "number" and T.Zone(a) ~= "village" and T.Zone(b) ~= 1438 and T.Zone(a) ~= T.Zone(b) then
+            local list, seen = T.Crossings(a, b), {}
+            assert(list[1], a[5] .. " to " .. b[5] .. ": no zone")
+            for _, x in ipairs(list) do assert(not seen[x[1]], a[5] .. " to " .. b[5] .. ": twice " .. x[1]); seen[x[1]] = true end
+        end
+    end end
+end)
 test("the walking data is whole", function()
     local W, n = ns.Walks, ns.TravelData.nodes
     for i, side in ipairs(W.sides) do
@@ -547,8 +568,13 @@ test("every open dungeon with quests has an entrance, and one that is not confir
             { ID_ATTUNE = "415", ID = "20", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10", STAGE = "2" } } }
         for _, s in ipairs(goals({ shaper = true }, nil, { data = data, entrances = entrances })[1].order) do if s.type == "Kill" then return s.place end end
     end
-    local p = run(); eq(p.instance.key, "shaper"); eq(p.approximate, true); assert(p.at == p.instance.at)
-    p = run { [3001] = { 1, -6100, -1250 } }; eq(p.approximate, false, "learned"); eq(p.at[2], -6100)
+    local p = run(); eq(p.approximate, false, "confirmed by a player (#155)")
+    local e = p.instance; eq(e.key, "shaper")
+    e.near = true
+    p = run(); local q = run { [3001] = { 1, -6100, -1250 } }
+    e.near = nil
+    eq(p.approximate, true); assert(p.at == e.at)
+    eq(q.approximate, false, "learned"); eq(q.at[2], -6100)
 end)
 test("a skipped step leaves the route with everything after it", function()
     local r = build(goals { brd = true }, nil, { skip = { ["Pick Up:1001:"] = true } })

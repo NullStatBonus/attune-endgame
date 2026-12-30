@@ -233,6 +233,8 @@ S.TOPICS = {
         { "/aeg shop", L["See the items and gold your route needs."] },
         { "/aeg times", L["See the dungeon and riding times of your own runs."] }, { "/aeg times clear", L["Ask to clear the measured times."] },
         { "/aeg macro", L["Get a macro that targets who the current step is about."] },
+        { "/aeg way <note>", L["Save where you stand, with a note, to describe a way."] }, { "/aeg way", L["Copy the saved points."] },
+        { "/aeg way undo", L["Remove the last point."] }, { "/aeg way clear", L["Ask to remove all points."] },
         { "/aeg intro", L["Choose a persona and see how the addon works."] },
     },
 }

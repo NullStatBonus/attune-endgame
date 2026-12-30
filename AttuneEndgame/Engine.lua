@@ -243,6 +243,7 @@ local function door()
     end
 end
 
+local below
 local function start()
     -- In the air the way goes on from where the flight lands.
     if A.onTaxi() and E.flying then return E.flying.at end
@@ -280,6 +281,7 @@ local function follow()
         end
         for _, s in ipairs(stop.steps) do steps[#steps + 1] = s end
         trip.steps = steps
+        if trip.there and not trip.met and not trip.near and below(trip) then trip.there = nil end
     end
     E.trip = trip
     measure()
@@ -343,39 +345,70 @@ local function spot()
         end
     end
 end
--- The points that lead to a place that is hard to find, such as a door deep inside a mountain, see ns.Ways.
--- There can be one way from each side: the one that starts closest to the player counts, and stays for this trip.
+-- Where a point of a way is in the world. nil for one that is only told in words.
+local function point(w) return w.at or w[1] ~= 0 and ns.Travel.ToWorld(w[1], w[2] / 100, w[3] / 100) or nil end
+-- What leads along the i-th instruction of a stop, a walk: first the zones on the way, see T.Crossings, then the points to a place
+-- that is hard to find, such as a door deep inside a mountain, see ns.Ways. Without i: the current one.
+-- There can be one way to a door from each side: the one that starts closest counts. What was found for the current walk stays.
 E.PASSED = 40 -- yards
-function E.Way(stop)
-    local ways = ns.Ways[stop.place.instance and stop.place.instance.key or stop.place.key]
-    if not ways then return {}, 0 end
-    local trip = E.trip and E.trip.key == stop.key and E.route and stop == E.route.stops[1] and E.trip or nil
-    if trip and trip.way then return trip.way, trip.via or 0 end
-    -- Where the last ride begins says which side the player comes from.
+function E.Way(stop, i)
+    local first = E.route and E.route.stops[1]
+    local trip = E.trip and E.trip.key == stop.key and stop == first and E.trip or nil
     local legs = trip and trip.legs or stop.legs or {}
-    local last = not trip or trip.now == #legs
-    local from = #legs > 1 and not (trip and last) and legs[#legs - 1].at or stop == (E.route and E.route.stops[1]) and E.last or nil
+    i = i or trip and trip.now or #legs
+    local leg, now = legs[i], trip and i == trip.now
+    if trip and trip.way and trip.way.leg == i then return trip.way, trip.way.via end
+    if not leg or leg.kind ~= "walk" or trip and i < trip.now then return {}, 0 end
+    -- Where this walk begins.
+    local before = E.route and stop.number and E.route.stops[stop.number] == stop and E.route.stops[stop.number - 1]
+    local from
+    if now then from = E.flying and E.flying.at or E.last
+    elseif legs[i - 1] then from = legs[i - 1].at
+    elseif stop == first then from = E.last
+    else from = before and before.place.at end
+    local map = now and not E.flying and select(2, A.position()) or nil
+    local out = { leg = i, via = 0, zones = { [map or from and ns.Travel.Zone(from) or 0] = true } }
+    for _, c in ipairs(from and leg.at and ns.Travel.Crossings(from, leg.at) or {}) do
+        out[#out + 1], out.zones[c[1]], from = c, true, c.to
+        if c[1] == map then for n = #out, 1, -1 do out[n] = nil end end -- the player is there already
+    end
+    if leg.at then out.zones[ns.Travel.Zone(leg.at) or 0] = true end
     local best, near
-    for _, way in ipairs(ways) do
-        local w = way[1]
-        for _, point in ipairs(way) do if point[1] ~= 0 then w = point; break end end
-        local far = from and w[1] ~= 0 and ns.Travel.Distance(from, ns.Travel.ToWorld(w[1], w[2] / 100, w[3] / 100)) or 0
+    for _, way in ipairs(i == #legs and ns.Ways[stop.place.instance and stop.place.instance.key or stop.place.key] or {}) do
+        local start
+        for _, w in ipairs(way) do start = start or point(w) end
+        local far = from and start and ns.Travel.Distance(from, start) or 0
         if not near or far < near then best, near = way, far end
     end
-    if trip and last then trip.way, trip.via = best, 0 end
-    return best, 0
+    for _, w in ipairs(best or {}) do out[#out + 1] = w end
+    if now and not E.flying then trip.way = out end
+    return out, 0
 end
--- A point is passed when the player comes near it, or near a later one.
-local function pass(stop, here)
+-- A point is passed when the player comes near it, or near a later one. Some are right above the way to an earlier one: those only count in order.
+-- A zone is reached when the game says so, or at the other side of the crossing.
+local function pass(stop, here, map)
     local way, via = E.Way(stop)
+    if way ~= E.trip.way then return end
+    -- In a zone the way does not lead through: a new one from here.
+    if map and ns.Walks.bends[map] and not way.zones[map] then E.trip.way = nil; E.Aim(); changed(); return end
+    local function near(at) return at ~= nil and ns.Travel.Distance(here, at) < E.PASSED end
     for i = #way, via + 1, -1 do
         local w = way[i]
-        if w[1] ~= 0 and ns.Travel.Distance(here, ns.Travel.ToWorld(w[1], w[2] / 100, w[3] / 100)) < E.PASSED then
-            E.trip.via = i
+        local there = w.to and (w[1] == map or near(w.to)) or not w.to and near(point(w))
+        for j = via + 1, w[5] and i - 1 or 0 do there = there and not point(way[j]) end
+        if there then
+            way.via = i
             E.Aim(); changed()
             return
         end
     end
+    -- At the mouth of a pass or tunnel: now through it.
+    local w = way[via + 1]
+    if w and w.to and way.mouth ~= w and near(w.at) then way.mouth = w; E.Aim() end
+end
+-- Close to a door that is higher up, but the way up is still ahead.
+function below(trip)
+    for i = trip.way and trip.way.leg == trip.now and trip.way.via + 1 or 1, trip.way and #trip.way or 0 do if trip.way[i][5] then return true end end
 end
 -- Aim at the first instruction that is somewhere else.
 -- Points the waypoint to a place the player clicked, until they are there. The same place again, or nil: back to the route.
@@ -394,12 +427,17 @@ function E.Aim()
     elseif on and stop and E.trip then target, final = ns.Travel.Target(E.trip, E.flying) end
     -- The last ride goes by the points of the way, and ends where the current action is.
     local zone = own and own.map or final and stop.place.map or nil
-    if target and final and target.kind == "walk" then
-        local way, via = E.Way(stop)
+    if not own and target and target.kind == "walk" then
+        local way, via = {}, 0
+        if target == E.trip.legs[E.trip.now] then way, via = E.Way(stop) end
         local w
-        for i = via + 1, E.trip.there and 0 or #way do if way[i][1] ~= 0 then w = way[i]; break end end
-        local at, map = spot()
-        if w then target, zone = { kind = "walk", name = target.name, at = ns.Travel.ToWorld(w[1], w[2] / 100, w[3] / 100) }, w[1]
+        for i = via + 1, E.trip.there and 0 or #way do if point(way[i]) then w = way[i]; break end end
+        local at, map
+        if final then at, map = spot() end
+        if w and w.to then
+            local through = way.mouth == w
+            target, zone = { kind = "walk", name = A.mapName(w[1]) or target.name, at = through and w.to or w.at }, through and w[1] or w.from
+        elseif w then target, zone = { kind = "walk", name = target.name, at = point(w) }, w[1]
         elseif at then target, zone = { kind = "walk", name = target.name, at = at }, map end
     end
     local key = target and ("%d:%d:%d"):format(unpack(target.at)) or nil
@@ -757,7 +795,8 @@ function E.PartDone(step)
 end
 function E.Mark(step, on)
     if step.way then
-        if E.trip then E.trip.via = on and step.way or step.way - 1 end
+        local way = E.trip and E.trip.way
+        if way and way.leg == step.leg then way.via = on and step.way or step.way - 1 end
         E.Aim(); changed()
         return
     end
@@ -910,7 +949,7 @@ E.CLOSE = 60 -- yards from which it is worth a look whether the player has arriv
 -- Is the walk of the trip over? who: the person the player talks to, "fly" at an open flight map, "market" at the auction house.
 -- Meeting them proves it. Otherwise the distance decides.
 function E.Arrive(who)
-    local trip, stop, here = E.trip, E.route and E.route.stops[1], A.position()
+    local trip, stop, here, map = E.trip, E.route and E.route.stops[1], A.position()
     local leg = trip and trip.legs[trip.now]
     if not leg or not stop or not here or A.onTaxi() then return end
     -- New times cost more than a tick. A teleport is for E.Tick, which plans again.
@@ -923,8 +962,8 @@ function E.Arrive(who)
     if who == "fly" and leg.kind == "fly" then trip.met = here end -- the trip began beside the flight master
     if leg.kind ~= "walk" or trip.there then return end
     local far, final = ns.Travel.Distance(here, leg.at), trip.now == #trip.legs
+    pass(stop, here, map)
     if final then
-        pass(stop, here)
         local at = spot()
         if at then trip.wide = true; if ns.Travel.Distance(here, at) < E.CLOSE then who, far = ns.Words.Name(stop) or "spot", 0 end end
     end

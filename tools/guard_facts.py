@@ -73,7 +73,8 @@ def quests():
 
 def guide():
     words, rows = build_guide.load(), build_guide.rows()
-    return {"gaps": build_guide.gaps(words, rows), "crossed": build_guide.crossed(rows), "current": lua.get("Data/Guide.lua") == build_guide.made(words)}
+    return {"gaps": build_guide.gaps(words, rows), "crossed": build_guide.crossed(rows), "current": lua.get("Data/Guide.lua") == build_guide.made(words),
+            "blind": sum(1 for w in words["ways"].values() for way in w["from"] for point in way if not point[0])}
 
 
 def pins():

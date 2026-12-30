@@ -138,6 +138,40 @@ function T.Walk(a, b)
     return best
 end
 
+-- The zones the way on foot from a to b leads into, one after the other: { uiMapID, from = the zone before it, at = this side of the crossing, to = the other side }.
+-- Empty when it stays in one zone. The inside of Blackrock Mountain has no map, so it is not named.
+local function gap(i, j)
+    local yards = i == j and 0 or i > j and ns.Walks.far[i][j] or ns.Walks.far[j][i]
+    return yards >= 0 and yards or INF
+end
+function T.Crossings(a, b)
+    local out = {}
+    if T.Distance(a, b) < T.NEAR or a[1] ~= b[1] then return out end
+    local from, to, sides = spot(a), spot(b), ns.Walks.sides
+    if from.zone == to.zone then return out end
+    local goal, best = nil, INF
+    for _, i in ipairs(to.sides) do
+        if from.far[i] + to.own[i] < best then goal, best = i, from.far[i] + to.own[i] end
+    end
+    local zone, at, been = from.zone, nil, { [from.zone or 0] = true }
+    while goal do
+        local side, over, low = nil, nil, INF
+        for _, s in ipairs(sidesOf[zone] or {}) do
+            if zone == to.zone or type(to.zone) ~= "number" and s == goal then return out end
+            -- The sides stand in pairs. Out of the mountain a side leads to its own zone.
+            local o = type(zone) == "number" and (s % 2 == 1 and s + 1 or s - 1) or s
+            local yards = (at and gap(at, s) or from.own[s]) + gap(s, o) + gap(o, goal)
+            if yards < low and not been[sides[o][4]] then side, over, low = s, o, yards end -- never back
+        end
+        if not side then return out end
+        zone, at = sides[over][4], over
+        been[zone] = true
+        out[#out + 1] = { zone, from = sides[side][4], at = sides[side], to = sides[over] }
+        if zone == to.zone then return out end
+    end
+    return out
+end
+
 -- Map position (0-1) to world and back, from the client's own zone rectangles.
 function T.ToWorld(map, mx, my)
     local z = ns.TravelData.zones[map]

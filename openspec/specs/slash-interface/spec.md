@@ -20,6 +20,13 @@ Let the player use every function and setting of the addon from chat.
 - **WHEN** the player types an unknown word
 - **THEN** chat points to "/aeg help"
 
+### Requirement: A way can be recorded
+"/aeg way" with a note SHALL save where the player stands, on this computer only. Without a note it SHALL show the saved points to copy, "undo" SHALL remove the last one, and "clear" SHALL remove all after a confirmation. Where the game gives no position, the note SHALL be saved without one.
+
+#### Scenario: Inside a mountain
+- **WHEN** the player types "/aeg way the bridge" where the game gives no position
+- **THEN** the point is saved without a position, and chat says so
+
 ### Requirement: A safe demo
 "/aeg demo" SHALL show sample stops for 15 seconds and SHALL NOT change a setting, a step or the waypoint.
 
