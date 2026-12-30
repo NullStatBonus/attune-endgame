@@ -406,9 +406,10 @@ local function pass(stop, here, map)
     local w = way[via + 1]
     if w and w.to and way.mouth ~= w and near(w.at) then way.mouth = w; E.Aim() end
 end
--- Close to a door that is higher up, but the way up is still ahead.
+-- Close to a door that is higher up, but the way up is still ahead. Only when its last point lies right above the way.
 function below(trip)
-    for i = trip.way and trip.way.leg == trip.now and trip.way.via + 1 or 1, trip.way and #trip.way or 0 do if trip.way[i][5] then return true end end
+    local way = trip.way
+    return way ~= nil and way.leg == trip.now and way.via < #way and way[#way][5] == true and not A.instance()
 end
 -- Aim at the first instruction that is somewhere else.
 -- Points the waypoint to a place the player clicked, until they are there. The same place again, or nil: back to the route.
@@ -794,7 +795,11 @@ function E.PartDone(step)
     return false
 end
 function E.Mark(step, on)
-    if step.way then
+    if step.way == "in" then
+        if E.trip then E.trip.entered = on end
+        changed()
+        return
+    elseif step.way then
         local way = E.trip and E.trip.way
         if way and way.leg == step.leg then way.via = on and step.way or step.way - 1 end
         E.Aim(); changed()

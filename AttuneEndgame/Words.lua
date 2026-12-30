@@ -278,6 +278,7 @@ end
 function W.Proof(step)
     local part, kind = step.part, step.type
     if step.ride then return L["Done when you get there."], true end
+    if step.way == "in" then return L["Done when you are inside. You can also click Done."], true end
     if step.way then return L["Done when you get there. You can also click Done."], true end
     -- The last action ends with the step itself.
     if part and not step.loose and step.nth == step.parts then part = nil end
@@ -630,6 +631,9 @@ function W.Lines(stop, brief)
     if not trip and stop.number == 1 and #legs == 1 then
         if legs[1].secs < 5 then W.at = stop.key elseif legs[1].secs > 20 and W.at == stop.key then W.at = nil end
     end
+    -- In the dungeon of this stop the way there is over, however the player got in.
+    local door = stop.place and stop.place.instance
+    local inside = trip ~= nil and door ~= nil and door.map ~= nil and A.instance() == door.map
     for i, leg in ipairs(legs) do
         local show = (leg.guess or leg.secs >= 5) and not (#legs == 1 and stop.number == 1 and W.at == stop.key)
         if trip then show = not trip.near or i < #legs end
@@ -639,17 +643,25 @@ function W.Lines(stop, brief)
             if leg.kind == "walk" then way, via = E.Way(stop, i) end
             for n, w in ipairs(way) do
                 out[#out + 1] = w.to and L["Go to %s"]:format(A.mapName(w[1]) or "?") or W.Tint(L[w[4]])
-                of[#out] = { type = "Way", way = n, leg = i, finished = trip ~= nil and n <= via }
-                if trip and i == trip.now and not trip.there and not now and n > via then now = #out end
+                of[#out] = { type = "Way", way = n, leg = i, finished = trip ~= nil and (inside or n <= via) }
+                if trip and not inside and i == trip.now and not trip.there and not now and n > via then now = #out end
             end
             out[#out + 1] = i == #legs and leg.kind == "walk" and W.Go(stop, leg, brief) or W.Leg(leg)
-            if trip and i == trip.now and not trip.there and not now then now = #out end
+            if trip and not inside and i == trip.now and not trip.there and not now then now = #out end
         end
     end
-    local walk, said = #out, {} -- two versions of one quest at the same person are one line
-    local door = stop.place and stop.place.instance
     local area = not brief and (door and stop.place.approximate or not door and stop.approximate) and L["The waypoint marks the area, not the exact spot"]
     if area and #out > 0 then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
+    -- At the door: nothing inside is asked for before the player is in.
+    if door and door.map and (trip or stop.number ~= 1) then
+        local entered = trip ~= nil and (inside or trip.entered == true)
+        out[#out + 1] = L["Enter %s"]:format(stop.place.name)
+        of[#out] = { type = "Way", way = "in", leg = #legs, finished = entered }
+        local open = false
+        for _, s in ipairs(steps) do open = open or not E.done[s.id] end
+        if trip and open and not entered and not now then now = #out end
+    end
+    local walk, said = #out, {} -- two versions of one quest at the same person are one line
     local single = {}
     for _, s in ipairs(steps) do for _, p in ipairs(W.Parts(s)) do single[#single + 1] = p end end
     for _, s in ipairs(single) do

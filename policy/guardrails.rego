@@ -97,6 +97,7 @@ lessons := {
 	"#125 one line is one action, each with its own waypoint": "each action outside has its own waypoint",
 	"#153 changing zones is a step of its own": "a next step in another zone starts with going to that zone",
 	"#155 the way up starts at the ramp": "the way up to The Shapers Terrace starts at the ramp, also from below the door",
+	"#158 nothing inside before the door": "the way up to The Shapers Terrace starts at the ramp, also from below the door",
 	"#152 a quest that the game hides": "a quest that the game can hide says what to do",
 	"#125 the way to a hidden door is shown": "a door that is hard to find has its way shown point by point",
 	"#147 the first dungeon does not defend itself": "the dungeon that leads is compared fairly with the others",

@@ -2,6 +2,7 @@
 
 ## 0.32.1
 
+- **Entering a dungeon is a step of its own.** At the door the tracker says "Enter The Shapers Terrace". The steps inside show when you are in, or when you click **Done**.
 - **Blackrock Mountain:** the waypoint now leads to the bridge over the lava. Standing on it no longer skips the steps down to Blackrock Depths.
 - **Cyrus Therepentous:** the waypoint now leads to the way into the cave first.
 

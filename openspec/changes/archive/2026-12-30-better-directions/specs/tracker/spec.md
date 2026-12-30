@@ -1,3 +1,12 @@
+## ADDED Requirements
+
+### Requirement: Entering a dungeon is a step
+At the door of a dungeon or raid the current step SHALL be to enter it. The steps inside SHALL become current only when the game says that the player is in it, or when the player clicks "Done". Inside, the way to the door SHALL be over, however the player got in.
+
+#### Scenario: At the door
+- **WHEN** the player arrives at the door of The Shapers Terrace
+- **THEN** the current step is "Enter The Shapers Terrace", and the first step inside follows once they are in
+
 ## MODIFIED Requirements
 
 ### Requirement: The tracker goes on by itself

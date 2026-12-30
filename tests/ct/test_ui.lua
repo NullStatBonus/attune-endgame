@@ -475,9 +475,21 @@ ct.test("the way up to The Shapers Terrace starts at the ramp, also from below t
     go(1449, 0.484, 0.086); go(1449, 0.497, 0.093); go(1449, 0.481, 0.062)
     ctx.ok(not E.trip.there, "below the door is not there")
     ctx.eq(now(), "Go up the ramp just west of the northern crystal pylon"); at(0.54, 0.13, "still the ramp")
+    -- Inside, however the player got there, the way is over.
+    local outside, key = ns.Adapter.instance, E.trip.key
+    world.at = nil; ns.Adapter.instance = function() return door.map end; E.Retime(E.last)
+    ctx.eq(E.trip.key, key); ctx.ok(E.trip.there and not now():find("ramp", 1, true), "in the dungeon: " .. tostring(now()))
+    ns.Adapter.instance = outside; go(1449, 0.481, 0.062); E.Retime(E.last); ctx.ok(not E.trip.there, "out again, and below the door")
     go(1449, 0.54, 0.13); at(0.55, 0.07, "up the path"); go(1449, 0.55, 0.07); at(0.497, 0.093, "west")
     go(1449, 0.497, 0.093); at(0.484, 0.086, "the stairs"); ctx.eq(now(), "Climb the stone stairs to the door")
-    go(1449, 0.484, 0.086); at(0.481, 0.061, "the door"); ctx.ok(now():find("The Shapers Terrace", 1, true), now())
+    go(1449, 0.484, 0.086); at(0.481, 0.061, "the door"); ctx.ok(now():find("Go to The Shapers Terrace", 1, true), now())
+    -- At the door the player is asked to go in. What to do inside comes when they are in, or say so.
+    go(1449, 0.481, 0.061); E.Retime(E.last); ctx.ok(E.trip.there, "at the door"); ctx.eq(now(), "Enter The Shapers Terrace")
+    ns.UI.Refresh(); ctx.eq(ns.UI.hud.now:GetText(), "Enter The Shapers Terrace"); ctx.ok(ns.UI.hud.tick.frame:IsShown())
+    local real = ns.Adapter.instance
+    ns.Adapter.instance = function() return door.map end; ctx.ok(now():find("Quest 4201", 1, true), "inside: " .. now())
+    ns.Adapter.instance = real; ctx.eq(now(), "Enter The Shapers Terrace", "out again")
+    E.Mark(ns.UI.ticking, true); ctx.ok(now():find("Quest 4201", 1, true), "said so: " .. now())
 end)
 
 ct.test("a quest that the game can hide says what to do", { failOnError = true }, function(ctx)

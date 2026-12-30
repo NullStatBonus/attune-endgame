@@ -69,6 +69,10 @@ ct.test("guide", {}, function(ctx)
     ns.UI.Details(); ctx.advance(0.2); ctx.capture("guide-zone-details"); ns.UI.detail.Close()
     ns.UI.Open("route"); ctx.advance(0.2); ctx.capture("guide-zone-route"); ns.UI.window.Close()
     ns.UI.hud.tick.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("guide-zone-done")
+    -- At the door, and inside.
+    E.trip.there, E.trip.near = true, nil; ns.UI.Refresh(); ctx.advance(0.1); ctx.capture("guide-enter")
+    ns.UI.Details(); ctx.advance(0.2); ctx.capture("guide-enter-details"); ns.UI.detail.Close()
+    ns.UI.hud.tick.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("guide-entered")
     local steps = stop.steps
     stop.key, stop.place = "p", { key = "p", name = "Rabine Saturna", map = 1450, at = ns.Travel.ToWorld(1450, 0.517, 0.451) }
     stop.steps, stop.legs, E.trip, W.at = { { id = "h", type = "Pick Up", ref = 5527, needs = {}, text = "", same = "h", place = stop.place } }, {}, nil, "p"
