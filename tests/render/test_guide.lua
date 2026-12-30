@@ -32,6 +32,7 @@ ct.test("guide", {}, function(ctx)
         E.active, E.done, E.next, E.trip = { goal }, {}, nil, nil
         E.route = { stops = { stop }, blocked = {}, seconds = 60, hidden = 0 }
         W.at = stop.key
+        E.route.visits = { { key = stop.key, name = stop.place.name, n = 2, quests = { {}, { 4024 } }, after = { [2] = { id = "x", type = "Turn In", ref = 4022, quest = 4022, needs = {}, place = { key = "p", name = "Cyrus Therepentous" } } } } }
         ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("guide-tracker-" .. name)
         ns.UI.sheet = nil; ns.UI.Open("route"); ctx.advance(0.2); ctx.capture("guide-route-" .. name)
         ns.UI.Open("sheet"); ns.UI.window.Refresh(); ctx.advance(0.2); ctx.capture("guide-sheet-" .. name)

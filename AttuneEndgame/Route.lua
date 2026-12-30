@@ -13,6 +13,7 @@ R.SLACK = 150 -- seconds more for the stop the player is already on the way to
 R.FULL = 7200 -- the price of a stop that puts more quests in the log than it holds
 R.VISIT = 1800 -- only talking to someone inside a dungeon is no full run
 R.STOPS, R.WINDOW, R.STICKY = 60, 9, 300
+R.SPARE = 5 -- with fewer free places in the quest log, quests outside do not hold up a dungeon: collecting them all would cost more runs
 -- STICKY: seconds the route may be longer to keep the order the player saw, at most a tenth of the route for the current stop.
 -- KEEP: the same for keeping the whole order.
 -- HERE: seconds within which the player is at a stop. NEAR: a current stop this close is not left for another.
@@ -144,6 +145,12 @@ function R.Build(o)
     local function leads(stop, key)
         for _, id in ipairs(stop.ids) do if feeds[id] and feeds[id][key] then return true end end
     end
+    -- The dungeons that are entered with every quest that can be had: all of them, or those of the goal the player put first.
+    local target
+    local aims = {} -- the stops of the goal put first
+    for _, goal in ipairs(o.goals) do if o.pin and goal.key == o.pin then target = goal.entry end end
+    local function whole(p) return p.instance and (o.complete or target ~= nil and (p.instance == target or p.instance.of == target)) or false end
+    for _, goal in ipairs(target and o.goals or {}) do for _, s in ipairs(goal.order) do if s.place and whole(s.place) and (s.place.instance == target or s.place.instance.of == target) then aims[s.place.key] = true end end end
     local taken = {}
     local function onQuest(quest)
         if taken[quest] == nil then taken[quest] = o.onQuest ~= nil and o.onQuest(quest) == true end
@@ -626,6 +633,19 @@ function R.Build(o)
                 shut, goal_room, room_for = {}, R.ROOM, nil
             end
             if #out == 0 then route.clearing = lead and { free = goal_room, key = room_for and room_for.key, name = room_for and room_for.name } or nil end
+            -- What can still be had outside for a dungeon that is entered with all its quests.
+            local waits = {}
+            for _, g in ipairs((o.complete or target) and not lead and o.goals or {}) do
+                local known = seen[done]
+                if not known[g.key] then known[g.key] = ready(g, done) end
+                for _, s in ipairs(known[g.key]) do
+                    local p = s.place
+                    if feeds[s.id] and p and p.at and not p.instance and not s.shut and not Chains.GATE[s.type] and not skipped(s) and not (o.hide and o.hide(s))
+                        and not (room and load + R.SPARE > room and (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref)) and o.travel.Cost(from, p.at, state) < math.huge then
+                        for key in pairs(feeds[s.id]) do waits[key] = true end
+                    end
+                end
+            end
             -- Cache readiness per goal until one of its steps is served.
             for _, g in ipairs(o.goals) do
                 local known = seen[done]
@@ -638,6 +658,7 @@ function R.Build(o)
                         and not skipped(s) and not (o.hide and o.hide(s)) then
                         local need = (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref)
                         local tier = o.pin and g.key == o.pin and 0 or #out == 0 and current == p.key and 1 or 2
+                        for key in pairs((tier == 1 or tier == 2) and feeds[s.id] or {}) do if aims[key] then tier = 0 end end
                         -- The quests at hand come one after the other: each is close to where the player stands now.
                         if tier == 2 and not settled and not p.instance and (early_ids and early_ids[s.id] or #out == 0 and not need and o.travel.Cost(from, p.at, state) < R.HERE) then tier = soon and -0.3 or 0.5 end
                         local index = r or #keys + 1
@@ -674,6 +695,7 @@ function R.Build(o)
                         if lead and o.pin and not o.inside and next(shut) and s.same == lead.same and p.key == lead.place.key then tier = -1 end
                         if (tier >= 1 or tier == 0) and not (run and p.key == run.key) and barred(p, out) then tier = tier == 0 and 0.2 or 4
                         elseif tier == 0 and #out == 0 and o.wing and home(p) then tier = -0.1 end
+                        if waits[p.key] and whole(p) and not home(p) and not (out[#out] and out[#out].key == p.key) then tier = tier < 1 and 0.3 or 5 end
                         -- The other half of Blackrock Spire is another run: anything else that is open comes between, unless the player chose it.
                         if p.instance and (tier == 2 or tier == 1.8) and not (o.chosen == p.key and #out == 0) and apart(p.key, out[#out]) then tier = 2.5 end
                         -- A poison wears off: straight from the dungeon to whoever wants to see it.
@@ -825,7 +847,7 @@ function R.Build(o)
             for i, stop in ipairs(out) do if o.pin and stop.goals[o.pin] then fixed = i end end -- the goal the player put first is done first
             local shorter
             shorter, route.was, route.price, route.looks = ns.Shorten.Route({ stops = out, done = begun, start = o.start, travel = o.travel, load = o.log and o.log.have or 0, room = room, owner = owner,
-                twins = twins, locked = o.locked, last = o.inside and o.wing or not o.inside and o.half or nil, fixed = fixed, looks = o.looks, shakes = o.shakes, lead = o.run and o.run.key, current = current, pause = pause })
+                twins = twins, locked = o.locked, leads = function(stop, d) return whole(d.place) and not stop.place.instance and leads(stop, d.key) end, last = o.inside and o.wing or not o.inside and o.half or nil, fixed = fixed, looks = o.looks, shakes = o.shakes, lead = o.run and o.run.key, current = current, pause = pause })
             -- The planner has the last word on whether each step can be done in its turn.
             local ahead, fine = copy(begun), true
             for _, stop in ipairs(shorter) do fine = fine and serve(ahead, stop); pause() end
@@ -836,6 +858,7 @@ function R.Build(o)
         -- The order of this route, to go on from when something is done.
         route.keys = {}
         for _, stop in ipairs(out) do for _, id in ipairs(stop.ids) do route.keys[#route.keys + 1] = owner[id].steps[id].same end end
+        if not o.stops then route.visits = ns.Runs and ns.Runs.Visits({ route = { stops = out } }, o.goals) end
         for i = #out, (o.stops or R.STOPS) + 1, -1 do out[i], route.more = nil, true end
         route.hidden = 0
         for _ in pairs(hidden) do route.hidden = route.hidden + 1 end
@@ -915,8 +938,12 @@ function R.Build(o)
                     local at_hand = stop.far < R.HERE and not stop.place.instance and not full(load, stop)
                     stop.hand = at_hand
                     if at_hand then joins, stop.stray = true, 0; cost = cost - R.CLASS end
+                    -- What the dungeon of the goal put first needs belongs to that goal.
+                    local aimed = false
+                    for key in pairs(pin and not stop.place.instance and aims or {}) do aimed = aimed or leads(stop, key) end
+                    joins = joins or aimed
                     if not joins then cost = cost + R.CLASS * (stop.rank - top) end
-                    if pin and not stop.goals[o.pin] then cost = cost + R.PIN * 3 end
+                    if pin and not stop.goals[o.pin] and not aimed then cost = cost + R.PIN * 3 end
                     if first and #out == 0 and stop.key == first then cost = -math.huge end
                     stop.turn = joins and top or stop.rank
                     if not best or cost < score then best, score = stop, cost end
@@ -1060,6 +1087,7 @@ function R.Build(o)
     local count_hidden = 0
     for _ in pairs(hidden) do count_hidden = count_hidden + 1 end
     local route = { stops = order, blocked = blocked, stranded = stranded, more = more, pinned = pinned(list), log = o.log, hidden = count_hidden, held = held }
+    route.visits = ns.Runs and ns.Runs.Visits({ route = route }, o.goals)
     R.Time(route, o.travel, o.start, o.budget, pause)
     return route
 end

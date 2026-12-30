@@ -59,7 +59,7 @@ Use `/aeg get <key>` to read a value and `/aeg set <key> <value>` to change it. 
 | `show.dungeon-quests` | `on`, `off` | `on` | Plans dungeon quests. |
 | `show.raid-quests` | `on`, `off` | `on` | Plans raid quests and optional chains. |
 | `show.where` | `both`, `outside`, `inside` | `both` | `outside`: only quests you can finish without entering a dungeon or raid. `inside`: dungeon and raid runs, and every step they need. |
-| `order` | `short`, `attunements` | `short` | What comes first. `short`: the shortest route through everything. `attunements`: attunements and keys, then dungeon quests, then raid quests. |
+| `order` | `short`, `complete`, `attunements` | `short` | What comes first. `short`: the fastest route through everything. `complete`: the same, but a dungeon waits for every quest you can get for it. `attunements`: attunements and keys, then dungeon quests, then raid quests. |
 | `theme` | `black`, `classic`, `hearthforge`, `frostguard`, `wildgrove`, `arcane-spire`, `tidecaller` | `classic` | Colors of the tracker and every window. |
 | `tracker.scale` | `25` to `250` | `100` | Size of the tracker in percent. |
 | `tracker.background-opacity` | `0` to `100` | `100` | Background opacity of the tracker in percent (`0` draws no background). |

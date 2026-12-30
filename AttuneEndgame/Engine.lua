@@ -469,7 +469,7 @@ E.CELL = 4000 -- yards: about a zone away, the rides to the dungeons are compare
 -- What decides which dungeon is best next. While it stays the same, nothing is compared again.
 function sign(ask)
     local log, n = ask.log or {}, 0
-    local out = { ns.db.profile.where, log.have or 0, log.max or 0, E.net_key, tostring(ns.db.profile.teleports), tostring(A.bindLocation()), tostring(ask.half),
+    local out = { ns.db.profile.where, tostring(ask.complete), log.have or 0, log.max or 0, E.net_key, tostring(ns.db.profile.teleports), tostring(A.bindLocation()), tostring(ask.half),
         ask.start[1], math.floor(ask.start[2] / E.CELL), math.floor(ask.start[3] / E.CELL) }
     for k, g in ipairs(ask.goals) do
         out[#out + 1] = g.key
@@ -540,7 +540,10 @@ function E.Lead(key)
     -- The route keeps its current stop, so it can still lead somewhere else when nothing but that changed.
     local first
     for _, stop in ipairs(E.route and E.route.stops or {}) do first = first or stop.place.instance and stop.key end
-    if (old and old.key) ~= (run and run.key) or (old and old.full) ~= (run and run.full) or first and first ~= now.key then E.Refresh("run") end
+    if (old and old.key) ~= (run and run.key) or (old and old.full) ~= (run and run.full) or first and first ~= now.key or now.fresh then
+        now.fresh = nil
+        E.Refresh("run") -- from the prepared order, as it was compared
+    end
 end
 -- How much is done in a dungeon.
 local function tally(key)
@@ -628,7 +631,7 @@ local function plan(why)
     local fresh = E.fresh
     E.fresh = nil
     local ask = { goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
-        budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), mine = not fresh and E.mine or nil, shakes = E.SHAKES, run = not char().pin and char().lead or nil, half = char().half, chosen = char().next,
+        budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), mine = not fresh and E.mine or nil, shakes = E.SHAKES, complete = ns.db.profile.order == "complete" or nil, run = not char().pin and char().lead or nil, half = char().half, chosen = char().next,
         travel = network(), runs = E.Runs(), log = A.questLog(), clearing = not fresh and E.route and E.route.clearing or nil, onQuest = A.onQuest, inside = A.instance(), wing = E.Wing() and "in:" .. E.Wing().key or nil, locked = ns.Locked(function(item) return (A.inBags(item) or 0) > 0 end), hide = hide(),
         pause = pause }
     local route = ns.Route.Build(ask)

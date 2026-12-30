@@ -272,6 +272,7 @@ function U.Tracker()
     h.how = label(h, "GameFontHighlightSmall", 1, 1, 1)
     h.now = label(h, "GameFontHighlightLarge", 1, 1, 1)
     h.tick = assert(l.NewControl(h, { kind = "button", title = L["Done"], tip = L["Go on to the next step"], width = 60, minWidth = 24, run = function() if U.ticking then E.Mark(U.ticking, true) end end }))
+    h.back = label(h, "GameFontHighlightSmall", 1, 1, 1)
     h.after = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     -- The current step stands on a gold band, between the one just done and the one after it.
     h.band = h:CreateTexture(nil, "ARTWORK"); h.band:SetColorTexture(1, 0.82, 0, 0.16)
@@ -499,6 +500,7 @@ local function trail(route, stop, next, goal)
         local text, yes = W.Ready(route, stop)
         o.ready = text and (yes and green(L["Ready to enter"]) or amber(text)) -- how many are in the log is said above
         o.own = own
+        o.back = W.Return(route, stop)
     end
     return o
 end
@@ -534,7 +536,7 @@ function U.DrawTracker()
     local goal, p, first = U.Ahead()
     if waiting then goal = nil end
     if stop and not waiting then o = trail(route, stop, next, goal) end
-    for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.after, h.note }) do s:Hide() end
+    for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.back, h.after, h.note }) do s:Hide() end
     for _, s in ipairs(h.dots) do s:Hide() end
     for _, s in ipairs(h.links) do s:Hide() end
     h.clear.frame:SetShown(goal ~= nil and first)
@@ -605,6 +607,7 @@ function U.DrawTracker()
         if not o.own then put(h.ready, o.ready, inset) end
         if not o.close then put(h.whom, o.whom, inset) end
         y = y - 3
+        put(h.back, o.back and blue(o.back), 10)
         put(h.after, o.after, 10)
     else
         put(h.title, title, 10, 5); put(h.where, title and where, 10, 5)
@@ -615,7 +618,7 @@ function U.DrawTracker()
     for _, b in ipairs(h.placing) do b.frame:SetShown(U.moving == true) end
     h:SetHeight((waiting and 110 or -y + 6) + (U.moving and 32 or 0))
     U.Look()
-    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.how, h.ready, h.whom, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.how, h.ready, h.whom, h.back, h.after, h.note }) do s:SetAlpha(t.text / 100) end
     for _, list in ipairs({ { h.bar, h.divider }, h.dots, h.links }) do for _, s in ipairs(list) do s:SetAlpha(t.icon / 100) end end
     if not U.dragged then place() end
     h:Show()
@@ -1306,7 +1309,7 @@ local function newCard(body)
     local card, surface = l.NewPanel(body, dress.rgb, dress.style)
     local function control(o) return assert(l.NewControl(card, o)) end
     U.card, U.cardSurface = card, surface
-    U.pick = control { kind = "button", title = L["Shortest route"], width = 200, minWidth = 60, indicator = true, align = "left", emphasis = "quiet",
+    U.pick = control { kind = "button", title = L["Fastest route"], width = 200, minWidth = 60, indicator = true, align = "left", emphasis = "quiet",
         disabled = function() if U.demo or U.Message() and (U.tab ~= "sheet" or E.problem or not E.route) then return L["There is no route yet."] end end,
         run = function() if U.tab == "sheet" then openRuns() else U.picking = true; U.window.Refresh() end end }
     U.head = label(card, "GameFontNormal", 1, 0.82, 0)
@@ -1323,7 +1326,7 @@ local function newCard(body)
     U.back = control { kind = "button", title = L["Back"], width = 64, minWidth = 50, run = function() U.picking = nil; U.window.Refresh() end }
     U.orders = assert(l.NewChoiceCards(body, W.ORDERS, U.Ordered, U.Order, false, { action = true }))
     U.orGoal = label(body, "GameFontNormalSmall", 0.85, 0.7, 0.35)
-    U.orGoal:SetText(L["Or one goal before all others"])
+    U.orGoal:SetText(L["Or target one goal: a dungeon is entered with all its quests"])
     U.kindBar = control { kind = "segments", choices = { { id = "all", title = L["All"] }, { id = "raid", title = L["Attunements"] }, { id = "key", title = L["Keys"] },
         { id = "dungeon", title = L["Dungeons"] }, { id = "extra", title = L["Optional"] } }, get = function() return U.kind end, set = function(id) U.kind = id; U.window.Refresh() end }
     U.search = control { kind = "search", width = 200, tip = L["Search completed steps"], get = function() return U.query or "" end, set = function(text) U.query = text; U.window.Refresh() end }
@@ -1682,6 +1685,8 @@ local function drawDetails(body, width)
             local b = step.finished and v.back or v.tick
             y = y + 2; b.Refresh(90); b.frame:ClearAllPoints(); b.frame:SetPoint("TOPLEFT", 0, -y); b.frame:Show(); y = y + 34
         end
+        local back, names = W.Return(U.Route(), stop)
+        if back then part(L["Another run"]); put("GameFontHighlight", back); if names then put("GameFontHighlight", L["For: %s"]:format(names)) end end
         for _, q in ipairs(d.quests) do
             part(L["Quest: %s"]:format(q.name))
             if q.back then place(L["Hand in to: %s"]:format(q.back), q.at, 6) end

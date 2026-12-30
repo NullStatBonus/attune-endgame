@@ -85,7 +85,7 @@ S.KEYS = {
 }
 local function home(key) return key:match("^tracker%.") and p().hud or key:match("^show%.") and key ~= "show.where" and p().show or p() end
 local WHERE = { both = true, outside = true, inside = true }
-local ORDER = { short = true, attunements = true }
+local ORDER = { short = true, complete = true, attunements = true }
 
 function S.Get(key)
     local goal = key:match("^goal%.(%w+)$")
@@ -124,7 +124,7 @@ function S.Set(key, value)
         return true
     end
     if k[2] == "where" and not value then return false, L["Use both, outside or inside."] end
-    if k[2] == "order" and not value then return false, L["Use short or attunements."] end
+    if k[2] == "order" and not value then return false, L["Use short, complete or attunements."] end
     if k[2] == "icon" and not value then return false, L["Use none, star, circle, diamond, triangle, moon, square, cross or skull."] end
     if k[2] == "nav" and not value then return false, L["Use auto, tomtom, waypointui or native."] end
     if k[2] == "number" and not (type(value) == "number" and value >= k[4] and value <= k[5]) then

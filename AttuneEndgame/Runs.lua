@@ -43,11 +43,13 @@ end
 --   key, name, map, run (nil: the usual route begins with it), all, by, secs, stops before it, quests finished;
 -- no = { key, name, need } for those whose quests do not fit the log yet. nil without a prepared order or a dungeon.
 function X.Compare(o, keep)
-    local function play(run)
+    -- fresh: from the prepared order. The route the player follows was made around the dungeon that leads now, so the others would look worse from there.
+    local function play(run, fresh)
         local ask = {}
         for k, v in pairs(o) do ask[k] = v end
         -- The stop the player is on the way to would win every comparison.
         ask.run, ask.before, ask.clearing, ask.budget, ask.stops, ask.shakes = run, nil, nil, nil, X.STOPS, nil
+        if fresh then ask.mine = nil end
         return ns.Route.Build(ask)
     end
     local first = play()
@@ -62,15 +64,17 @@ function X.Compare(o, keep)
     local function better(a, b) return a.price() - (leads(a) and X.GAIN or 0) < b.price() - (leads(b) and X.GAIN or 0) end
     local pause = o.pause or function() end
     for _, key in ipairs(keys) do
-        for _, full in ipairs({ true, false }) do
-            local run = { key = key, full = full }
-            local v = sum(play(run), o.locked)
+        for i = 1, 4 do
+            local run, fresh = { key = key, full = i % 2 == 1 }, i > 2
+            local usual = not fresh and o.mine and not (keep and keep.key == key) -- only what leads now is worth a look from both
+            local v = (run.full or not o.complete) and not (fresh and not o.mine) and not usual and sum(play(run, fresh), o.locked) or { steps = -1 }
             pause()
-            v.run = run
+            v.run, v.fresh = run, fresh or nil
             -- It has to begin there, finish as much, and fit the quest log as well.
             if v.key == key and v.steps >= base.steps and (base.over or not v.over) then
-                if not by[key] or better(v, by[key]) then by[key] = v end
-            elseif v.key ~= key and not by[key] and o.log and o.log.max and (v.route.need or 0) > o.log.max - o.log.have then
+                -- Another way to the same dungeon has to be clearly shorter, or the stops would change places with every look.
+                if not by[key] or better(v, by[key]) and (not fresh or by[key].fresh or v.price() + X.GAIN < by[key].price()) then by[key] = v end
+            elseif v.route and v.key ~= key and not by[key] and o.log and o.log.max and (v.route.need or 0) > o.log.max - o.log.have then
                 no[key] = { key = key, name = places[key].name, need = v.route.need }
             end
         end
@@ -100,7 +104,7 @@ function X.More(a, b)
     if key then return a.names[key], a.by[key] end
 end
 
--- The visits of a route, a row for each dungeon in the order of the route: { key, name, n, after = { [visit] = step } }.
+-- The visits of a route, a row for each dungeon in the order of the route: { key, name, n, after = { [visit] = step }, quests = { [visit] = { quest ids } } }.
 -- after: the step outside that has to come between two visits. Without one the second visit is the planner's choice.
 function X.Visits(v, goals)
     local rows, at, by, steps = {}, {}, {}, {}
@@ -112,7 +116,7 @@ function X.Visits(v, goals)
     for i, stop in ipairs(v.route.stops) do
         if stop.place.instance and stop.key ~= last then
             local row = by[stop.key]
-            if not row then row = { key = stop.key, name = stop.place.name, n = 0, after = {} }; by[stop.key] = row; rows[#rows + 1] = row end
+            if not row then row = { key = stop.key, name = stop.place.name, n = 0, after = {}, quests = {} }; by[stop.key] = row; rows[#rows + 1] = row end
             row.n = row.n + 1
             local found, been = nil, {}
             local function walk(id)
@@ -128,6 +132,12 @@ function X.Visits(v, goals)
             end
             for _, s in ipairs(row.n > 1 and stop.steps or {}) do walk(s.id) end
             row.after[row.n], row.stop = found and found[2], i
+            local quests, told = {}, {}
+            for _, s in ipairs(stop.steps) do
+                local q = ns.Chains.QUEST[s.type] and s.ref or s.quest
+                if q and not told[q] then told[q] = true; quests[#quests + 1] = q end
+            end
+            row.quests[row.n] = quests
         end
         last = stop.key
     end

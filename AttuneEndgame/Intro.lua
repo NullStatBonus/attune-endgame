@@ -148,7 +148,7 @@ local STEPS = {
         I.orders.frame:ClearAllPoints(); I.orders.frame:SetPoint("TOPLEFT", 0, -y); I.orders.frame:Show()
         y = y + I.orders.Refresh(width) + 12
         if #entries == 0 then return y end
-        y = put(I.orGoal, 0, y, width, L["Or one goal before all others"], 6)
+        y = put(I.orGoal, 0, y, width, L["Or target one goal: a dungeon is entered with all its quests"], 6)
         local cards = deck(body, l, entries)
         cards.frame:ClearAllPoints(); cards.frame:SetPoint("TOPLEFT", 0, -y); cards.frame:Show()
         return y + cards.Refresh(width)

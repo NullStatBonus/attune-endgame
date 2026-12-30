@@ -97,8 +97,9 @@ ct.test("the title opens the choice of the order, and it takes a first goal back
     ctx.ok(P.Order() and #P.Order() > 30, "a prepared order")
     ns.db.char.pin = "brd"
     U.Open("route"); U.pick.buttons[1]:Click()
-    ctx.ok(U.orders.frame:IsShown(), "two cards above the goals")
-    U.orders.buttons[2]:Click(); ctx.advance(3)
+    ctx.ok(U.orders.frame:IsShown(), "three cards above the goals")
+    U.orders.buttons[2]:Click(); ctx.advance(3); ctx.eq(ns.db.profile.order, "complete")
+    U.pick.buttons[1]:Click(); U.orders.buttons[3]:Click(); ctx.advance(3)
     ctx.eq(ns.db.profile.order, "attunements"); ctx.eq(ns.db.char.pin, nil)
     ctx.eq(P.Order(), nil, "the live planner decides")
     ctx.ok(ns.Engine.route and #ns.Engine.route.stops > 0, "a route")
@@ -330,6 +331,25 @@ ct.test("the details window tells everything about a step, and says what complet
     stop.legs, W.at, E.trip = {}, stop.key, nil; U.Refresh()
     -- The mouseover of the tracker.
     U.hud:GetScript("OnEnter")(U.hud); ctx.ok(GameTooltip:IsShown() and GameTooltip:IsOwned(U.hud)); U.hud:GetScript("OnLeave")(U.hud); ctx.ok(not GameTooltip:IsShown())
+end)
+
+ct.test("a dungeon says when and why the route comes back to it", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E, W = ns.UI, ns.Engine, ns.Words
+    local stop = brdRun(ns, { { "Item", 11230 } })
+    U.DrawTracker(); ctx.ok(not U.hud.back:IsShown(), "the last run there")
+    local step = { id = "x", type = "Turn In", ref = 4022, quest = 4022, needs = {}, place = { key = "p", name = "Cyrus Therepentous" } }
+    E.route.visits = { { key = stop.key, name = stop.place.name, n = 2, after = { [2] = step }, quests = { {}, { 4024 } } } }
+    U.DrawTracker(); ctx.ok(U.hud.back:IsShown() and U.hud.back:GetText():find("You come back here after: ", 1, true), U.hud.back:GetText())
+    U.Details(); ctx.advance(0.1)
+    local text = {}; for _, s in ipairs(U.parts.lines) do if s:IsShown() then text[#text + 1] = s:GetText() end end; text = table.concat(text, "\n")
+    ctx.ok(text:find("Another run", 1, true) and text:find("You come back here after: ", 1, true) and text:find("For: ", 1, true), text)
+    E.route.visits[1].n, E.route.visits[1].after = 3, {}
+    ctx.eq(W.Return(E.route, stop), "Your route comes back here 2 more times.")
+    local again = { key = stop.key, place = stop.place }
+    E.route.stops = { stop, { key = "p", place = { name = "P" } }, again }
+    ctx.eq(W.Return(E.route, again), "Your route comes back here later.", "the second of three runs")
+    E.route.visits[1].n = 2; ctx.eq(W.Return(E.route, again), nil, "the last run")
 end)
 
 ct.test("a place in the details window is a link that moves the waypoint", { failOnError = true }, function(ctx)

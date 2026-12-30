@@ -696,6 +696,64 @@ test("a dungeon is entered with room for every quest that starts inside", functi
     -- Whoever is inside already is not sent out again.
     r = go(38, false, { inside = 230, start = r.stops[1].place.at }); eq(r.stops[1].place.instance and r.stops[1].place.instance.key, "brd")
 end)
+test("Complete enters a dungeon only with every quest that can be had, and a goal put first does so too", function()
+    local function row(id, kind, where, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    -- One quest starts inside. Another for the same dungeon is taken outside, late in the prepared order.
+    local rows = { row(10, "Pick Up", "Blackrock Depths", 2001), row(20, "Pick Up", "Burning Steppes", 1001), row(30, "Turn In", "Burning Steppes", 1001, "20"),
+        row(40, "Pick Up", "Blackrock Depths", 2002, "30"), { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10&40", STAGE = "60" } }
+    local g = goals({ brd = true }, nil, { data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = rows } })
+    local function go(more)
+        local o = { goals = g, done = {}, start = SW, travel = T.New { faction = "Alliance", known = all }, order = R.Order("P2001 P1001 T1001 P2002"), shorten = false, log = { have = 0, max = 40 }, onQuest = function() return false end, before = { "in:brd" } }
+        for k, v in pairs(more or {}) do o[k] = v end
+        local r, n, first = R.Build(o), 0, nil
+        for i, s in ipairs(r.stops) do if s.place.instance then n = n + 1; first = first or i end end
+        return n, first, r
+    end
+    local n, first, r = go(); eq(n, 2, "the prepared order goes in at once"); eq(first, 1)
+    eq(r.visits[1].n, 2); eq(r.visits[1].after[2].ref, 1001, "the route knows why it comes back"); eq(r.visits[1].quests[2][1], 2002)
+    n, first, r = go { complete = true }; eq(n, 1, "complete"); eq(first, #r.stops); eq(r.visits[1].n, 1)
+    n = go { complete = true, shorten = true }; eq(n, 1, "making it shorter keeps the promise")
+    n, first = go { pin = "brd" }; eq(n, 1, "targeted"); assert(first > 1)
+    n, first, r = go { pin = "brd", order = false }; eq(n, 1, "targeted, with Attunements first"); assert(first > 1)
+    -- What cannot be had does not keep anybody out: snoozed, or no place in the log.
+    n, first = go { complete = true, skip = { [g[1].steps["390-20"].same] = true } }; eq(first, 1, "snoozed")
+    n, first = go { complete = true, inside = 230 }; eq(first, 1, "already inside")
+end)
+test("a dungeon put first also waits for the quests of other goals", function()
+    local function row(a, id, kind, where, ref, follows) return { ID_ATTUNE = a, ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    -- The quest outside belongs to Onyxia's Lair, and its work is in Blackrock Depths.
+    local rows = { row("390", 10, "Pick Up", "Blackrock Depths", 2001), { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10", STAGE = "60" },
+        row("OTHER", 20, "Pick Up", "Burning Steppes", 1001), row("OTHER", 40, "Pick Up", "Blackrock Depths", 2002, "20"), { ID_ATTUNE = "OTHER", ID = "61", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "40", STAGE = "61" } }
+    local id
+    for _, e in ipairs(ns.Instances) do if e.key == "onyxia" or e.key == "ony" then id = type(e.attune) == "table" and e.attune.Alliance or e.attune end end
+    for _, r in ipairs(rows) do if r.ID_ATTUNE == "OTHER" then r.ID_ATTUNE = id end end
+    local g = {}
+    for _, x in ipairs(C.Read { data = { attunes = { { ID = "390" }, { ID = id } }, questGivers = fix.data.questGivers, steps = rows }, lang = fix.lang, faction = "Alliance", class = "MAGE", entries = ns.Instances, zones = fix.zones, places = ns.Places }) do if #x.order > 0 then g[#g + 1] = x end end
+    eq(#g, 2, "two goals")
+    for _, order in ipairs { R.Order("P2001 P1001 P2002"), false } do
+        local o = { goals = g, done = {}, start = SW, pin = "brd", travel = T.New { faction = "Alliance", known = all }, order = order, log = { have = 0, max = 40 }, onQuest = function() return false end }
+        local r = R.Build(o)
+        eq(r.stops[1].steps[1].ref, 1001, "the quest of the other goal first"); eq(r.stops[2].place.instance.key, "brd"); eq(#r.stops[2].steps, 2)
+        o.before = { r.stops[1].key, "in:brd" }; r = R.Build(o); eq(r.stops[1].steps[1].ref, 1001, "also while it is the current stop")
+    end
+end)
+test("the dungeon that leads is compared fairly with the others", function()
+    local seen, build_ = {}, R.Build
+    local g = goals({ brd = true })
+    local o = { goals = g, done = {}, start = SW, travel = T.New { faction = "Alliance", known = all }, order = R.Order("P2001"), mine = R.Order("P2001"), log = { have = 0, max = 40 } }
+    local place = { at = SW, name = "A", instance = { map = 1 } }
+    local other = { at = SW, name = "B", instance = { map = 2 } }
+    -- The route the player follows was made around A. From there B looks slow, from the prepared order it is fast.
+    R.Build = function(ask)
+        local key = ask.run and ask.run.key or "in:a"
+        local secs = key == "in:a" and 30000 or ask.mine and 40000 or 20000
+        local a, b = { key = "in:a", place = place, steps = {}, ids = {} }, { key = "in:b", place = other, steps = {}, ids = {} }
+        return { prepared = true, seconds = secs, stops = key == "in:a" and { a, b } or { b, a }, keys = { key .. tostring(ask.mine ~= nil) } }
+    end
+    local ok, c = pcall(ns.Runs.Compare, o, { key = "in:a", full = true })
+    R.Build = build_
+    assert(ok, c); eq(c.best.key, "in:b"); eq(c.best.fresh, true); eq(c.best.route.keys[1], "in:bfalse", "the route it was compared with is handed on")
+end)
 test("the next dungeon is the one that saves a visit", function()
     local function row(id, kind, where, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
     -- One thing to do inside at once, another after a hand-in outside. The prepared order goes in twice.

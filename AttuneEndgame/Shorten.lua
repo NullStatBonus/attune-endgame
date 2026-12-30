@@ -14,7 +14,7 @@ S.LEAD = 1e6 -- the player's own choice of the next dungeon comes first
 S.LOOKS = 400 -- how many whole routes are timed at most
 
 -- c: stops, start, travel, load, room, owner = { [step id] = goal }, twins, locked, last = key of the dungeon the player just left, fixed = how many stops at the front stay,
---    lead = the dungeon that has to come first, current = the stop the player is on the way to, looks, shakes, pause. Returns the stops in their new order and the seconds before and after.
+--    leads(stop, dungeon) = whether that stop has to stay before the dungeon, lead = the dungeon that has to come first, current = the stop the player is on the way to, looks, shakes, pause. Returns the stops in their new order and the seconds before and after.
 function S.Route(c)
     local list, pause = {}, c.pause or function() end
     for i, stop in ipairs(c.stops) do list[i] = stop end
@@ -47,6 +47,8 @@ function S.Route(c)
         -- A wing whose key drops in another one.
         local lock = c.locked and stop.place.instance and c.locked[stop.key]
         for j = 1, lock and i - 1 or 0 do if list[j].key == lock.from then before[stop][list[j]], after[list[j]][stop] = true, true end end
+        -- What was collected before a dungeon stays before it.
+        for j = 1, c.leads and stop.place.instance and i - 1 or 0 do if c.leads(list[j], stop) then before[stop][list[j]], after[list[j]][stop] = true, true end end
         if i % 4 == 0 then pause() end
     end
 

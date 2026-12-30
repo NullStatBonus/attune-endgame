@@ -13,12 +13,34 @@ end
 
 -- The two orders of a route, as cards.
 W.ORDERS = {
-    { id = "short", title = L["Shortest route"], description = L["Recommended. Much less travel in all. Every goal moves forward along the way."] },
+    { id = "short", title = L["Fastest route"], description = L["Recommended. The least time in all. Every goal moves forward along the way."] },
+    { id = "complete", title = L["Complete dungeons"], description = L["Enters a dungeon only with every quest you can get for it. A little more travel."] },
     { id = "attunements", title = L["Attunements first"], description = L["Attunements and keys as soon as possible, then dungeon and raid quests. More travel in all."] },
 }
 function W.Order(id)
     id = id or ns.db.profile.order
     for _, o in ipairs(W.ORDERS) do if o.id == id then return o.title end end
+end
+
+-- Why the route comes back to the dungeon of this stop: when, and the names of the quests for it. nil when this is the last run there. stop: a stop of the route, which can be a later run.
+function W.Return(route, stop)
+    if not (stop and stop.place.instance and route and route.visits) then return end
+    local nth, last = 0, nil
+    for _, s in ipairs(route.stops) do
+        if s.key == stop.key and last ~= s.key then nth = nth + 1 end
+        last = s.key
+        if s == stop then break end
+    end
+    for _, row in ipairs(route.visits) do
+        local more = row.n - nth
+        if row.key == stop.key and nth > 0 and more > 0 then
+            local after, names = row.after[nth + 1] and W.Step(row.after[nth + 1]), {}
+            for _, q in ipairs(row.quests[nth + 1] or {}) do names[#names + 1] = W.Quest(q) end
+            local text = after and L["You come back here after: %s"]:format(after) or L["Your route comes back here later."]
+            if more > 1 then text = after and L["You come back here %d more times, first after: %s"]:format(more, after) or L["Your route comes back here %d more times."]:format(more) end
+            return text, names[1] and table.concat(names, ", ") or nil
+        end
+    end
 end
 
 -- How long a dungeon takes, once the player's own runs tell. nil before: a guess is worse than nothing.

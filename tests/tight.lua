@@ -10,6 +10,8 @@ local words, all = setmetatable({}, { __index = function(_, k) return k end }), 
 for id in pairs(ns.TravelData.nodes) do all[id] = true end
 local starts = { Alliance = { 0, -7523, -1233 }, Horde = { 1, 1600, -4400 } }
 local sums, failed = {}, 0
+-- COMPLETE=1 plays Complete dungeons: no quest for a dungeon may be left outside when it is entered.
+local complete, missed = os.getenv("COMPLETE") and true or nil, 0
 -- PERSONA=dungeon or raider plays another prepared order. The Trailblazer enters no dungeon.
 local persona = os.getenv("PERSONA") or "completionist"
 local show = ({ completionist = "123", dungeon = "12", raider = "1" })[persona]
@@ -110,11 +112,11 @@ for _, side in ipairs(part and { only } or {}) do for _, mode in ipairs(arg[3] a
     while visits < 400 do
         local have = own + carried
         local ask = { order = order, goals = goals, done = done, start = at, travel = travel, before = before, clearing = clearing,
-            log = { have = have, max = max }, mine = mine, shakes = 3, onQuest = function(id) return on[id] == true end, locked = ns.Locked(function() return key end) }
+            log = { have = have, max = max }, mine = mine, complete = complete, shakes = 3, onQuest = function(id) return on[id] == true end, locked = ns.Locked(function() return key end) }
         if weigh then
             local c = ns.Runs.Compare(ask, run)
             local new = c and c.best.run or nil
-            if new and not (run and run.key == new.key and run.full == new.full) then ask.before, ask.mine = nil, nil end
+            if new and (c.best.fresh or not (run and run.key == new.key and run.full == new.full)) then ask.before, ask.mine = nil, c.best.fresh and c.best.route.keys or nil end
             run, weigh = new, false
         end
         local t = os.clock()
@@ -135,6 +137,13 @@ for _, side in ipairs(part and { only } or {}) do for _, mode in ipairs(arg[3] a
             if run and run.key == stop.key then run = nil end
             local need = needs(goals, done, on, stop.key)
             if have + need > max then short = short + 1 end
+            for _, g in ipairs(complete and have + R.SPARE <= max and goals or {}) do
+                local want = C.Complete(g, done) and {} or C.Wanted(g, done)
+                for id, into in pairs(g.feeds or {}) do
+                    local s = g.steps[id]
+                    if want[id] and into[stop.key] and s.type == "Pick Up" and not done[id] and not on[s.ref] and s.place and s.place.at and not s.place.instance and not s.shut and C.Ready(g, s, done) then missed = missed + 1; print("MISSED", side, stop.key, s.ref) end
+                end
+            end
         end
         last = stop.key
         local fresh = {}
@@ -157,6 +166,7 @@ for _, side in ipairs(part and { only } or {}) do for _, mode in ipairs(arg[3] a
     sums[mode] = s; s[1], s[2], s[3], s[4] = s[1] + road / 3600, s[2] + runs, s[3] + short, s[4] + over
     print(("%-8s %-8s %2d%% played, %d free: %3d stops, %4.1f h travel, %2d dungeon visits, %d without the room, %d pickups over the limit, slowest plan %3d ms"):format(side, mode, played * 100, free, visits, road / 3600, runs, short, over, slow * 1000))
 end end end end
+if missed > 0 then failed = failed + 1; print("FAIL", missed .. " quests were left outside a dungeon") end
 if part then
     for mode, s in pairs(sums) do print("SUM " .. mode .. " " .. table.concat(s, " ")) end
     os.exit(failed == 0 and 0 or 1)

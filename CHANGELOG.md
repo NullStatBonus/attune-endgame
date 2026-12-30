@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.31.0
+
+- **It says why you come back.** When a dungeon needs another run, the tracker says after which step you return, before you go in. **Step details** also names the quests for that run.
+- **Complete dungeons.** A new choice beside **Fastest route** (before: **Shortest route**) and **Attunements first**. A dungeon waits until you have every quest you can get for it.
+- **Target a dungeon.** Put a dungeon goal first, and the route collects every quest for it, then goes there.
+- **A fairer choice of the next dungeon.** The dungeon that led once was hard to replace, even when another one was clearly faster. Now they are compared on equal terms.
+
 ## 0.30.0
 
 - **Places are links.** In the **Step details** window, click a place in light blue, such as a dungeon or whom to hand in to, and your waypoint leads there. Click it again, or **Back to the route**, to follow the route again. When you get there, the route goes on by itself.
