@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.0
+
+- **Places are links.** In the **Step details** window, click a place in light blue, such as a dungeon or whom to hand in to, and your waypoint leads there. Click it again, or **Back to the route**, to follow the route again. When you get there, the route goes on by itself.
+
 ## 0.29.1
 
 - **The icon comes from the target macro.** The game does not let an addon put an icon above someone, and showed an error for it. Now `/aeg macro` targets who you look for and sets your icon with the same key press. A macro you already have changes by itself.

@@ -40,6 +40,7 @@ ct.test("guide", {}, function(ctx)
         -- The mouseover, and the window with all details beside the route.
         ns.UI.hud:GetScript("OnEnter")(ns.UI.hud); GameTooltip:ClearAllPoints(); GameTooltip:SetPoint("TOPRIGHT", ns.UI.hud, "TOPLEFT", -8, 0); ctx.advance(0.2); ctx.capture("guide-tip-" .. name); ns.UI.hud:GetScript("OnLeave")(ns.UI.hud)
         ns.UI.Details(); ctx.advance(0.2); ctx.capture("guide-details-" .. name)
+        ns.UI.parts.links[2]:Click(); ctx.advance(0.2); ctx.capture("guide-details-link-" .. name); E.Detour()
         ns.UI.Open("route"); ns.UI.Pick("s1.3"); ctx.advance(0.2); ctx.capture("guide-details-route-" .. name); ns.UI.window.Close(); ns.UI.detail.Close()
     end
     local run = { { "Item", 11230 }, { "Item", 11309 }, { "Pick Up", 4201 }, { "Turn In", 4241 }, { "Item", 11468, 20 }, { "Item", 11312 } }

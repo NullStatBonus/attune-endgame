@@ -279,27 +279,32 @@ function W.Proof(step)
 end
 -- Everything about one step, in the order a player asks: what, where, how, what to have, what comes next, for which quest, what completes it.
 -- The mouseover shows a part of it, the details window all. title: the words of the row, when it has its own.
-local TONE = { gold = "|cffffd100", teal = "|cff5ce0cc", green = "|cff7fd48b", amber = "|cffffb347", dim = "|cff808080" }
+local TONE = { gold = "|cffffd100", teal = "|cff5ce0cc", green = "|cff7fd48b", amber = "|cffffb347", dim = "|cff808080", link = "|cff8fc4ee" }
 local function tone(color, text) return TONE[color] .. text:gsub("|r", "|r" .. TONE[color]) .. "|r" end
 W.Tone = tone
 -- A colored label with plain words after it.
 local function lead(color, words, rest) return TONE[color] .. words:format("|r" .. rest) end
 function W.Details(step, title)
     local d = { title = title or W.Do(step), done = step.finished == true, where = {}, have = {}, actions = {}, quests = {} }
+    -- d.at, and at of a quest: { name, world point, uiMapID }, for a waypoint of its own. nil when the exact point is not known.
     local function where(text) if text then d.where[#d.where + 1] = text end end
+    local function point(place) return place and place.at and not place.approximate and { name = place.name or W.Place({ place = place }), at = place.at, map = place.map } or nil end
     d.proof, d.seen = W.Proof(step)
     if step.way or step.ride then
-        where(step.to)
+        where(step.to); d.at = point(step.place)
         for i, text in ipairs(step.after or {}) do d.actions[i] = { text = text, now = i == 1 } end
         return d
     end
     local place, list = step.place, step.ref and not step.goods and not ns.Chains.GATE[step.type] and whose(step) or step.quest and { step.quest } or {}
     if place and place.instance then where(tone("teal", place.instance.name and place.name or place.name or "?")) elseif place and not step.goods then where(W.At(step)) end
+    local own = W.About(step).at
+    d.at = d.where[1] and (own and not (place and place.instance) and { name = W.Name({ place = place, steps = { step } }) or W.Place({ place = place }), at = ns.Travel.ToWorld(own[1], own[2] / 100, own[3] / 100), map = own[1] } or point(place))
     where(W.Spot(step))
     d.how = W.How(step)
     for _, q in ipairs(list) do
         local about, quest = ns.Guide[q] or {}, ns.Quests[q] or {}
-        d.quests[#d.quests + 1] = { name = W.Quest(q, true) or L["a quest"], story = about.text and L[about.text],
+        local give = step.type ~= "Turn In" and type(quest.give) == "table" and quest.give[4] and quest.give or nil
+        d.quests[#d.quests + 1] = { at = give and { name = give[4], at = ns.Travel.ToWorld(give[1], give[2] / 100, give[3] / 100), map = give[1] }, name = W.Quest(q, true) or L["a quest"], story = about.text and L[about.text],
             back = step.type ~= "Turn In" and type(quest.give) == "table" and quest.give[4] and L["%s, %s (%.0f, %.0f)"]:format(W.Tint("{" .. quest.give[4] .. "}"), A.mapName(quest.give[1]) or "?", quest.give[2], quest.give[3]) or nil }
         for _, t in ipairs(step.type ~= "Pick Up" and not step.tool and not step.goods and about.tools or {}) do
             local made = t[2] and t[2] ~= 0 and (A.itemCount(t[2]) or 0) > 0

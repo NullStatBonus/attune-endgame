@@ -68,3 +68,10 @@ On request the addon SHALL make a macro that targets the person or enemy of the 
 #### Scenario: In combat
 - **WHEN** the current step changes in combat
 - **THEN** the macro changes after the fight
+
+### Requirement: Places are links
+A click on a place in the details window SHALL point the waypoint there, also when the route's own waypoint is off. It SHALL stay there while the route is planned again, until the player arrives, clicks it again or goes back to the route. The tracker SHALL say where it leads meanwhile. A place without an exact point SHALL not be a link.
+
+#### Scenario: Whom to hand in to
+- **WHEN** the player clicks the person a quest is handed in to
+- **THEN** the waypoint leads to that person

@@ -332,6 +332,28 @@ ct.test("the details window tells everything about a step, and says what complet
     U.hud:GetScript("OnEnter")(U.hud); ctx.ok(GameTooltip:IsShown() and GameTooltip:IsOwned(U.hud)); U.hud:GetScript("OnLeave")(U.hud); ctx.ok(not GameTooltip:IsShown())
 end)
 
+ct.test("a place in the details window is a link that moves the waypoint", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local U, E, T, set = ns.UI, ns.Engine, ns.Travel, nil
+    ns.Nav.Set = function(_, t) set = t; return { kind = "native" } end
+    ns.Adapter.onQuest = function(id) return id == 4024 end
+    local stop = brdRun(ns, { { "Item", 11230 } })
+    E.Aim(); U.Refresh(); U.Details(); ctx.advance(0.1)
+    -- The dungeon leads to its door, the quest to whom it is handed in to.
+    local door, cyrus = U.parts.links[1], U.parts.links[2]
+    ctx.ok(door:IsShown() and cyrus:IsShown()); ctx.ok(T.Distance(door.to.at, stop.place.at) < 1, "the door")
+    local blue = 0
+    for _, s in ipairs(U.parts.lines) do if s:IsShown() and s:GetText() == ns.Words.Tone("link", stop.place.name) then blue = blue + 1 end end
+    ctx.eq(blue, 1, "the dungeon looks like a link")
+    cyrus:Click(); ctx.advance(0.1)
+    ctx.eq(set[2], "Cyrus Therepentous"); ctx.eq(set[3], 1428); ctx.ok(math.abs(set[4] - 0.95) < 0.01, set[4])
+    ctx.ok(U.parts.route.frame:IsShown() and U.TrackerNote():find("Cyrus Therepentous", 1, true), "the player sees where it leads")
+    E.aimed = nil; set = nil; E.Aim(); ctx.eq(set[2], "Cyrus Therepentous", "a new plan leaves it there")
+    U.parts.links[2]:Click(); ctx.eq(E.detour, nil, "a second click goes back"); ctx.advance(0.1); ctx.ok(not U.parts.route.frame:IsShown())
+    U.parts.links[2]:Click(); U.parts.route.buttons[1]:Click(); ctx.eq(E.detour, nil, "so does the button")
+    U.parts.links[2]:Click(); world.at = { unpack(E.detour.at) }; E.last = world.at; ctx.advance(6); ctx.eq(E.detour, nil, "there: the route goes on")
+end)
+
 -- One stop outside with steps of our own, and a trip that is on its last walk.
 local function outside(ns, place, list)
     local at = ns.Travel.ToWorld(place[1], place[2] / 100, place[3] / 100)

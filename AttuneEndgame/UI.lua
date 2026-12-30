@@ -62,6 +62,7 @@ function U.TrackerNote()
     local notes = {}
     if not U.demo then
         notes[1] = E.route and W.Full(E.route) or nil
+        if E.detour then notes[#notes + 1] = L["Your waypoint leads to %s. Open the step details to go back to the route."]:format(E.detour.name) end
         if E.failed then notes[#notes + 1] = U.FlightNote() end -- an old route must never go unsaid
     end
     if #notes > 0 then return amber(table.concat(notes, "\n")) end
@@ -1600,7 +1601,7 @@ function U.Record(stop, line)
     if step and not step.way or not lines[line] then return step end
     local after = {}
     for j = line, math.min(#lines, line + 5) do after[#after + 1] = lines[j] end
-    return { ride = not step or nil, way = step and step.way, type = "Way", finished = step and step.finished, to = W.Where(stop), after = after, line = lines[line] }
+    return { ride = not step or nil, way = step and step.way, type = "Way", finished = step and step.finished, to = W.Where(stop), place = stop.place, after = after, line = lines[line] }
 end
 -- Whether the player may say that a step is done, or not done after all.
 local function markable(step, stop) return E.route and stop == E.route.stops[1] and (step.way ~= nil or step.part ~= nil and (step.finished or step.loose or step.nth < step.parts)) end
@@ -1624,9 +1625,10 @@ local function drawDetails(body, width)
     local v = U.parts
     if not v then
         local l = lib(17, "NewControl")
-        v = { lines = {} }
+        v = { lines = {}, links = {} }
         U.parts = v
         v.tick = assert(l.NewControl(body, { kind = "button", title = L["Done"], width = 90, run = function() if v.step then E.Mark(v.step, true); U.RefreshDetails() end end }))
+        v.route = assert(l.NewControl(body, { kind = "button", title = L["Back to the route"], width = 150, run = function() E.Detour(); U.RefreshDetails() end }))
         v.back = assert(l.NewControl(body, { kind = "button", title = L["Not done"], width = 90, run = function() if v.step then E.Mark(v.step, false); U.RefreshDetails() end end }))
     end
     local step, stop = about()
@@ -1639,13 +1641,36 @@ local function drawDetails(body, width)
         s:SetFontObject(font); s:SetTextColor(1, 1, 1); s:ClearAllPoints(); s:SetPoint("TOPLEFT", inset or 0, -y); s:SetWidth(width - (inset or 0) - 8); s:SetText(text); s:Show()
         y = y + s:GetStringHeight() + (gap or 4)
     end
+    -- A place: a click points the waypoint there, and a second one back to the route.
+    local links = 0
+    local function place(text, to, gap)
+        if not to then return put("GameFontHighlight", text, 0, gap) end
+        put("GameFontHighlight", E.Heads(to) and L["%s (your waypoint)"]:format(W.Tone("link", text)) or W.Tone("link", text), 0, gap)
+        links = links + 1
+        local b = v.links[links]
+        if not b then
+            b = CreateFrame("Button", nil, body)
+            b:SetScript("OnClick", function(self) E.Detour(self.to); U.RefreshDetails() end)
+            b:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(E.Heads(self.to) and L["Click to point the waypoint to your route again"] or L["Click to point the waypoint here"], 1, 1, 1, 1, true); GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+            v.links[links] = b
+        end
+        b.to = to; b:ClearAllPoints(); b:SetAllPoints(v.lines[n]); b:Show()
+    end
     local function part(title) y = y + 8; put("GameFontNormalSmall", gold(title), 0, 5) end
-    v.tick.frame:Hide(); v.back.frame:Hide()
+    v.tick.frame:Hide(); v.back.frame:Hide(); v.route.frame:Hide()
+    if E.detour then
+        put("GameFontHighlight", amber(L["Your waypoint leads to %s."]:format(E.detour.name)), 0, 4)
+        v.route.Refresh(150); v.route.frame:ClearAllPoints(); v.route.frame:SetPoint("TOPLEFT", 0, -y); v.route.frame:Show(); y = y + 38
+    end
     if not step then put("GameFontHighlight", L["Your route has no open step."])
     else
         local d = W.Details(step, step.line)
         put("GameFontHighlightLarge", d.done and W.TICK .. dim(d.title) or d.title, 0, 6)
-        for _, text in ipairs(d.where) do put("GameFontHighlight", text) end
+        for i, text in ipairs(d.where) do local to = i == 1 and d.at or nil; place(to and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or text, to) end
         if d.how then part(L["How"]); put("GameFontHighlight", d.how) end
         if d.have[1] then part(L["Have with you"]); for _, h in ipairs(d.have) do put("GameFontHighlight", W.HaveLine(h)) end end
         if d.actions[2] then
@@ -1659,11 +1684,12 @@ local function drawDetails(body, width)
         end
         for _, q in ipairs(d.quests) do
             part(L["Quest: %s"]:format(q.name))
-            if q.back then put("GameFontHighlight", L["Hand in to: %s"]:format(q.back), 0, 6) end
+            if q.back then place(L["Hand in to: %s"]:format(q.back), q.at, 6) end
             if q.story then put("GameFontHighlight", q.story) end
         end
     end
     for i = n + 1, #v.lines do v.lines[i]:Hide() end
+    for i = links + 1, #v.links do v.links[i]:Hide() end
     return y + 8
 end
 function U.RefreshDetails() if U.detail and U.detail.frame:IsShown() then U.detail.Refresh() end end

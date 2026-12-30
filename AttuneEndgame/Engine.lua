@@ -378,13 +378,22 @@ local function pass(stop, here)
     end
 end
 -- Aim at the first instruction that is somewhere else.
+-- Points the waypoint to a place the player clicked, until they are there. The same place again, or nil: back to the route.
+function E.Detour(to)
+    E.detour = to and not E.Heads(to) and to or nil
+    log("waypoint: %s", E.detour and "a place the player chose" or "back to the route")
+    E.Aim(); changed()
+end
+function E.Heads(to) return E.detour ~= nil and to ~= nil and E.detour.at[1] == to.at[1] and ns.Travel.Distance(E.detour.at, to.at) < 5 end
 function E.Aim()
     local stop = E.route and E.route.stops[1]
     local on = ns.db.profile.waypoint ~= false
     local target, final
-    if on and stop and E.trip then target, final = ns.Travel.Target(E.trip, E.flying) end
+    local own = E.detour -- the player clicked another place
+    if own then target = { kind = "place", name = own.name, at = own.at }
+    elseif on and stop and E.trip then target, final = ns.Travel.Target(E.trip, E.flying) end
     -- The last ride goes by the points of the way, and ends where the current action is.
-    local zone = final and stop.place.map or nil
+    local zone = own and own.map or final and stop.place.map or nil
     if target and final and target.kind == "walk" then
         local way, via = E.Way(stop)
         local w
@@ -842,6 +851,7 @@ function E.Tick()
     for _, s in pairs(char().skip or {}) do
         if s.till and s.till <= time() then E.Refresh("skip"); break end
     end
+    if E.detour and here and ns.Travel.Distance(here, E.detour.at) < E.PASSED then E.Detour() end
     -- For what no event tells: a dock has no one to talk to, and Attune marks kills and talks itself.
     E.Arrive(); E.Check()
     -- Mother's Milk wears off: then her step is open again.
@@ -1004,7 +1014,7 @@ end
 function E.Stop()
     local api, had = A.navApi(function() end), E.handle
     if had then ns.Nav.Clear(api, had) end
-    E.handle, E.aimed = nil, nil
+    E.handle, E.aimed, E.detour = nil, nil, nil
     E.Keep(api, had and had.kind == "native")
 end
 
