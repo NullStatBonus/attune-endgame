@@ -26,6 +26,8 @@ ct.test("screens", {}, function(ctx)
     ns.UI.filter.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("menu-filters-persona")
     ns.UI.window.Close(); ns.Personas.Choose("completionist"); ns.UI.Choose(nil); ns.db.profile.persona = nil; ctx.advance(3)
     ctx.capture("tracker")
+    ns.Engine.route.later = { key = "x", name = "Sample Giver", room = "Blackrock Depths" }; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-later-room")
+    ns.Engine.route.later = { key = "x", name = "Sample Giver" }; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-later-time"); ns.Engine.route.later = nil; ns.UI.Refresh()
     local plan, stops = ns.Engine.route, ns.Engine.route.stops
     local run; for _, s in ipairs(stops) do if s.place.instance then run = s end end
     local s1, old = stops[1], ns.Engine.trip

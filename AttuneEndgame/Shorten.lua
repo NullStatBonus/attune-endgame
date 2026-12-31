@@ -5,30 +5,18 @@ local _, ns = ...
 local R = ns.Route
 local S = {}
 ns.Shorten = S
-S.RUN = 5400 -- what a dungeon run costs in seconds, with the time to find a group: runs take 45 minutes to 3 hours
+S.VISIT = 14400 -- what each run costs on top with Complete dungeons, in seconds: more than the ways it could save
 S.FULL = 20000 -- the price of each quest more than the log holds: more than any run it could save
 S.GAIN = 5 -- seconds a change has to save
 S.TWIN = 7200 -- the price of going from one half of Blackrock Spire straight into the other
 S.TURN = 300 -- seconds another first stop has to save: nobody likes to be sent around
 S.LEAD = 1e6 -- the player's own choice of the next dungeon comes first
-S.BACK = 600 -- what a long ride back to a zone costs on top, when the route was there before: running back and forth wears the player out
-S.FAR = 300 -- seconds from which on a ride back is long
 S.LOOKS = 400 -- how many whole routes are timed at most
 
--- Counts the long rides back to a zone along a route: call it for each stop with the seconds of the ride there.
--- here: the zone where the route starts.
-function S.Returns(here)
-    local been = here and { [here] = true } or {}
-    return function(place, secs)
-        local zone = ns.Travel.ZoneOf(place)
-        if not zone then return 0 end
-        local back = zone ~= here and been[zone] and secs >= S.FAR
-        here, been[zone] = zone, true
-        return back and 1 or 0
-    end
-end
+-- What entering a dungeon costs. Fastest route: the time inside. Complete dungeons: the fewest runs win, and time decides between equal ones.
+function S.Run(stop, complete) return (stop.work or 0) + (complete and S.VISIT or 0) end
 
--- c: stops, start, zone = the zone the player is in, travel, load, room, owner = { [step id] = goal }, twins, locked, last = key of the dungeon the player just left, fixed = how many stops at the front stay,
+-- c: stops, start, travel, complete = the fewest dungeon runs come first, load, room, owner = { [step id] = goal }, twins, locked, last = key of the dungeon the player just left, fixed = how many stops at the front stay,
 --    leads(stop, dungeon) = whether that stop has to stay before the dungeon, lead = the dungeon that has to come first, current = the stop the player is on the way to, looks, shakes, pause. Returns the stops in their new order and the seconds before and after.
 function S.Route(c)
     local list, pause = {}, c.pause or function() end
@@ -75,17 +63,16 @@ function S.Route(c)
     local function price(order)
         looks = looks + 1
         local state, at, load, sum, last = c.travel.State(), c.start, c.load, 0, nil
-        local returns = S.Returns(c.zone)
         if lead and entrance(order) ~= lead then sum = sum + S.LEAD end
         if current and order[1].key ~= current then sum = sum + S.TURN end
         for i, stop in ipairs(order) do
             if c.room and stop.peak > 0 and load + stop.peak > c.room then sum = sum + S.FULL * (load + stop.peak - c.room) end
             load = load + stop.net
             local secs = c.travel.Go(at, stop.place.at, state)
-            sum = sum + secs + S.BACK * returns(stop.place, secs)
+            sum = sum + secs
             local key = last and last.key or i == 1 and c.last or nil
             if stop.place.instance and stop.key ~= key then
-                sum = sum + S.RUN
+                sum = sum + S.Run(stop, c.complete)
                 if key and c.twins[key] == stop.key then sum = sum + S.TWIN end
             end
             state.clock = state.clock + (stop.key == key and stop.place.instance and 0 or stop.work)
@@ -109,7 +96,7 @@ function S.Route(c)
             secs = a.key == b.key and 0 or c.travel.Cost(a.place.at, b.place.at, bare)
             row[b.key] = secs
         end
-        return secs + (b.place.instance and a.key ~= b.key and S.RUN or 0)
+        return secs + (b.place.instance and a.key ~= b.key and S.Run(b, c.complete) or 0)
     end
     local origin = { key = "start", place = { at = c.start } }
     local function at(i) return i == 0 and origin or list[i] end

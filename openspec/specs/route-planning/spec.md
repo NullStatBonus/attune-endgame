@@ -112,11 +112,15 @@ A quest that starts from a dropped item SHALL be taken where the item drops, and
 - **THEN** the route does not ask for Incendius!
 
 ### Requirement: An open stop at hand comes first
-When the player stands at a person with an open step and the quest log has room, that step SHALL come before the route leaves, whatever it is for. That SHALL include quests whose turn is much later, as long as the quest log keeps the places needed up to and in the next dungeon. Another stop close by SHALL NOT lead the player past them. Quests of one person SHALL be at one place.
+When the player stands at a person with an open step, that step SHALL come before the route leaves, whatever it is for. A quest whose turn is much later SHALL be taken as long as the quest log keeps the places needed up to and in the next dungeon, unless the whole route takes more than 5 minutes less without it. A hand-in SHALL never be passed. Another stop close by SHALL NOT lead the player past them. Quests of one person SHALL be at one place.
 
 #### Scenario: Two camps
 - **WHEN** the player stands next to a quest giver of a less important goal
 - **THEN** that quest giver is the first stop
+
+#### Scenario: No room before the next dungeon
+- **WHEN** the quest log needs its last free place for the next dungeon
+- **THEN** the route passes this person, and the tracker names them and says for which dungeon the room is
 
 ### Requirement: The current stop does not flicker
 After a change that the player did not choose, the order the player saw SHALL stay unless another route is clearly better. After a player choice, the route SHALL be planned afresh.
@@ -189,7 +193,7 @@ When a quest waits for a reputation, the Route tab SHALL say how much is missing
 - **THEN** the stop is gone and the quests that waited are planned
 
 ### Requirement: The best next dungeon is compared
-With **Fastest route** and no goal put first, the planner SHALL play the rest of the route once for each dungeon that can come next and SHALL compare dungeon visits and travel. Fewer visits SHALL win unless one visit less costs more than 90 minutes of travel. What leads already SHALL stay unless another is clearly better. The work SHALL be spread over many frames and SHALL wait during a fight.
+With no goal put first and a prepared order, the planner SHALL play the rest of the route once for each dungeon that can come next and SHALL compare them with the score of the order the player chose. What leads already SHALL stay unless another is clearly better. The work SHALL be spread over many frames and SHALL wait during a fight.
 
 #### Scenario: One visit less
 - **WHEN** a hand-in outside opens more work in a dungeon that could be entered at once
@@ -255,8 +259,8 @@ When the route needs another run of the dungeon that is the current stop, the tr
 - **WHEN** a quest for the dungeon starts only after a hand-in outside
 - **THEN** the tracker names that hand-in before the player enters
 
-### Requirement: The route does not run back and forth
-A long ride back to a zone the route already left SHALL count as 10 minutes more, in the order of the stops and in the choice of the next dungeon. When the route leaves the player's zone and comes back to it, it SHALL be compared with one that first finishes what is open in that zone and what opens there. A quest that only a dungeon needs SHALL not be taken for that when fewer than 8 places are free in the quest log. The zone of a quest place SHALL be that of its own map.
+### Requirement: The route finishes the player's zone
+When the route leaves the player's zone and comes back to it, it SHALL be compared with one that first finishes what is open in that zone and what opens there, and the one with less time SHALL win. A quest from there SHALL be taken for that only when the quest log keeps the places needed up to and in the next dungeon, or when it is done and handed in inside the zone. The zone of a quest place SHALL be that of its own map.
 
 #### Scenario: A chain in the zone
 - **WHEN** the player is in Azshara, a chain of quests goes on there, and the prepared order has a dungeon on another continent in between
@@ -265,3 +269,10 @@ A long ride back to a zone the route already left SHALL count as 10 minutes more
 #### Scenario: The way leads somewhere else already
 - **WHEN** the tracker led to another zone and the player is in a zone with such a chain
 - **THEN** the chain comes first when that is better by more than 5 minutes
+
+### Requirement: Each order has its own score
+With Fastest route, the route with the least time SHALL win: travel, waiting and the time inside dungeons. A dungeon SHALL count with the time the player's own runs took, or its usual time before there are any. With Complete dungeons, the route with the fewest dungeon runs SHALL win, and time SHALL decide between routes with as many. The same score SHALL order the stops and choose the next dungeon.
+
+#### Scenario: A short dungeon
+- **WHEN** one run more in a short dungeon saves more travel than the run takes
+- **THEN** Fastest route takes it, and Complete dungeons does not

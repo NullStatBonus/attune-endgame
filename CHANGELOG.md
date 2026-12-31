@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0
+
+- **Fastest route** now takes the least time in all: travel plus the time inside dungeons, with your own run times once you have some. A long ride back no longer counts extra.
+- **Complete dungeons** is a route of its own: all quests first, and the fewest dungeon runs. Time only decides between routes with as many runs.
+- **When a quest beside you can wait,** the tracker says who and why.
+
 ## 0.33.0
 
 - **Quests beside you are taken.** The route no longer leads you past a person with a quest for it. It only keeps the places in your quest log that you need up to and in the next dungeon.

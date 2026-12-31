@@ -691,6 +691,17 @@ ct.test("the tracker always shows how far the next dungeon is", { failOnError = 
     E.route = nil; E.failed = "x"; U.Refresh(); ctx.ok(not h.bar:IsShown(), "not next to a message")
 end)
 
+ct.test("the tracker says why a quest beside the player can wait", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E = ns.UI, ns.Engine
+    local function note() U.Refresh(); return U.hud.note:IsShown() and U.hud.note:GetText() or "" end
+    ctx.ok(not note():find("can wait", 1, true), "nobody is passed")
+    E.route.later = { key = "x", name = "Someone", room = "Blackrock Depths" }
+    ctx.ok(note():find("Someone can wait: your quest log needs the room for Blackrock Depths.", 1, true), note())
+    E.route.later = { key = "x", name = "Someone" }
+    ctx.ok(note():find("Someone can wait: their quests now would make your route longer.", 1, true), note())
+end)
+
 ct.test("the tracker closes with its button, stays closed, and comes back from the route window", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local U = ns.UI

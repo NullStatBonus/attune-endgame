@@ -798,8 +798,8 @@ test("the next dungeon is the one that saves a visit", function()
     local r = R.Build(o); eq(r.stops[1].place.instance, nil); eq(r.stops[3].place.instance.key, "brd"); eq(#r.stops, 3)
     eq(X.Compare(o, c.best.run).best.run.full, true, "what leads stays")
     -- A visit less is not worth any amount of travel.
-    local old = X.RUN; X.RUN = -1e6
-    eq(X.Compare(o).best.all, 2); X.RUN = old
+    o.runs = { brd = { 1, 1 } }; eq(X.Compare(o).best.all, 2, "a run that takes no time")
+    o.complete = true; eq(X.Compare(o).best.all, 1, "Complete dungeons: the fewest runs"); o.runs, o.complete = nil, nil
     -- A dungeon that is done with does not hold the route up.
     o.run = { key = "in:none", full = true }; assert(#R.Build(o).stops > 0)
     o.order = nil; eq(X.Compare(o), nil, "only with a prepared order")
@@ -1111,11 +1111,15 @@ test("a stop close by does not lead past a quest beside the player", function()
     local route = beside(12, { before = { "near" } })
     eq(route.stops[1].key, "beside"); eq(route.stops[2].key, "near")
 end)
-test("a long ride back to a zone counts, a short one does not", function()
-    local back = ns.Shorten.Returns(1447)
-    local azshara, steppes = { at = T.ToWorld(1447, 0.413, 0.201), map = 1447 }, { at = T.ToWorld(1428, 0.8, 0.6), map = 1428 }
-    eq(back(azshara, 900), 0, "never left"); eq(back(steppes, 900), 0, "new"); eq(back(azshara, 900), 1); eq(back(steppes, 60), 0, "around the corner")
-    eq(back({ at = { 99, 0, 0 } }, 900), 0, "a place without a zone")
+test("a dungeon costs its own time, and with Complete dungeons the fewest runs come first", function()
+    local S = ns.Shorten
+    eq(S.Run({ work = 3600 }), 3600); eq(S.Run({ work = 5400 }), 5400)
+    assert(S.Run({ work = 3600 }, true) > 5400 + 7200, "more than a longer run and two hours of travel")
+    assert(S.Run({ work = 5400 }, true) < S.FULL, "the quest log still counts for more")
+end)
+test("who passes a quest beside them is told why", function()
+    local route, first = beside(19)
+    assert(first.p1 or route.later and route.later.key == "beside" and route.later.room, "no room")
 end)
 
 test("nobody walks past the people of Light's Hope Chapel", function()

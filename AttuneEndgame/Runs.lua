@@ -1,25 +1,23 @@
 -- Which dungeon to run next. Plays the rest of the route once for every dungeon that can come next, and compares them.
--- A dungeon run takes far longer than most rides, so fewer visits win unless they cost hours of travel. Plain Lua, no game calls.
+-- The least time wins: travel and dungeons together. With Complete dungeons the fewest visits win. Plain Lua, no game calls.
 local _, ns = ...
 local X = {}
 ns.Runs = X
 
 X.STOPS = 1000 -- whole routes are compared, not only the stops that are shown
 X.SAME = 0.05 -- travel that differs by less than this share is called the same
-X.RUN = 5400 -- the travel in seconds that one dungeon run less may cost: runs take 45 minutes to 3 hours
 X.GAIN = 900 -- seconds another dungeon has to save before the route changes
 
 X.KEY = 1e6 -- a wing nobody may be able to open comes last
 
 local function sum(route, o)
-    local returns = ns.Shorten.Returns(o.zone or ns.Travel.Zone(o.start))
-    local v = { all = 0, back = 0, by = {}, secs = route.seconds, over = route.over ~= nil, steps = 0, route = route, names = {} }
-    function v.price() return v.all * X.RUN + v.secs + v.back * ns.Shorten.BACK + (v.locked and X.KEY or 0) end
+    local v = { all = 0, inside = 0, by = {}, secs = route.seconds, over = route.over ~= nil, steps = 0, route = route, names = {} }
+    function v.price() return v.inside + v.secs + (v.locked and X.KEY or 0) end
     local seen, last = {}, nil
     for i, stop in ipairs(route.stops) do
-        v.back = v.back + returns(stop.place, stop.travel)
         for _, s in ipairs(stop.steps) do if not seen[s.same] then seen[s.same] = true; v.steps = v.steps + 1 end end
         if stop.place.instance and stop.key ~= last then
+            v.inside = v.inside + ns.Shorten.Run(stop, o.complete)
             v.all, v.by[stop.key], v.names[stop.key] = v.all + 1, (v.by[stop.key] or 0) + 1, stop.place.name
             -- lack: how many quests are too many for the log there.
             if not v.key and route.log and route.log.max then v.lack = math.max(0, stop.load - route.log.max) end
@@ -81,10 +79,10 @@ function X.Compare(o, keep)
             end
         end
     end
-    -- What leads now stays unless another is clearly better. So does the usual route when no visit is saved.
+    -- What leads now stays unless another is clearly better. So does the usual route.
     local best = base
     for _, key in ipairs(keys) do if by[key] and by[key].price() < best.price() then best = by[key] end end
-    local hold = base.all == best.all and base or nil
+    local hold = base
     if keep then hold = by[keep.key] and leads(by[keep.key]) and by[keep.key] or nil end
     if hold and hold.price() - X.GAIN <= best.price() then best = hold end
     by[best.key] = best

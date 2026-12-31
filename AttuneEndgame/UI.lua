@@ -62,6 +62,10 @@ function U.TrackerNote()
     local notes = {}
     if not U.demo then
         notes[1] = E.route and W.Full(E.route) or nil
+        local later = E.route and E.route.later
+        if later and later.name then
+            notes[#notes + 1] = later.room and L["%s can wait: your quest log needs the room for %s."]:format(later.name, later.room) or L["%s can wait: their quests now would make your route longer."]:format(later.name)
+        end
         if E.detour then notes[#notes + 1] = L["Your waypoint leads to %s. Open the step details to go back to the route."]:format(E.detour.name) end
         if E.failed then notes[#notes + 1] = U.FlightNote() end -- an old route must never go unsaid
     end

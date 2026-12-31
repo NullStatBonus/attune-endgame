@@ -5,7 +5,7 @@ for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests
     assert(loadfile((f:find("/Route$") and f or "AttuneEndgame/" .. f) .. ".lua"))("AttuneEndgame", ns)
 end
 local real, T, C, R = dofile("build/real.lua"), ns.Travel, ns.Chains, ns.Route
-for name, value in tostring(arg[2] or ""):gmatch("(%u+)=(%d+)") do if name == "PRICE" then ns.Runs.RUN = tonumber(value) else R[name] = tonumber(value) end end -- try other values, such as: tight.lua AttuneEndgame/Route RUN=7200
+for name, value in tostring(arg[2] or ""):gmatch("(%u+)=(%d+)") do R[name] = tonumber(value) end -- try other values, such as: tight.lua AttuneEndgame/Route RUN=7200
 local words, all = setmetatable({}, { __index = function(_, k) return k end }), {}
 for id in pairs(ns.TravelData.nodes) do all[id] = true end
 local starts = { Alliance = { 0, -7523, -1233 }, Horde = { 1, 1600, -4400 } }
