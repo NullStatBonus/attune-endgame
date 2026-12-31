@@ -849,7 +849,7 @@ ct.test("inside Blackrock Spire the half is the one the route led to, until the 
     local function step(id, e) return { id = id, type = "Kill", ref = 1, needs = {}, same = id, place = { key = "in:" .. e.key, at = e.at, instance = e, name = e.name } } end
     local a, b = step("a", lower), step("b", upper)
     local goal = { key = "x", entry = lower, steps = { a = a, b = b }, order = { a, b } }
-    E.active, E.done, E.route, E.running = { goal }, {}, { stops = { { key = "in:lbrs", place = a.place, ids = { "a" }, steps = { a } } }, blocked = {}, seconds = 0 }, true -- no plan comes in between
+    E.active, E.done, E.route, E.running = { goal }, {}, { stops = { { number = 1, key = "in:lbrs", place = a.place, ids = { "a" }, steps = { a }, goals = { x = true }, goalCount = 1, serves = {}, legs = {}, travel = 60, road = 60, work = 1, peak = 0, net = 0 } }, blocked = {}, seconds = 0, hidden = 0 }, true -- no plan comes in between
     E.Entered(); ctx.eq(E.Wing(), lower)
     E.Tick(); E.done = { b = true }; E.Tick(); ctx.eq(E.Wing(), upper)
     map = nil; E.Tick(); ctx.eq(ns.db.char.half, "in:ubrs", "the lower half does not come straight after")
