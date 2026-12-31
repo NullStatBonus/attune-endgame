@@ -10,14 +10,15 @@ test-intake:
 stage:
 	@rm -rf build/stage; mkdir -p build/stage; cp -R AttuneEndgame tests/stub/Attune build/stage/
 	@{ echo 'local fixture = (function()'; cat tests/fixture.lua; echo 'end)()'; echo 'Attune_Data, AttuneLang, Attune_DB = fixture.data, fixture.lang, Attune_DB or { toons = {} }'; } > build/stage/Attune/Attune.lua
-# The window tests and the virtual player are most of the work: they are dealt out over PARTS files, each with every PARTS-th test, so that several run at once.
+# The window tests and the virtual player are most of the work: they are dealt out over several files, so that several run at once.
+# The virtual player has 8 tests, so 8 files: ct test fails a file without a test.
 # tests/ct_head.lua does that, and limits the simulated time of each test.
 # At level 11 every case loads the client for 3 to 7 seconds, and ct test stops a file after 300. With 12 parts the longest takes about 170 on the CI runner (#150).
 PARTS ?= 12
 HEAD = grep -v '^--' tests/ct_head.lua | tr '\n' ' '
 test-ct: stage
 	@rm -rf build/ct; mkdir -p build/ct
-	@for f in tests/ct/test_*.lua; do n=$$(basename $$f .lua); parts=1; case $$n in test_ui|test_player) parts=$(PARTS);; esac; \
+	@for f in tests/ct/test_*.lua; do n=$$(basename $$f .lua); parts=1; case $$n in test_ui) parts=$(PARTS);; test_player) parts=8;; esac; \
 		for i in $$(seq 1 $$parts); do { $(HEAD) | sed "s/PARTS/$$parts/g; s/PART/$$i/g"; echo; tail -n +2 $$f; } > build/ct/$$n"_"$$i.lua; done; done
 	@"$(CT)" test build/stage/AttuneEndgame --tests build/ct --client both $(if $(CTJOBS),-j $(CTJOBS))
 plan: stage
