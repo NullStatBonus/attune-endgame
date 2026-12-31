@@ -202,7 +202,7 @@ function ns.Start()
     ns.Log("---- login ----")
     ns.WatchProfiles(true)
     for _, event in ipairs({ "OnProfileChanged", "OnProfileCopied", "OnProfileReset" }) do
-        ns.db.RegisterCallback(E, event, function(_, _, other) E.aimed = nil; ns.Settings.EndMove(); ns.Intro.Stop(); if ns.UI.menu then ns.UI.menu.Close() end; if ns.Themes() then ns.KeepLook(); ns.Themes().Refresh() end; ns.UI.NoticeScope(event, other); ns.UI.SettleAll(); ns.UI.Minimap(); ns.UI.Refresh(); E.Refresh("goals") end)
+        ns.db.RegisterCallback(E, event, function(_, _, other) E.aimed, ns.UI.peek = nil, nil; ns.Settings.EndMove(); ns.Intro.Stop(); if ns.UI.menu then ns.UI.menu.Close() end; if ns.Themes() then ns.KeepLook(); ns.Themes().Refresh() end; ns.UI.NoticeScope(event, other); ns.UI.SettleAll(); ns.UI.Minimap(); ns.UI.Refresh(); E.Refresh("goals") end)
     end
     ns.db.RegisterCallback(E, "OnProfileDeleted", function(event, _, other) ns.UI.NoticeScope(event, other) end)
     -- Before the database drops its defaults at logout or /reload. PLAYER_LOGOUT itself is too late.

@@ -39,7 +39,10 @@ local function world(ctx, start)
     A.inBags = A.itemCount
     A.zones = function() return { Ironforge = 1455, ["Burning Steppes"] = 1428, Winterspring = 1452 } end
     Attune_DB.toons[A.attuneKeys()[1]] = { done = w.marks }
-    ns.Nav.Set = function(_, t) w.pin = T.ToWorld(t[3], t[4], t[5]); return { kind = "native" } end
+    ns.Nav.Set = function(_, t)
+        assert(type(t[2]) == "string" and t[2]:find("%a") and not t[2]:find("[?|{}]"), "a waypoint without a proper text: " .. tostring(t[2]))
+        w.pin = T.ToWorld(t[3], t[4], t[5]); return { kind = "native" }
+    end
     ns.Engine.zones, ns.Engine.goals = nil, nil
     ns.Engine.Refresh("test"); ctx.advance(3)
     ns.Intro.Stop()

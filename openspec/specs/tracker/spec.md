@@ -114,6 +114,21 @@ The tracker SHALL have LibThatThat's standard close button. Closing SHALL turn t
 - **WHEN** the player closes the tracker, reloads, and clicks "Show tracker" on the Route tab
 - **THEN** the tracker is hidden until that click, and then shown
 
+### Requirement: The tracker can make room in dungeons
+A setting SHALL choose what the tracker does in dungeons and raids: show, which is the default, minimize or hide. Minimized, it SHALL show only the dungeon and how many steps are done, and a click SHALL switch between that and the whole tracker. Hidden, the minimap button and "Show tracker" on the Route tab SHALL bring it back. Outside, the tracker SHALL be as before.
+
+#### Scenario: Minimized in a dungeon
+- **WHEN** the setting is minimize and the player enters a dungeon
+- **THEN** only the small bar is shown, and the whole tracker is back when the player leaves
+
+#### Scenario: Opened inside
+- **WHEN** the player opens the tracker inside
+- **THEN** it stays open until they leave, and is small or hidden again on the next visit
+
+#### Scenario: Closed by the player
+- **WHEN** the player closed the tracker and goes in and out of a dungeon
+- **THEN** it stays closed
+
 ### Requirement: The tracker always shows progress
 While the route has a stop to show, the title of the tracker SHALL be a goal in its color, with a progress bar, the quests done of all, those in the log, and whether it is ready. It SHALL be the goal the player put first, or else the next dungeon or raid on the route. When that dungeon is no goal itself, it SHALL be the goal of that run, and without a dungeon the goal of the first stop. A goal without quests SHALL be passed over. Only a goal put first SHALL have "Clear".
 

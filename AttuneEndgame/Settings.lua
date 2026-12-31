@@ -5,7 +5,7 @@ local S = {}
 ns.Settings = S
 
 ns.DEFAULTS = { profile = { tracker = true, toast = true, party = true, waypoint = true, navigation = "auto", targetIcon = "star", teleports = true, boats = true, show = { true, true, true }, where = "both", order = "short", theme = "classic", windows = {},
-    minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 100, text = 100, icon = 100, locked = false }, look = {} } }
+    minimap = true, minimapAngle = 210, loginWindow = false, goals = {}, hud = { scale = 100, background = 100, text = 100, icon = 100, locked = false, inside = "show" }, look = {} } }
 
 -- Up to 0.26 the addon started with the Black theme and a tracker background of 80%, and the text opacity counted for the icons too.
 -- The database does not save a value that is the default. So write those values into every old profile, once, before it opens.
@@ -81,10 +81,11 @@ S.KEYS = {
     ["show.where"] = { "where", "where", "route" }, order = { "order", "order", "route" },
     ["tracker.scale"] = { "scale", "number", nil, 25, 250 }, ["tracker.background-opacity"] = { "background", "number", nil, 0, 100 },
     ["tracker.text-opacity"] = { "text", "number", nil, 0, 100 },
-    ["tracker.icon-opacity"] = { "icon", "number", nil, 0, 100 }, ["tracker.locked"] = { "locked", "bool" },
+    ["tracker.icon-opacity"] = { "icon", "number", nil, 0, 100 }, ["tracker.locked"] = { "locked", "bool" }, ["tracker.in-dungeons"] = { "inside", "inside" },
 }
 local function home(key) return key:match("^tracker%.") and p().hud or key:match("^show%.") and key ~= "show.where" and p().show or p() end
 local WHERE = { both = true, outside = true, inside = true }
+local INSIDE = { show = true, minimize = true, hide = true }
 local ORDER = { short = true, complete = true, attunements = true }
 
 function S.Get(key)
@@ -112,6 +113,7 @@ function S.Set(key, value)
         end
         if k[2] == "where" then value = WHERE[text] and text end
         if k[2] == "order" then value = ORDER[text] and text end
+        if k[2] == "inside" then value = INSIDE[text] and text end
     end
     if k[2] == "bool" and type(value) ~= "boolean" then return false, L["Use on or off."] end
     if k[2] == "theme" then
@@ -125,11 +127,13 @@ function S.Set(key, value)
     end
     if k[2] == "where" and not value then return false, L["Use both, outside or inside."] end
     if k[2] == "order" and not value then return false, L["Use short, complete or attunements."] end
+    if k[2] == "inside" and not value then return false, L["Use show, minimize or hide."] end
     if k[2] == "icon" and not value then return false, L["Use none, star, circle, diamond, triangle, moon, square, cross or skull."] end
     if k[2] == "nav" and not value then return false, L["Use auto, tomtom, waypointui or native."] end
     if k[2] == "number" and not (type(value) == "number" and value >= k[4] and value <= k[5]) then
         return false, L["Use a number from %d to %d."]:format(k[4], k[5])
     end
+    if key == "tracker.in-dungeons" then ns.UI.peek = nil end -- the new choice counts at once
     if key == "order" then ns.db.char.pin = nil end -- the order is for all goals, so none stays first
     if goal then E.SetEnabled(goal, value) else home(key)[k[1]] = value; apply(k[3], key) end
     if k[2] == "icon" then ns.Target.Update() end
@@ -303,6 +307,8 @@ local function pages(l)
             end },
             { heading = L["Your route"] },
             check("tracker", L["Show the tracker"], L["Keeps the current step on screen."]),
+            { kind = "choice", title = L["Tracker in dungeons and raids"], fieldKey = "tracker.in-dungeons", choices = { { id = "show", title = L["Show"] }, { id = "minimize", title = L["Minimize"] }, { id = "hide", title = L["Hide"] } },
+                get = function() return S.Get("tracker.in-dungeons") end, set = function(v) return S.Set("tracker.in-dungeons", v) end },
             check("login-window", L["Open the route window at login"], L["Shows your numbered steps when you enter the game."]),
             check("minimap-button", L["Show the minimap button"], L["Click it to show or hide the tracker, right-click for settings."]),
             check("party", L["Share needs with my party"], L["Sends only which dungeons and raids you need."]),
