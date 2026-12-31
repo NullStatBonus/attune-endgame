@@ -1037,6 +1037,87 @@ test("a poison that wears off is handed in right after the people at hand", func
     eq(route.stops[1].key, "Beside"); eq(route.stops[2].key, "John", "the poison before the pinned goal")
 end)
 
+-- A chain of ten people in Azshara, one of them in what the grid calls Winterspring, and a chain in the Burning Steppes that the order puts in between.
+local function split()
+    local list, order = {}, {}
+    local function talk(id, ref, map, x, y, needs)
+        list[#list + 1] = { id = id, type = "Interact", ref = ref, count = 1, needs = needs, text = "", same = "Interact:" .. ref .. ":", place = { key = id, name = id, map = map, at = T.ToWorld(map, x, y) } }
+    end
+    for i = 1, 10 do talk("a" .. i, i, 1447, i == 3 and 0.413 or 0.42 + i * 0.01, i == 3 and 0.201 or 0.39 - i * 0.01, i > 1 and { "a" .. i - 1 } or {}) end
+    for i = 1, 5 do talk("b" .. i, 20 + i, 1428, 0.8 - i * 0.05, 0.6, i > 1 and { "b" .. i - 1 } or {}) end
+    local g = { key = "x", entry = { key = "x", kind = "dungeon" }, class = 2, steps = {}, order = list }
+    for _, s in ipairs(list) do g.steps[s.id] = s end
+    for _, id in ipairs { "a1", "b1", "b2", "b3", "b4", "b5", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10" } do order[#order + 1] = g.steps[id].same end
+    return { goals = { g }, done = {}, start = T.ToWorld(1447, 0.43, 0.38), travel = T.New { faction = "Alliance", known = {} }, onQuest = function() return false end, log = { have = 5, max = 20 }, order = order, shakes = 3 }
+end
+test("a zone is finished before the route leaves it", function()
+    eq(T.Zone(T.ToWorld(1447, 0.413, 0.201)), 1452, "the grid is coarse there")
+    local function check(o, why)
+        local stops = R.Build(o).stops
+        for i = 1, 10 do eq(stops[i] and stops[i].key, "a" .. i, why) end
+    end
+    check(split(), "from the prepared order")
+    local o = split(); o.before = { "b1" }
+    check(o, "also when it led somewhere else already")
+    o = split(); o.mine = o.order
+    check(o, "also from the route the player follows")
+    -- A dungeon that needs both chains leads: this zone still comes first, and the dungeon is entered once.
+    o = split()
+    local g, inside = o.goals[1], { key = "in:brd", name = "brd", at = T.ToWorld(1428, 0.3, 0.4), instance = { key = "brd", map = 230, minutes = 60 } }
+    local run = { id = "d", type = "Work", ref = 40, count = 1, needs = { "a10", "b5" }, text = "", same = "Work:40:", place = inside }
+    g.order[#g.order + 1], g.steps.d, o.order[#o.order + 1], o.run = run, run, run.same, { key = "in:brd", full = true }
+    check(o, "also with a dungeon that needs work elsewhere too")
+    eq(#R.Build(o).stops, 16)
+    -- Beside the person near the border the game's own map counts, not the grid.
+    o = split(); o.done.a1, o.done.a2 = true, true; o.start, o.zone = T.ToWorld(1447, 0.413, 0.201), 1447
+    local stops = R.Build(o).stops
+    for i = 3, 10 do eq(stops[i - 2].key, "a" .. i, "at the border") end
+end)
+-- Someone beside the player has two quests whose turn is after two dungeons. On the way to the first one another quest is taken.
+local function beside(have, extra)
+    local start = T.ToWorld(1447, 0.43, 0.38)
+    local function spot(key, x, y) return { key = key, name = key, map = 1447, at = { start[1], start[2] + x, start[3] + y } } end
+    local function inside(key, map) return { key = "in:" .. key, name = key, at = { start[1], start[2] + 2500, start[3] }, instance = { key = key, map = map, minutes = 60 } } end
+    local list = {}
+    local function add(id, kind, ref, place, needs) list[#list + 1] = { id = id, type = kind, ref = ref, count = 1, needs = needs or {}, text = "", same = kind .. ":" .. ref .. ":", place = place } end
+    add("way", "Pick Up", 1, spot("way", 1200, 0)); add("one", "Turn In", 1, inside("brd", 230), { "way" }); add("p1", "Pick Up", 2, spot("beside", 10, 0)); add("p2", "Pick Up", 3, spot("beside", 10, 0))
+    add("two", "Turn In", 2, inside("st", 109), { "p1" }); add("three", "Turn In", 3, inside("st", 109), { "p2" }); add("near", "Interact", 5, spot("near", 0, 210))
+    local g = { key = "x", entry = { key = "x", kind = "dungeon" }, class = 2, steps = {}, order = list }
+    for _, s in ipairs(list) do g.steps[s.id] = s end
+    local order = {}
+    for _, id in ipairs { "near", "way", "one", "p1", "p2", "two", "three" } do order[#order + 1] = g.steps[id].same end
+    local o = { goals = { g }, done = {}, start = start, travel = T.New { faction = "Alliance", known = {} }, onQuest = function() return false end, log = { have = have, max = 20 }, order = order, shakes = 3 }
+    for k, v in pairs(extra or {}) do o[k] = v end
+    local route = R.Build(o)
+    local first = {}
+    for _, stop in ipairs(route.stops) do if stop.place.instance then break end; for _, s in ipairs(stop.steps) do first[s.id] = true end end
+    return route, first
+end
+test("a quest beside the player is taken when the log fits the way to the next dungeon", function()
+    for _, have in ipairs { 5, 12, 15, 17 } do
+        local route, first = beside(have)
+        eq(route.stops[1].key, "beside", have .. " in the log"); assert(first.p1 and first.p2, have .. ": both"); eq(route.over, nil)
+    end
+    -- With fewer places the log never gets too full. One free place for three quests takes one run more.
+    for _, have in ipairs { 18, 19 } do
+        local route = beside(have)
+        local runs = 0
+        for _, stop in ipairs(route.stops) do if stop.place.instance then runs = runs + 1 end end
+        eq(route.over, nil, have .. " in the log"); eq(runs, have == 18 and 2 or 3, have .. ": runs")
+    end
+    eq(beside(18).stops[1].key, "beside")
+end)
+test("a stop close by does not lead past a quest beside the player", function()
+    local route = beside(12, { before = { "near" } })
+    eq(route.stops[1].key, "beside"); eq(route.stops[2].key, "near")
+end)
+test("a long ride back to a zone counts, a short one does not", function()
+    local back = ns.Shorten.Returns(1447)
+    local azshara, steppes = { at = T.ToWorld(1447, 0.413, 0.201), map = 1447 }, { at = T.ToWorld(1428, 0.8, 0.6), map = 1428 }
+    eq(back(azshara, 900), 0, "never left"); eq(back(steppes, 900), 0, "new"); eq(back(azshara, 900), 1); eq(back(steppes, 60), 0, "around the corner")
+    eq(back({ at = { 99, 0, 0 } }, 900), 0, "a place without a zone")
+end)
+
 test("nobody walks past the people of Light's Hope Chapel", function()
     -- Attune has them where they stood on an older map (#141).
     local old, rows, order = { 1423, 81.4, 59.6, "Betina Bigglezink" }, {}, {}

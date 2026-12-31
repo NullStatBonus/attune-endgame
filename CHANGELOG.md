@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.0
+
+- **Quests beside you are taken.** The route no longer leads you past a person with a quest for it. It only keeps the places in your quest log that you need up to and in the next dungeon.
+- **Less running back and forth.** A long ride back to a zone you already left now counts against a route, more than a few minutes of travel. The route finishes the zone you are in, with the quests that open there, before it leads you away. When your quest log is nearly full it can still leave earlier.
+- **The next dungeon** is chosen the same way, so a dungeon far away no longer wins by a minute.
+- **Clearer counts.** The tracker and the Route tab now say "5 of 15 quests done · 3 in log".
+
 ## 0.32.2
 
 - **More waypoints on the way to dungeons.** The way now has waypoints inside Blackrock Mountain, under the Temple of Atal'Hakkar, through Dire Maul, to Scholomance, to the back gate of Stratholme and into Blackmaw Hold.

@@ -67,6 +67,9 @@ function T.Zone(p)
     for i = 1, #list, 2 do if col <= list[i] then return list[i + 1] end end
 end
 
+-- The zone of a place on the route. The map of a quest place is sure, the grid is coarse near a border.
+function T.ZoneOf(place) return type(place.map) == "number" and place.map or T.Zone(place.at) end
+
 function T.Distance(a, b)
     if a[1] ~= b[1] then return INF end
     local dx, dy = a[2] - b[2], a[3] - b[3]

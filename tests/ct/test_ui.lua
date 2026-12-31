@@ -676,7 +676,7 @@ ct.test("the tracker always shows how far the next dungeon is", { failOnError = 
     ctx.eq(goal.entry, run.place.instance, "the dungeon itself, not another goal of that run"); ctx.eq(first, false)
     ctx.ok(h.bar:IsShown() and h.count:IsShown() and not h.clear.frame:IsShown(), "nothing to clear")
     ctx.eq(bare(h.name:GetText()), ns.Words.Goal(goal.entry))
-    ctx.eq(bare(h.count:GetText()), ("%d of %d done"):format(p.done, p.all) .. (p.log > 0 and (" · %d in your log"):format(p.log) or ""))
+    ctx.eq(bare(h.count:GetText()), ("%d of %d quests done"):format(p.done, p.all) .. (p.log > 0 and (" · %d in log"):format(p.log) or ""))
     -- No dungeon left: what the route is for.
     local stops, left = E.route.stops, {}
     for _, s in ipairs(stops) do if not s.place.instance then left[#left + 1] = s end end

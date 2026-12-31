@@ -556,7 +556,7 @@ function U.DrawTracker()
         h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -116, -4)
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p); h.bar:Show()
         y = y - 11
-        put(h.count, gold(L["%d of %d done"]:format(p.done, p.all)) .. (p.log > 0 and " · " .. blue(L["%d in your log"]:format(p.log)) or ""), 10)
+        put(h.count, gold(L["%d of %d quests done"]:format(p.done, p.all)) .. (p.log > 0 and " · " .. blue(L["%d in log"]:format(p.log)) or ""), 10)
     end
     if o then
         -- Always here: ready or not on the left, whether to bring others on the right. Below each other when they are too long.
@@ -1177,6 +1177,7 @@ function U.Order(id)
     ns.Settings.Set("order", id)
 end
 
+local STATS = L["%d of %d quests done · %d in log"]
 local KIND = { key = L["Key"], dungeon = L["Dungeon"], raid = L["Attunement"], extra = L["Optional"] }
 local COLUMNS = { { id = "goal", title = L["Goal"], weight = 3, sortable = true }, { id = "quests", title = L["Quests"], weight = 3.6, sortable = true },
     { id = "left", title = L["Travel left"], weight = 1.8, sortable = true }, { id = "status", title = L["Status"], weight = 2.9, sortable = true } }
@@ -1188,7 +1189,7 @@ function U.GoalRows()
         local p = W.Progress(goal, route)
         local head, more, kind
         if dead then head, kind = dead, "wait" else head, more, kind = W.Status(goal, route, p) end
-        local count = L["%d done · %d in log · %d in all"]:format(p.done, p.log, p.all)
+        local count = STATS:format(p.done, p.all, p.log)
         local time, stops = W.Left(p)
         local off = dead or p.stops == 0 and kind == "wait"
         rows[#rows + 1] = { id = goal.key, p = p, name = W.Goal(e), what = KIND[e.kind], count = count, head = TINT[kind](head), more = more,
@@ -1341,7 +1342,6 @@ local function newCard(body)
     U.Look()
 end
 
-local STATS = L["%d done · %d in your log · %d in all"]
 -- What the card says on this screen: title, true when the title is a button, the line below, and the counts for the bar.
 local function cardText(screen)
     local problem, more = U.Message()
@@ -1380,7 +1380,7 @@ local function cardText(screen)
     local name = goal and L["%s first"]:format(W.Goal(goal.entry)) or W.Order()
     if problem then return name, true, problem end
     local route, lines = U.Route(), {}
-    if goal then lines[1] = STATS:format(p.done, p.log, p.all) .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") end
+    if goal then lines[1] = STATS:format(p.done, p.all, p.log) .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") end
     if E.budget and not U.demo then
         local fit = 0
         for _, s in ipairs(route.stops) do if s.beyond then break end; fit = fit + 1 end

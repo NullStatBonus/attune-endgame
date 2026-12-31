@@ -11,17 +11,19 @@ X.GAIN = 900 -- seconds another dungeon has to save before the route changes
 
 X.KEY = 1e6 -- a wing nobody may be able to open comes last
 
-local function sum(route, locked)
-    local v = { all = 0, by = {}, secs = route.seconds, over = route.over ~= nil, steps = 0, route = route, names = {} }
-    function v.price() return v.all * X.RUN + v.secs + (v.locked and X.KEY or 0) end
+local function sum(route, o)
+    local returns = ns.Shorten.Returns(o.zone or ns.Travel.Zone(o.start))
+    local v = { all = 0, back = 0, by = {}, secs = route.seconds, over = route.over ~= nil, steps = 0, route = route, names = {} }
+    function v.price() return v.all * X.RUN + v.secs + v.back * ns.Shorten.BACK + (v.locked and X.KEY or 0) end
     local seen, last = {}, nil
     for i, stop in ipairs(route.stops) do
+        v.back = v.back + returns(stop.place, stop.travel)
         for _, s in ipairs(stop.steps) do if not seen[s.same] then seen[s.same] = true; v.steps = v.steps + 1 end end
         if stop.place.instance and stop.key ~= last then
             v.all, v.by[stop.key], v.names[stop.key] = v.all + 1, (v.by[stop.key] or 0) + 1, stop.place.name
             -- lack: how many quests are too many for the log there.
             if not v.key and route.log and route.log.max then v.lack = math.max(0, stop.load - route.log.max) end
-            if not v.key then v.key, v.stops, v.name, v.map = stop.key, i - 1, stop.place.name, stop.place.instance.map; v.locked = locked and locked[v.key] and locked[v.key].item end
+            if not v.key then v.key, v.stops, v.name, v.map = stop.key, i - 1, stop.place.name, stop.place.instance.map; v.locked = o.locked and o.locked[v.key] and o.locked[v.key].item end
         end
         last = stop.key
     end
@@ -54,7 +56,7 @@ function X.Compare(o, keep)
     end
     local first = play()
     if not first.prepared then return end
-    local base = sum(first, o.locked)
+    local base = sum(first, o)
     if not base.key then return end
     local places, keys, by, no = {}, {}, { [base.key] = base }, {}
     for _, stop in ipairs(first.stops) do
@@ -67,7 +69,7 @@ function X.Compare(o, keep)
         for i = 1, 4 do
             local run, fresh = { key = key, full = i % 2 == 1 }, i > 2
             local usual = not fresh and o.mine and not (keep and keep.key == key) -- only what leads now is worth a look from both
-            local v = (run.full or not o.complete) and not (fresh and not o.mine) and not usual and sum(play(run, fresh), o.locked) or { steps = -1 }
+            local v = (run.full or not o.complete) and not (fresh and not o.mine) and not usual and sum(play(run, fresh), o) or { steps = -1 }
             pause()
             v.run, v.fresh = run, fresh or nil
             -- It has to begin there, finish as much, and fit the quest log as well.

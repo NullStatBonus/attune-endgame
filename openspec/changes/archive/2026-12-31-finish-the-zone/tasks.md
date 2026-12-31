@@ -1,0 +1,4 @@
+- [x] Price for a long ride back, in Shorten and Runs
+- [x] Second route that finishes the player's zone, in Route
+- [x] Tests in tests/run.lua
+- [x] Counts in the tracker, the Route tab and the goals list

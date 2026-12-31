@@ -669,7 +669,7 @@ local function plan(why)
     for i, stop in ipairs(E.route and E.route.stops or {}) do before[i] = stop.key end
     local fresh = E.fresh
     E.fresh = nil
-    local ask = { goals = goals, done = E.done, start = from, skip = skipped(), pin = char().pin,
+    local ask = { goals = goals, done = E.done, start = from, zone = not A.onTaxi() and not A.instance() and select(2, A.position()) or nil, skip = skipped(), pin = char().pin,
         budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), mine = not fresh and E.mine or nil, shakes = E.SHAKES, complete = ns.db.profile.order == "complete" or nil, run = not char().pin and char().lead or nil, half = char().half, chosen = char().next,
         travel = network(), runs = E.Runs(), log = A.questLog(), clearing = not fresh and E.route and E.route.clearing or nil, onQuest = A.onQuest, inside = A.instance(), wing = E.Wing() and "in:" .. E.Wing().key or nil, locked = ns.Locked(function(item) return (A.inBags(item) or 0) > 0 end), hide = hide(),
         pause = pause }
