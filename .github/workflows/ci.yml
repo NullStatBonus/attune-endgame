@@ -15,11 +15,11 @@ jobs:
           fetch-depth: 0
       - name: Install LuaJIT
         run: sudo apt-get update && sudo apt-get install -y luajit python3-venv
-      # The newest published CheckThat release. Use the same pin in ci.yml and release.yml.
+      # The newest commit on CheckThat main whose CI passed. Use the same pin in ci.yml and release.yml.
       - uses: actions/checkout@v5
         with:
           repository: NullStatBonus/wow-checkthat
-          ref: 0463d7ce929e0216084e0ee798d174b4da5d78a6 # v1.9.0
+          ref: 00475281bc9532bc00636caeebf6c06720396df5 # v1.9.0 plus main up to 2026-12-31 (wow-checkthat#1290)
           path: .checkthat
       - run: .checkthat/tools/ct setup
       # The tests run with Blizzard's own UI code. Never cache or upload it.

@@ -19,9 +19,9 @@ A run SHALL use a separate profile with default settings, and SHALL give the tes
 - **WHEN** a run ends
 - **THEN** the earlier profile is active and the test profile is deleted
 
-### Requirement: Tests use the newest release
-CI and release SHALL pin the newest published CheckThat release by full commit, and SHALL run the tests and the plan on both clients.
+### Requirement: Tests use the newest stable CheckThat
+CI and release SHALL pin the newest commit on CheckThat `main` whose CI passed, released or not, by full commit, and SHALL run the tests and the plan on both clients.
 
 #### Scenario: Raise the pin
-- **WHEN** a newer CheckThat is released
+- **WHEN** CheckThat `main` has a newer commit whose CI passed
 - **THEN** the pin changes only after the tests and the plan pass with it
