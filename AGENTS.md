@@ -55,5 +55,5 @@
 
 CheckThat integration: doc 12, api 5, plan 6, offline 11, ctx 11
 
-- Pin CI and release to the newest published CheckThat release, by full commit SHA with the version in a comment.
+- Pin CI and release to the newest stable commit on CheckThat `main`: the latest one whose CI passed there, released or not. Use the full commit SHA, with the last version in a comment.
 - All calls are in `AttuneEndgame/CheckThat.lua`. The core plan is `plans/attuneendgame.yaml`. Change a plan together with the log line, fact or entry it matches. Never reuse a step id.
