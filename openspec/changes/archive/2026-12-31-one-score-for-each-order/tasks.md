@@ -1,0 +1,4 @@
+- [x] A score for each order, in Shorten and Runs
+- [x] The route with and without the quests beside the player, in Route
+- [x] The reason in the tracker
+- [x] Tests in tests/run.lua and tests/ct/test_ui.lua

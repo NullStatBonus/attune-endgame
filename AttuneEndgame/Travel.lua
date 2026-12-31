@@ -67,6 +67,9 @@ function T.Zone(p)
     for i = 1, #list, 2 do if col <= list[i] then return list[i + 1] end end
 end
 
+-- The zone of a place on the route. The map of a quest place is sure, the grid is coarse near a border.
+function T.ZoneOf(place) return type(place.map) == "number" and place.map or T.Zone(place.at) end
+
 function T.Distance(a, b)
     if a[1] ~= b[1] then return INF end
     local dx, dy = a[2] - b[2], a[3] - b[3]
@@ -138,6 +141,40 @@ function T.Walk(a, b)
     return best
 end
 
+-- The zones the way on foot from a to b leads into, one after the other: { uiMapID, from = the zone before it, at = this side of the crossing, to = the other side }.
+-- Empty when it stays in one zone. The inside of Blackrock Mountain has no map, so it is not named.
+local function gap(i, j)
+    local yards = i == j and 0 or i > j and ns.Walks.far[i][j] or ns.Walks.far[j][i]
+    return yards >= 0 and yards or INF
+end
+function T.Crossings(a, b)
+    local out = {}
+    if T.Distance(a, b) < T.NEAR or a[1] ~= b[1] then return out end
+    local from, to, sides = spot(a), spot(b), ns.Walks.sides
+    if from.zone == to.zone then return out end
+    local goal, best = nil, INF
+    for _, i in ipairs(to.sides) do
+        if from.far[i] + to.own[i] < best then goal, best = i, from.far[i] + to.own[i] end
+    end
+    local zone, at, been = from.zone, nil, { [from.zone or 0] = true }
+    while goal do
+        local side, over, low = nil, nil, INF
+        for _, s in ipairs(sidesOf[zone] or {}) do
+            if zone == to.zone or type(to.zone) ~= "number" and s == goal then return out end
+            -- The sides stand in pairs. Out of the mountain a side leads to its own zone.
+            local o = type(zone) == "number" and (s % 2 == 1 and s + 1 or s - 1) or s
+            local yards = (at and gap(at, s) or from.own[s]) + gap(s, o) + gap(o, goal)
+            if yards < low and not been[sides[o][4]] then side, over, low = s, o, yards end -- never back
+        end
+        if not side then return out end
+        zone, at = sides[over][4], over
+        been[zone] = true
+        out[#out + 1] = { zone, from = sides[side][4], at = sides[side], to = sides[over] }
+        if zone == to.zone then return out end
+    end
+    return out
+end
+
 -- Map position (0-1) to world and back, from the client's own zone rectangles.
 function T.ToWorld(map, mx, my)
     local z = ns.TravelData.zones[map]
@@ -197,7 +234,7 @@ function T.Follow(trip, key, fresh, clock, here)
     for i, leg in ipairs(legs) do if trip.legs[#trip.legs - #legs + i] then trip.legs[#trip.legs - #legs + i] = leg end end -- the newest times
     -- Arrived. The walk only comes back when the player really leaves: no flipping at the edge.
     if trip.now == #trip.legs and last.kind == "walk" then
-        if last.secs < 5 or met then trip.there = true elseif last.secs > 20 then trip.there, trip.near = nil, nil end
+        if last.secs < 5 or met then trip.there = true elseif last.secs > (trip.wide and 150 or 20) then trip.there, trip.near = nil, nil end
     else trip.there = nil end
     return trip
 end

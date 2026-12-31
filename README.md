@@ -15,11 +15,13 @@ Attune Endgame is made for **WoW Forever**. It is not published yet: the first r
 ## What it does
 
 - **Made for how you play.** A short intro sets up the route for a Completionist, Raider, Dungeon Runner, Trailblazer or Set Collector, and shows you around.
-- **The right order, your choice.** **Shortest route** moves every goal forward with much less travel. **Attunements first** gets you into raids sooner. The route knows where a quest is taken, done and handed in, and mixes steps of many quests to save travel.
+- **The right order, your choice.** **Fastest route** moves every goal forward with much less travel. **Complete dungeons** enters a dungeon only with every quest you can get for it. **Attunements first** gets you into raids sooner. The route knows where a quest is taken, done and handed in, and mixes steps of many quests to save travel.
 - **One route for all enabled goals.** Steps that share a location are grouped into one numbered stop. The route respects each chain's prerequisites and updates as you move, finish steps, or change goals.
 - **Travel-aware ordering.** Travel times account for your mount speed, discovered flight points, boats, zeppelins, the Deeprun Tram, and teleports with their real cooldowns. A teleport on cooldown is used only when waiting is still faster than travelling.
 - **Tracker and route window.** A movable on-screen tracker shows your current stop, coordinates when exact, which goals the stop serves, how many steps are done, the current one, and what comes next. Click **Route** on the tracker or type `/aeg` to open the full route window.
 - **Waypoints.** The addon points to the next place you must walk to using TomTom, WaypointUI, or the game's own map waypoint. Your own map pin is restored when the route no longer needs it.
+- **A guide for every quest.** Each step is one action: whom to kill, what to click or use, where, and for which quest. Outside, a waypoint leads to each of them, also to doors that are hard to find. Right-click the tracker for everything about the current step.
+- **Find who you look for.** A macro always targets the person or enemy of the current step, and puts an icon of your choice above them.
 - **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. Choose any open dungeon or raid and see what is missing first: attunement or key, quests to collect, and items to bring.
 - **Come prepared.** Items to craft or buy get a stop at the auction house before the trip that needs them.
 - **Shopping list.** Every item and all the gold your route needs, with what is in your bags and your bank, and the stop that needs it.

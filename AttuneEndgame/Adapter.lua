@@ -220,10 +220,51 @@ function A.oneDone(quest)
     for _, o in ipairs(type(list) == "table" and list or {}) do if o.numRequired == 1 and o.finished then return true end end
     return false
 end
+-- The line of the quest log with these words, and without the others: whether it is done, how many, and of how many. nil when there is none.
+function A.goal(quest, words, without)
+    local list = call("GetQuestObjectives", from(C_QuestLog, "GetQuestObjectives"), quest)
+    for _, o in ipairs(type(list) == "table" and list or {}) do
+        local text = A.open(o.text)
+        if type(text) == "string" and text:find(words, 1, true) and not (without and text:find(without, 1, true)) then
+            return A.open(o.finished) == true, tonumber(A.open(o.numFulfilled)) or 0, tonumber(A.open(o.numRequired)) or 0
+        end
+    end
+end
+-- Whether something harmful with this name is on the player, such as a poison.
+function A.suffers(name)
+    local data, old = from(C_UnitAuras, "GetAuraDataByIndex"), UnitDebuff
+    for i = 1, name and 40 or 0 do
+        local found
+        if data then
+            local aura = call("GetAuraDataByIndex", data, "player", i, "HARMFUL")
+            found = type(aura) == "table" and (A.open(aura.name) or "")
+        else found = call("UnitDebuff", old, "player", i) end
+        if not found then return false end
+        if found == name then return true end
+    end
+    return false
+end
 function A.money() return call("GetMoney", GetMoney) end
 
 -- Whether the player stands in the place with this name.
 -- The person whose window is open. Never a player.
+-- Changes the macro with this name. create: makes it when there is none, and puts it on the cursor.
+-- One that does not begin with the mark is the player's own, and stays as it is.
+function A.macro(name, mark, body, create)
+    body = mark .. body
+    if A.inCombat() then return false, "combat" end
+    local index = call("GetMacroIndexByName", GetMacroIndexByName, name) or 0
+    if index == 0 then
+        if not create then return false, "none" end
+        index = call("CreateMacro", CreateMacro, name, "INV_Misc_QuestionMark", body) or 0
+        if index == 0 then return false, "full" end
+    end
+    local old = call("GetMacroBody", GetMacroBody, index)
+    if not old or old:sub(1, #mark) ~= mark then return false, "taken" end
+    if old ~= body then call("EditMacro", EditMacro, index, nil, nil, body) end
+    if create then call("PickupMacro", PickupMacro, index) end
+    return true
+end
 function A.talkingTo() return call("UnitName", UnitName, "npc") end
 function A.standsIn(name)
     return call("GetSubZoneText", GetSubZoneText) == name or call("GetMinimapZoneText", GetMinimapZoneText) == name

@@ -1,7 +1,7 @@
 -- luajit tests/run.lua: the plain Lua modules, no game needed.
 local dir = "AttuneEndgame/"
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", "Route", "Runs", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Guide", "Data/Orders", "Travel", "Chains", "Route", "Shorten", "Runs", "Learn" } do assert(loadfile(dir .. f .. ".lua"))("AttuneEndgame", ns) end
 local fix = dofile("tests/fixture.lua")
 local T, C, R = ns.Travel, ns.Chains, ns.Route
 local passed, failed = 0, 0
@@ -189,13 +189,17 @@ test("a prepared order is followed, and whoever stands at an open stop does it f
     local g = goals({ brd = true }, nil, { data = data })
     local function refs(more) local o = {}; for i, s in ipairs(build(g, nil, more).stops) do o[i] = s.steps[1].ref end; return table.concat(o, " ") end
     local order = R.Order("Q1003 Q1002 Q1001")
+    local plain, shorter = build(g, nil, { start = SW, order = order, shorten = false }), build(g, nil, { start = SW, order = order })
     eq(order[1], "Quest:1003:"); eq(R.Order(nil), nil); eq(R.Order("Q1003 Q1002 Q1001"), order, "read once")
-    eq(refs { start = SW, order = order }, "1003 1002 1001", "as prepared")
+    eq(refs { start = SW, order = order, shorten = false }, "1003 1002 1001", "as prepared")
+    -- The order is only a first guess: from here another way is shorter.
+    assert(shorter.seconds < plain.seconds and #shorter.stops == #plain.stops, "the whole route got shorter")
+    eq(table.concat(build(g, nil, { start = SW, order = order, mine = shorter.keys }).keys, " "), table.concat(shorter.keys, " "), "the next plan goes on from it")
     assert(refs { start = SW }:find("^100[12]"), "the live planner starts nearby")
     local giver = T.ToWorld(1455, 0.4, 0.5)
     eq(refs { start = giver, order = order, log = { have = 5, max = 20 } }, "1001 1002 1003", "the one right here is first, and then the way without going back")
     -- The map does not know every step. Nothing may get lost.
-    local some = refs { start = SW, order = R.Order("Q1003 Q1002") }
+    local some = refs { start = SW, order = R.Order("Q1003 Q1002"), shorten = false }
     assert(some:find("1001") and some:find("1003 1002"), some)
     eq(refs { start = SW, order = R.Order("Q77 Q78") }, refs { start = SW }, "a map that knows none of the steps is left out")
 end)
@@ -336,6 +340,27 @@ test("ways on foot lead through the crossings of the zones", function()
             assert(on, w[3] .. " misses " .. part)
         end
     end
+end)
+test("the zones on the way are named, one after the other", function()
+    local n = ns.TravelData.nodes
+    local function zones(a, b) local out = {}; for i, c in ipairs(T.Crossings(a, b)) do out[i] = c[1]; assert(c.from ~= c[1] or T.Zone(a) == "blackrock") end; return table.concat(out, " ") end
+    local silithus, crater = T.ToWorld(1451, 0.632, 0.553), T.ToWorld(1449, 0.5, 0.4)
+    eq(zones(silithus, crater), "1449"); eq(zones(crater, silithus), "1451")
+    local c = T.Crossings(silithus, crater)[1]
+    eq(T.Zone(c.at), 1451, "the waypoint starts on this side"); eq(c.to[4], 1449); eq(c.from, 1451)
+    eq(zones(crater, T.ToWorld(1449, 0.7, 0.7)), "", "the same zone")
+    eq(zones(n[65], n[52]), "1452", "Felwood to Winterspring, not by Moonglade, which has the same tunnel")
+    eq(zones(n[26], n[65]), "1440 1448", "Darkshore to Felwood"); eq(zones(n[6], n[74]), "1432 1418 1427", "Ironforge to Searing Gorge")
+    eq(zones(n[74], n[70]), "1428", "through the mountain"); eq(zones({ 0, -7523, -1233 }, n[70]), "1428", "out of the mountain")
+    eq(zones(n[70], { 0, -7523, -1233 }), "", "into the mountain"); eq(zones(n[2], n[26]), "", "over the sea")
+    -- From every flight master to every other: the last zone is the one to go to, and none comes twice.
+    for _, a in pairs(n) do for _, b in pairs(n) do
+        if a[1] == b[1] and T.Walk(a, b) < math.huge and T.Distance(a, b) >= T.NEAR and type(T.Zone(b)) == "number" and T.Zone(a) ~= "village" and T.Zone(b) ~= 1438 and T.Zone(a) ~= T.Zone(b) then
+            local list, seen = T.Crossings(a, b), {}
+            assert(list[1], a[5] .. " to " .. b[5] .. ": no zone")
+            for _, x in ipairs(list) do assert(not seen[x[1]], a[5] .. " to " .. b[5] .. ": twice " .. x[1]); seen[x[1]] = true end
+        end
+    end end
 end)
 test("the walking data is whole", function()
     local W, n = ns.Walks, ns.TravelData.nodes
@@ -529,7 +554,7 @@ test("a step in a dungeon with wings belongs to one wing, with its own door", fu
     local o = { goals = g, done = {}, start = wings.dmeast.at, travel = T.New { faction = "Alliance", known = {} }, order = R.Order("Q5528 I18261"), log = { have = 0, max = 40 }, onQuest = function() return false end, inside = 429 }
     for _, key in ipairs { "in:dmeast", "in:dmnorth" } do o.wing = key; eq(R.Build(o).stops[1].key, key) end
     -- Without the key the wing where it drops comes first, unless the player chooses.
-    o.inside, o.wing = nil, nil; eq(R.Build(o).stops[1].key, "in:dmnorth")
+    o.inside, o.wing, o.shorten = nil, nil, false; eq(R.Build(o).stops[1].key, "in:dmnorth"); o.shorten = nil
     o.locked = ns.Locked(function() return false end); eq(R.Build(o).stops[1].key, "in:dmeast"); eq(R.Build(o).stops[2].key, "in:dmnorth")
     local c = ns.Runs.Compare(o); eq(c.best.key, "in:dmeast"); eq(c.list[2].key, "in:dmnorth"); eq(c.list[2].locked, 18249)
     o.pin = "dm"; eq(R.Build(o).stops[1].key, "in:dmeast", "also when this goal comes first"); o.pin = nil
@@ -543,8 +568,13 @@ test("every open dungeon with quests has an entrance, and one that is not confir
             { ID_ATTUNE = "415", ID = "20", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10", STAGE = "2" } } }
         for _, s in ipairs(goals({ shaper = true }, nil, { data = data, entrances = entrances })[1].order) do if s.type == "Kill" then return s.place end end
     end
-    local p = run(); eq(p.instance.key, "shaper"); eq(p.approximate, true); assert(p.at == p.instance.at)
-    p = run { [3001] = { 1, -6100, -1250 } }; eq(p.approximate, false, "learned"); eq(p.at[2], -6100)
+    local p = run(); eq(p.approximate, false, "confirmed by a player (#155)")
+    local e = p.instance; eq(e.key, "shaper")
+    e.near = true
+    p = run(); local q = run { [3001] = { 1, -6100, -1250 } }
+    e.near = nil
+    eq(p.approximate, true); assert(p.at == e.at)
+    eq(q.approximate, false, "learned"); eq(q.at[2], -6100)
 end)
 test("a skipped step leaves the route with everything after it", function()
     local r = build(goals { brd = true }, nil, { skip = { ["Pick Up:1001:"] = true } })
@@ -692,6 +722,64 @@ test("a dungeon is entered with room for every quest that starts inside", functi
     -- Whoever is inside already is not sent out again.
     r = go(38, false, { inside = 230, start = r.stops[1].place.at }); eq(r.stops[1].place.instance and r.stops[1].place.instance.key, "brd")
 end)
+test("Complete enters a dungeon only with every quest that can be had, and a goal put first does so too", function()
+    local function row(id, kind, where, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    -- One quest starts inside. Another for the same dungeon is taken outside, late in the prepared order.
+    local rows = { row(10, "Pick Up", "Blackrock Depths", 2001), row(20, "Pick Up", "Burning Steppes", 1001), row(30, "Turn In", "Burning Steppes", 1001, "20"),
+        row(40, "Pick Up", "Blackrock Depths", 2002, "30"), { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10&40", STAGE = "60" } }
+    local g = goals({ brd = true }, nil, { data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = rows } })
+    local function go(more)
+        local o = { goals = g, done = {}, start = SW, travel = T.New { faction = "Alliance", known = all }, order = R.Order("P2001 P1001 T1001 P2002"), shorten = false, log = { have = 0, max = 40 }, onQuest = function() return false end, before = { "in:brd" } }
+        for k, v in pairs(more or {}) do o[k] = v end
+        local r, n, first = R.Build(o), 0, nil
+        for i, s in ipairs(r.stops) do if s.place.instance then n = n + 1; first = first or i end end
+        return n, first, r
+    end
+    local n, first, r = go(); eq(n, 2, "the prepared order goes in at once"); eq(first, 1)
+    eq(r.visits[1].n, 2); eq(r.visits[1].after[2].ref, 1001, "the route knows why it comes back"); eq(r.visits[1].quests[2][1], 2002)
+    n, first, r = go { complete = true }; eq(n, 1, "complete"); eq(first, #r.stops); eq(r.visits[1].n, 1)
+    n = go { complete = true, shorten = true }; eq(n, 1, "making it shorter keeps the promise")
+    n, first = go { pin = "brd" }; eq(n, 1, "targeted"); assert(first > 1)
+    n, first, r = go { pin = "brd", order = false }; eq(n, 1, "targeted, with Attunements first"); assert(first > 1)
+    -- What cannot be had does not keep anybody out: snoozed, or no place in the log.
+    n, first = go { complete = true, skip = { [g[1].steps["390-20"].same] = true } }; eq(first, 1, "snoozed")
+    n, first = go { complete = true, inside = 230 }; eq(first, 1, "already inside")
+end)
+test("a dungeon put first also waits for the quests of other goals", function()
+    local function row(a, id, kind, where, ref, follows) return { ID_ATTUNE = a, ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    -- The quest outside belongs to Onyxia's Lair, and its work is in Blackrock Depths.
+    local rows = { row("390", 10, "Pick Up", "Blackrock Depths", 2001), { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10", STAGE = "60" },
+        row("OTHER", 20, "Pick Up", "Burning Steppes", 1001), row("OTHER", 40, "Pick Up", "Blackrock Depths", 2002, "20"), { ID_ATTUNE = "OTHER", ID = "61", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "40", STAGE = "61" } }
+    local id
+    for _, e in ipairs(ns.Instances) do if e.key == "onyxia" or e.key == "ony" then id = type(e.attune) == "table" and e.attune.Alliance or e.attune end end
+    for _, r in ipairs(rows) do if r.ID_ATTUNE == "OTHER" then r.ID_ATTUNE = id end end
+    local g = {}
+    for _, x in ipairs(C.Read { data = { attunes = { { ID = "390" }, { ID = id } }, questGivers = fix.data.questGivers, steps = rows }, lang = fix.lang, faction = "Alliance", class = "MAGE", entries = ns.Instances, zones = fix.zones, places = ns.Places }) do if #x.order > 0 then g[#g + 1] = x end end
+    eq(#g, 2, "two goals")
+    for _, order in ipairs { R.Order("P2001 P1001 P2002"), false } do
+        local o = { goals = g, done = {}, start = SW, pin = "brd", travel = T.New { faction = "Alliance", known = all }, order = order, log = { have = 0, max = 40 }, onQuest = function() return false end }
+        local r = R.Build(o)
+        eq(r.stops[1].steps[1].ref, 1001, "the quest of the other goal first"); eq(r.stops[2].place.instance.key, "brd"); eq(#r.stops[2].steps, 2)
+        o.before = { r.stops[1].key, "in:brd" }; r = R.Build(o); eq(r.stops[1].steps[1].ref, 1001, "also while it is the current stop")
+    end
+end)
+test("the dungeon that leads is compared fairly with the others", function()
+    local seen, build_ = {}, R.Build
+    local g = goals({ brd = true })
+    local o = { goals = g, done = {}, start = SW, travel = T.New { faction = "Alliance", known = all }, order = R.Order("P2001"), mine = R.Order("P2001"), log = { have = 0, max = 40 } }
+    local place = { at = SW, name = "A", instance = { map = 1 } }
+    local other = { at = SW, name = "B", instance = { map = 2 } }
+    -- The route the player follows was made around A. From there B looks slow, from the prepared order it is fast.
+    R.Build = function(ask)
+        local key = ask.run and ask.run.key or "in:a"
+        local secs = key == "in:a" and 30000 or ask.mine and 40000 or 20000
+        local a, b = { key = "in:a", place = place, steps = {}, ids = {} }, { key = "in:b", place = other, steps = {}, ids = {} }
+        return { prepared = true, seconds = secs, stops = key == "in:a" and { a, b } or { b, a }, keys = { key .. tostring(ask.mine ~= nil) } }
+    end
+    local ok, c = pcall(ns.Runs.Compare, o, { key = "in:a", full = true })
+    R.Build = build_
+    assert(ok, c); eq(c.best.key, "in:b"); eq(c.best.fresh, true); eq(c.best.route.keys[1], "in:bfalse", "the route it was compared with is handed on")
+end)
 test("the next dungeon is the one that saves a visit", function()
     local function row(id, kind, where, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
     -- One thing to do inside at once, another after a hand-in outside. The prepared order goes in twice.
@@ -699,7 +787,7 @@ test("the next dungeon is the one that saves a visit", function()
         row(40, "Pick Up", "Blackrock Depths", 2002, "30"), { ID_ATTUNE = "390", ID = "60", TYPE = "End", STEP = "", LOCATION = "", ID_WOWHEAD = "0", FOLLOWS = "10&40", STAGE = "60" } }
     local g = goals({ brd = true }, nil, { data = { attunes = { { ID = "390" } }, questGivers = fix.data.questGivers, steps = rows } })
     local travel = T.New { faction = "Alliance", known = all }
-    local o = { goals = g, done = {}, start = SW, travel = travel, order = R.Order("P2001 P1001 T1001 P2002"), log = { have = 0, max = 40 }, onQuest = function() return false end, before = { "in:brd" } }
+    local o = { goals = g, done = {}, start = SW, travel = travel, order = R.Order("P2001 P1001 T1001 P2002"), shorten = false, log = { have = 0, max = 40 }, onQuest = function() return false end, before = { "in:brd" } }
     local X = ns.Runs
     local c = X.Compare(o)
     eq(c.base.all, 2, "the usual route goes in twice"); eq(c.best.all, 1); eq(c.best.run.full, true); eq(c.best.key, "in:brd"); eq(c.best.stops, 2)
@@ -710,11 +798,49 @@ test("the next dungeon is the one that saves a visit", function()
     local r = R.Build(o); eq(r.stops[1].place.instance, nil); eq(r.stops[3].place.instance.key, "brd"); eq(#r.stops, 3)
     eq(X.Compare(o, c.best.run).best.run.full, true, "what leads stays")
     -- A visit less is not worth any amount of travel.
-    local old = X.RUN; X.RUN = -1e6
-    eq(X.Compare(o).best.all, 2); X.RUN = old
+    o.runs = { brd = { 1, 1 } }; eq(X.Compare(o).best.all, 2, "a run that takes no time")
+    o.complete = true; eq(X.Compare(o).best.all, 1, "Complete dungeons: the fewest runs"); o.runs, o.complete = nil, nil
     -- A dungeon that is done with does not hold the route up.
     o.run = { key = "in:none", full = true }; assert(#R.Build(o).stops > 0)
     o.order = nil; eq(X.Compare(o), nil, "only with a prepared order")
+end)
+test("Lower and Upper Blackrock Spire are two runs, with something else between them", function()
+    local function row(attune, id, kind, where, ref, follows) return { ID_ATTUNE = attune, ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
+    -- Attune puts the clasp in the lower half. It lies in the upper one.
+    local rows = { row("345", 10, "Kill", "Lower Blackrock Spire", 9568), row("345", 20, "End", "", 0, "10"), row("365", 10, "Item", "Lower Blackrock Spire", 12352), row("365", 20, "End", "", 0, "10"),
+        row("390", 10, "Pick Up", "Burning Steppes", 1002), row("390", 20, "End", "", 0, "10") }
+    local g = goals({ lbrs = true, ubrs = true, brd = true }, nil, { data = { attunes = { { ID = "345" }, { ID = "365" }, { ID = "390" } }, questGivers = fix.data.questGivers, steps = rows } })
+    local function first(more, n)
+        local o = { goals = g, done = {}, start = { 0, -7523, -1233 }, travel = T.New { faction = "Alliance", known = all }, order = R.Order("K9568 I12352 P1002"), log = { have = 0, max = 40 }, onQuest = function() return false end }
+        for k, v in pairs(more or {}) do o[k] = v end
+        local list = {}
+        for i, s in ipairs(R.Build(o).stops) do if i <= (n or 9) then list[i] = s.place.instance and s.place.instance.key or "out" end end
+        return table.concat(list, " ")
+    end
+    eq(first(), "lbrs out ubrs")
+    local over = { ["345-10"] = true, ["345-20"] = true }
+    eq(first({ done = over, half = "in:lbrs" }), "out ubrs", "right after the lower half")
+    eq(first({ done = over, half = "in:lbrs", run = { key = "in:ubrs" }, chosen = "in:ubrs" }, 1), "ubrs", "the player's own choice")
+    eq(first({ inside = 229, wing = "in:ubrs" }, 1), "ubrs", "whoever is in the upper half stays there")
+    eq(first({ inside = 229, wing = "in:lbrs" }, 1), "lbrs")
+    eq(first({ skip = { ["Pick Up:1002:"] = true } }), "lbrs ubrs", "nothing else is open: still two runs")
+    eq(first({ order = false }), "lbrs out ubrs", "the live planner")
+end)
+test("an item to use is taken from the bank before the trip, and only while it lies there", function()
+    local d, base = fix.data, #fix.data.steps
+    d.steps[base + 1] = { ID_ATTUNE = "390", ID = "950", TYPE = "Quest", STEP = "", LOCATION = "Burning Steppes", ID_WOWHEAD = "4024", FOLLOWS = "0", STAGE = "1", MARKER = "dungeon" }
+    local ok, err = pcall(function()
+        local bank = { key = "bank:x", at = { 0, -4900, -950 }, name = "the bank", bank = true }
+        local g = goals({ brd = true }, { [4024] = ns.Quests[4024] }, { bank = bank })[1]
+        local tool, work, give
+        for _, s in ipairs(g.order) do if s.tool then tool = s elseif s.ref == 4024 then if s.type == "Work" then work = s elseif s.type == "Turn In" then give = s end end end
+        eq(tool.ref, 11231); eq(tool.makes, 11230); eq(tool.quest, 4024); eq(tool.place, bank)
+        for _, s in ipairs { work, give } do eq(s.also[#s.also], tool.id, s.type) end
+        local out = {}; C.Items(g, {}, function() return true end, out); eq(out[11231], true, "nobody sells it"); eq(out[11230], true)
+        for _, s in ipairs(goals({ brd = true }, { [4024] = ns.Quests[4024] })[1].order) do assert(not s.tool, "not without a bank") end
+    end)
+    d.steps[base + 1] = nil
+    assert(ok, err)
 end)
 test("nobody leaves a dungeon with something open there", function()
     local function row(id, kind, where, ref, follows) return { ID_ATTUNE = "390", ID = tostring(id), TYPE = kind, STEP = "", LOCATION = where, ID_WOWHEAD = tostring(ref), FOLLOWS = follows or "0", STAGE = tostring(id) } end
@@ -859,7 +985,30 @@ test("quests are done where their own text says, not where they are taken", func
     end
 end)
 test("a delivery has no stop between taking and handing in", function()
-    for _, id in ipairs { 1429, 1469, 3702, 4062, 4183, 4184, 4186, 4808, 4810, 5462, 5465, 5522, 6501, 6568, 6601 } do eq(ns.Quests[id].work, nil, id) end
+    for _, id in ipairs { 1429, 1469, 3702, 4062, 4183, 4184, 4186, 4808, 4810, 5462, 5465, 5522, 6501, 6568, 6601, 4142, 4983, 5002, 5531, 5160 } do eq(ns.Quests[id].work, nil, id) end
+    eq(ns.Quests[4734].work, "Upper Blackrock Spire", "an item to use is no delivery")
+end)
+test("the guide has words for every quest, and no quest waits for one of the other faction", function()
+    local uses = 0
+    for id, q in pairs(ns.Quests) do
+        assert(ns.Guide[id] and #ns.Guide[id].text > 20, id .. " has no text")
+        uses = uses + (ns.Guide[id].tools and 1 or 0)
+        for _, before in ipairs(q.after or {}) do local other = ns.Quests[before]; assert(not (q.side and other and other.side and other.side ~= q.side), id .. " waits for " .. before) end
+    end
+    eq(uses, 30, "quests with an item to use")
+    for key, s in pairs(ns.Steps) do
+        for _, id in ipairs(s.quests) do assert(ns.Quests[id], key .. " is for " .. id) end
+        local kind = key:match("^[^:]+")
+        for _, p in ipairs(s.parts or { s }) do
+            if kind == "Item" or kind == "Kill" or kind == "Work" then assert(p.what and (p.where or p.at) and s.quests[1], key .. " does not say what, where and for which quest") end
+            if p.at then local map = T.ToMap(T.ToWorld(p.at[1], p.at[2] / 100, p.at[3] / 100), p.at[1]); eq(map, p.at[1], key) end
+        end
+    end
+    for key, ways in pairs(ns.Ways) do for _, way in ipairs(ways) do for _, w in ipairs(way) do
+        assert(w[4] ~= "" and (w[1] == 0 or T.ToWorld(w[1], w[2] / 100, w[3] / 100)), key)
+    end end end
+    eq(ns.Quests[95790].give, 95924, "Curator Thorius")
+    eq(table.concat(ns.Quests[5582].after, " "), "5529"); eq(table.concat(ns.Quests[6821].after, " "), "6804 6805")
 end)
 -- One invented chain with real quests and creatures. Every row follows the one before it.
 local function chain(rows, givers)
@@ -870,6 +1019,130 @@ local function chain(rows, givers)
         entries = ns.Instances, quests = ns.Quests, zones = { ["Eastern Plaguelands"] = 1423, ["Western Plaguelands"] = 1422, ["Arathi Highlands"] = 1417, Azshara = 1447 } }
     for _, g in ipairs(list) do if g.key == "brd" then return g end end
 end
+test("a poison that wears off is handed in right after the people at hand", function()
+    local at, far = { 0, 0, 0 }, { 0, 9000, 0 }
+    local function spot(name, x) return { key = name, name = name, at = { 0, x, 0 } } end
+    local function quest(id, kind, ref, place, needs) return { id = id, type = kind, ref = ref, count = 1, needs = needs or {}, text = "", same = kind .. ":" .. ref .. ":", place = place } end
+    local list = { quest("1", "Turn In", 4866, spot("John", 9000)), quest("2", "Pick Up", 1, spot("Beside", 10)), quest("3", "Pick Up", 2, spot("Way", 4500)), quest("4", "Pick Up", 3, spot("Other", -3000)) }
+    local g = { key = "x", entry = { key = "x", kind = "dungeon" }, class = 2, steps = {}, order = list }
+    for _, s in ipairs(list) do g.steps[s.id] = s end
+    local route = R.Build({ goals = { g }, done = {}, start = at, travel = T.New({ faction = "Alliance", known = {} }), onQuest = function(q) return q == 4866 end, log = { have = 1, max = 40 },
+        order = R.Order("P3 P2 P1 T4866"), shakes = 3 })
+    eq(route.stops[1].key, "Beside"); eq(route.stops[2].key, "John", "the poison")
+    -- Also when the player put another goal first.
+    local pin = { key = "y", entry = { key = "y", kind = "dungeon" }, class = 2, steps = {}, order = { quest("9", "Pick Up", 9, spot("Pinned", -6000)) } }
+    pin.steps["9"] = pin.order[1]
+    route = R.Build({ goals = { g, pin }, pin = "y", done = {}, start = at, travel = T.New({ faction = "Alliance", known = {} }), onQuest = function(q) return q == 4866 end, log = { have = 1, max = 40 },
+        order = R.Order("P9 P3 P2 P1 T4866"), shakes = 3 })
+    eq(route.stops[1].key, "Beside"); eq(route.stops[2].key, "John", "the poison before the pinned goal")
+end)
+
+-- A chain of ten people in Azshara, one of them in what the grid calls Winterspring, and a chain in the Burning Steppes that the order puts in between.
+local function split()
+    local list, order = {}, {}
+    local function talk(id, ref, map, x, y, needs)
+        list[#list + 1] = { id = id, type = "Interact", ref = ref, count = 1, needs = needs, text = "", same = "Interact:" .. ref .. ":", place = { key = id, name = id, map = map, at = T.ToWorld(map, x, y) } }
+    end
+    for i = 1, 10 do talk("a" .. i, i, 1447, i == 3 and 0.413 or 0.42 + i * 0.01, i == 3 and 0.201 or 0.39 - i * 0.01, i > 1 and { "a" .. i - 1 } or {}) end
+    for i = 1, 5 do talk("b" .. i, 20 + i, 1428, 0.8 - i * 0.05, 0.6, i > 1 and { "b" .. i - 1 } or {}) end
+    local g = { key = "x", entry = { key = "x", kind = "dungeon" }, class = 2, steps = {}, order = list }
+    for _, s in ipairs(list) do g.steps[s.id] = s end
+    for _, id in ipairs { "a1", "b1", "b2", "b3", "b4", "b5", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10" } do order[#order + 1] = g.steps[id].same end
+    return { goals = { g }, done = {}, start = T.ToWorld(1447, 0.43, 0.38), travel = T.New { faction = "Alliance", known = {} }, onQuest = function() return false end, log = { have = 5, max = 20 }, order = order, shakes = 3 }
+end
+test("a zone is finished before the route leaves it", function()
+    eq(T.Zone(T.ToWorld(1447, 0.413, 0.201)), 1452, "the grid is coarse there")
+    local function check(o, why)
+        local stops = R.Build(o).stops
+        for i = 1, 10 do eq(stops[i] and stops[i].key, "a" .. i, why) end
+    end
+    check(split(), "from the prepared order")
+    local o = split(); o.before = { "b1" }
+    check(o, "also when it led somewhere else already")
+    o = split(); o.mine = o.order
+    check(o, "also from the route the player follows")
+    -- A dungeon that needs both chains leads: this zone still comes first, and the dungeon is entered once.
+    o = split()
+    local g, inside = o.goals[1], { key = "in:brd", name = "brd", at = T.ToWorld(1428, 0.3, 0.4), instance = { key = "brd", map = 230, minutes = 60 } }
+    local run = { id = "d", type = "Work", ref = 40, count = 1, needs = { "a10", "b5" }, text = "", same = "Work:40:", place = inside }
+    g.order[#g.order + 1], g.steps.d, o.order[#o.order + 1], o.run = run, run, run.same, { key = "in:brd", full = true }
+    check(o, "also with a dungeon that needs work elsewhere too")
+    eq(#R.Build(o).stops, 16)
+    -- Beside the person near the border the game's own map counts, not the grid.
+    o = split(); o.done.a1, o.done.a2 = true, true; o.start, o.zone = T.ToWorld(1447, 0.413, 0.201), 1447
+    local stops = R.Build(o).stops
+    for i = 3, 10 do eq(stops[i - 2].key, "a" .. i, "at the border") end
+end)
+-- Someone beside the player has two quests whose turn is after two dungeons. On the way to the first one another quest is taken.
+local function beside(have, extra)
+    local start = T.ToWorld(1447, 0.43, 0.38)
+    local function spot(key, x, y) return { key = key, name = key, map = 1447, at = { start[1], start[2] + x, start[3] + y } } end
+    local function inside(key, map) return { key = "in:" .. key, name = key, at = { start[1], start[2] + 2500, start[3] }, instance = { key = key, map = map, minutes = 60 } } end
+    local list = {}
+    local function add(id, kind, ref, place, needs) list[#list + 1] = { id = id, type = kind, ref = ref, count = 1, needs = needs or {}, text = "", same = kind .. ":" .. ref .. ":", place = place } end
+    add("way", "Pick Up", 1, spot("way", 1200, 0)); add("one", "Turn In", 1, inside("brd", 230), { "way" }); add("p1", "Pick Up", 2, spot("beside", 10, 0)); add("p2", "Pick Up", 3, spot("beside", 10, 0))
+    add("two", "Turn In", 2, inside("st", 109), { "p1" }); add("three", "Turn In", 3, inside("st", 109), { "p2" }); add("near", "Interact", 5, spot("near", 0, 210))
+    local g = { key = "x", entry = { key = "x", kind = "dungeon" }, class = 2, steps = {}, order = list }
+    for _, s in ipairs(list) do g.steps[s.id] = s end
+    local order = {}
+    for _, id in ipairs { "near", "way", "one", "p1", "p2", "two", "three" } do order[#order + 1] = g.steps[id].same end
+    local o = { goals = { g }, done = {}, start = start, travel = T.New { faction = "Alliance", known = {} }, onQuest = function() return false end, log = { have = have, max = 20 }, order = order, shakes = 3 }
+    for k, v in pairs(extra or {}) do o[k] = v end
+    local route = R.Build(o)
+    local first = {}
+    for _, stop in ipairs(route.stops) do if stop.place.instance then break end; for _, s in ipairs(stop.steps) do first[s.id] = true end end
+    return route, first
+end
+test("a quest beside the player is taken when the log fits the way to the next dungeon", function()
+    for _, have in ipairs { 5, 12, 15, 17 } do
+        local route, first = beside(have)
+        eq(route.stops[1].key, "beside", have .. " in the log"); assert(first.p1 and first.p2, have .. ": both"); eq(route.over, nil)
+    end
+    -- With fewer places the log never gets too full. One free place for three quests takes one run more.
+    for _, have in ipairs { 18, 19 } do
+        local route = beside(have)
+        local runs = 0
+        for _, stop in ipairs(route.stops) do if stop.place.instance then runs = runs + 1 end end
+        eq(route.over, nil, have .. " in the log"); eq(runs, have == 18 and 2 or 3, have .. ": runs")
+    end
+    eq(beside(18).stops[1].key, "beside")
+end)
+test("a stop close by does not lead past a quest beside the player", function()
+    local route = beside(12, { before = { "near" } })
+    eq(route.stops[1].key, "beside"); eq(route.stops[2].key, "near")
+end)
+test("a dungeon costs its own time, and with Complete dungeons the fewest runs come first", function()
+    local S = ns.Shorten
+    eq(S.Run({ work = 3600 }), 3600); eq(S.Run({ work = 5400 }), 5400)
+    assert(S.Run({ work = 3600 }, true) > 5400 + 7200, "more than a longer run and two hours of travel")
+    assert(S.Run({ work = 5400 }, true) < S.FULL, "the quest log still counts for more")
+end)
+test("who passes a quest beside them is told why", function()
+    local route, first = beside(19)
+    assert(first.p1 or route.later and route.later.key == "beside" and route.later.room, "no room")
+end)
+
+test("nobody walks past the people of Light's Hope Chapel", function()
+    -- Attune has them where they stood on an older map (#141).
+    local old, rows, order = { 1423, 81.4, 59.6, "Betina Bigglezink" }, {}, {}
+    local who = { { 5529, old }, { 5212, old }, { 5243, { 1423, 81.6, 57.8, "Leonid Barthalomew the Revered" } }, { 5251, { 1423, 81.4, 59.8, "Duke Nicholas Zverenhoff" } } }
+    local givers = {}
+    for i, w in ipairs(who) do rows[i], givers[w[1]], order[i] = { "Pick Up", w[1], "Eastern Plaguelands", "0" }, w[2], "Pick Up:" .. w[1] .. ":" end
+    local g = chain(rows, givers)
+    for _, s in ipairs(g.order) do if s.ref == 5529 then eq(s.place.key, "1423:71.7:49.9", "our own spot") end end
+    g.class = g.class or 2
+    for i, s in ipairs(g.order) do if s.type == "End" then local all = {}; for _, x in ipairs(g.order) do if x ~= s then all[#all + 1] = x.id end end; s.needs = all end end
+    local at = T.ToWorld(1423, 0.717, 0.499)
+    local function first(have)
+        local n = 0
+        for _, stop in ipairs(R.Build({ goals = { g }, done = C.Finished({ g }, function(s) return C.GATE[s.type] == true end), start = at, travel = T.New { faction = "Alliance", known = all }, order = order, log = { have = have, max = 40 }, onQuest = function() return false end }).stops) do
+            if T.Distance(at, stop.place.at) >= 112 then return n end
+            n = n + #stop.steps
+        end
+        return n
+    end
+    eq(first(10), 4, "all of them, before the player leaves")
+end)
 test("an item, a kill or a talk with only a zone gets the known spot", function()
     local g = chain { { "Pick Up", 5781, "Eastern Plaguelands" }, { "Item", 14613, "Eastern Plaguelands" }, { "Turn In", 5781, "Eastern Plaguelands" },
         { "Pick Up", 5803, "Western Plaguelands" }, { "Kill", 1852, "Western Plaguelands" }, { "Item", 14610, "Western Plaguelands" }, { "Pick Up", 5461, "Western Plaguelands" }, { "Item", 13585, "Arathi Highlands" } }

@@ -1,5 +1,76 @@
 # Changelog
 
+## 0.34.0
+
+- **Fastest route** now takes the least time in all: travel plus the time inside dungeons, with your own run times once you have some. A long ride back no longer counts extra.
+- **Complete dungeons** is a route of its own: all quests first, and the fewest dungeon runs. Time only decides between routes with as many runs.
+- **When a quest beside you can wait,** the tracker says who and why.
+
+## 0.33.0
+
+- **Quests beside you are taken.** The route no longer leads you past a person with a quest for it. It only keeps the places in your quest log that you need up to and in the next dungeon.
+- **Less running back and forth.** A long ride back to a zone you already left now counts against a route, more than a few minutes of travel. The route finishes the zone you are in, with the quests that open there, before it leads you away. When your quest log is nearly full it can still leave earlier.
+- **The next dungeon** is chosen the same way, so a dungeon far away no longer wins by a minute.
+- **Clearer counts.** The tracker and the Route tab now say "5 of 15 quests done · 3 in log".
+
+## 0.32.2
+
+- **More waypoints on the way to dungeons.** The way now has waypoints inside Blackrock Mountain, under the Temple of Atal'Hakkar, through Dire Maul, to Scholomance, to the back gate of Stratholme and into Blackmaw Hold.
+- **More waypoints on quests:** the stairs of Jintha'Alor, the volcano and the hot springs in Un'Goro Crater, and the caves of Haleh and Cyrus Therepentous.
+- **Haleh:** the waypoint led to the wrong place for the mouth of the cave.
+
+## 0.32.1
+
+- **Entering a dungeon is a step of its own.** At the door the tracker says "Enter The Shapers Terrace". The steps inside show when you are in, or when you click **Done**.
+- **Blackrock Mountain:** the waypoint now leads to the bridge over the lava. Standing on it no longer skips the steps down to Blackrock Depths.
+- **Cyrus Therepentous:** the waypoint now leads to the way into the cave first.
+
+## 0.32.0
+
+- **Changing zones is a step of its own.** When the next step is in another zone, the tracker first says "Go to Un'Goro Crater", and your waypoint leads to the pass or tunnel into it. The step is done when you are there. When the way leads through more zones, each has its own step.
+- **The way up to The Shapers Terrace.** The waypoint now starts at the ramp up from the crater, and leads along the path and the stairs to the door. Riding past below the door no longer counts as being there.
+- **Jintha'Alor:** the way to the top now starts with a waypoint at the foot.
+- **A quest that does not show.** The game can hide A Reliquary of Purity. The step now says what helps: log out, wait 5 minutes and log in again.
+- **Record a way.** Stand at a place and type `/aeg way` with a few words, such as `/aeg way the ramp up`. `/aeg way` alone shows all points to copy, so you can send them with a report.
+
+## 0.31.0
+
+- **It says why you come back.** When a dungeon needs another run, the tracker says after which step you return, before you go in. **Step details** also names the quests for that run.
+- **Complete dungeons.** A new choice beside **Fastest route** (before: **Shortest route**) and **Attunements first**. A dungeon waits until you have every quest you can get for it.
+- **Target a dungeon.** Put a dungeon goal first, and the route collects every quest for it, then goes there.
+- **A fairer choice of the next dungeon.** The dungeon that led once was hard to replace, even when another one was clearly faster. Now they are compared on equal terms.
+
+## 0.30.0
+
+- **Places are links.** In the **Step details** window, click a place in light blue, such as a dungeon or whom to hand in to, and your waypoint leads there. Click it again, or **Back to the route**, to follow the route again. When you get there, the route goes on by itself.
+
+## 0.29.1
+
+- **The icon comes from the target macro.** The game does not let an addon put an icon above someone, and showed an error for it. Now `/aeg macro` targets who you look for and sets your icon with the same key press. A macro you already have changes by itself.
+
+## 0.29.0
+
+- **The route starts from where you are.** With **Shortest route** the addon now takes your position, your quest log, your bags and what is done, and looks for the order that costs you the least time from there: travel, waiting and dungeon runs together. The prepared order is only its first guess. It keeps the better route it found, so your next stop does not jump around.
+- **Nobody beside you is walked past.** With 15 or more free places in your quest log, you take every quest at hand before you leave, whatever it is for.
+- **Quest givers stand where they stand.** About 50 quests were planned at an old or inexact spot, among them those of Betina Bigglezink at Light's Hope Chapel. Quests of one person are now always one stop.
+- **All details in one window.** Right-click the tracker, or click a step in the Route tab, to read everything about a step: where, how, what to have with you, every action, whom to hand in to, the whole quest, and what completes it. From the tracker, the window goes along with you.
+- **A mouseover you can scan.** Point at the tracker or a step for the short version: where, what you have or miss, what comes next, for which quest, and what completes the step.
+- **Done** and **Not done** moved from the rows of the Route tab to the new window. **Done** on the tracker stays.
+
+## 0.28.0
+
+- **Every step says what to do.** For 246 quests the tracker, the Route tab and the checklist now say whom to kill or what to click or use, where in the dungeon or zone that is, and for which quest. Point at a step to read the whole quest in a few sentences.
+- **One action, one step.** A step that used to say "kill him, then loot the safe" is now two. A boss that falls, an item in your bags or a line in your quest log ticks an action by itself. For the rest there is a **Done** button on the tracker and in the Route tab, and **Not done** takes it back.
+- **Shown, not told.** Outside, each action has its own waypoint. Inside a dungeon, where waypoints do not work, the step describes the place, and says when the boss is on the dungeon map.
+- **The way to hard-to-find doors.** Steps lead you point by point to Blackrock Depths, Blackrock Spire, the Temple of Atal'Hakkar, Dire Maul, Scholomance, Stratholme and other places that are hard to reach.
+- **Find who you look for.** People and enemies stand out by name in every step. `/aeg macro` gives you a macro that always targets who the current step is about. When they come into sight, the addon marks them with an icon of your choice, under **Settings > Navigation**.
+- **What to bring, before you leave.** The Dungeon checklist lists the items to bring, what to collect after you accept a quest, and what the quests give you to use, each with where it comes from. One set is enough for the group where that is so. The Love Potion now names all it needs.
+- **Items in your bank.** When a quest gave you an item to use and it lies in your bank, the route stops there first. When it is in neither your bags nor your bank, the step says so.
+- **Lower and Upper Blackrock Spire are separate runs.** The route puts something else between them when it can. You can still choose the other half yourself.
+- **Mother's Milk:** the step at Mother Smolderweb is done when you carry her poison, not when she dies. Handing it in comes next.
+- **Fewer wrong ways.** Quests that only deliver something no longer have a step in between. Two quests no longer come before they are offered. Several quests are done, taken or handed in at the right place, among them those of Awbee and Curator Thorius.
+- The prepared orders behind **Shortest route** were searched again.
+
 ## 0.27.0
 
 - **Notices of all addons share one stack.** The notice that names your new next stop no longer covers those of other addons that use LibThatThat. Under **Settings > Appearance > Notices** you set the place, size and opacity, or choose **Show in its own group**.

@@ -13,12 +13,34 @@ end
 
 -- The two orders of a route, as cards.
 W.ORDERS = {
-    { id = "short", title = L["Shortest route"], description = L["Recommended. Much less travel in all. Every goal moves forward along the way."] },
+    { id = "short", title = L["Fastest route"], description = L["Recommended. The least time in all. Every goal moves forward along the way."] },
+    { id = "complete", title = L["Complete dungeons"], description = L["Enters a dungeon only with every quest you can get for it. A little more travel."] },
     { id = "attunements", title = L["Attunements first"], description = L["Attunements and keys as soon as possible, then dungeon and raid quests. More travel in all."] },
 }
 function W.Order(id)
     id = id or ns.db.profile.order
     for _, o in ipairs(W.ORDERS) do if o.id == id then return o.title end end
+end
+
+-- Why the route comes back to the dungeon of this stop: when, and the names of the quests for it. nil when this is the last run there. stop: a stop of the route, which can be a later run.
+function W.Return(route, stop)
+    if not (stop and stop.place.instance and route and route.visits) then return end
+    local nth, last = 0, nil
+    for _, s in ipairs(route.stops) do
+        if s.key == stop.key and last ~= s.key then nth = nth + 1 end
+        last = s.key
+        if s == stop then break end
+    end
+    for _, row in ipairs(route.visits) do
+        local more = row.n - nth
+        if row.key == stop.key and nth > 0 and more > 0 then
+            local after, names = row.after[nth + 1] and W.Step(row.after[nth + 1]), {}
+            for _, q in ipairs(row.quests[nth + 1] or {}) do names[#names + 1] = W.Quest(q) end
+            local text = after and L["You come back here after: %s"]:format(after) or L["Your route comes back here later."]
+            if more > 1 then text = after and L["You come back here %d more times, first after: %s"]:format(more, after) or L["Your route comes back here %d more times."]:format(more) end
+            return text, names[1] and table.concat(names, ", ") or nil
+        end
+    end
 end
 
 -- How long a dungeon takes, once the player's own runs tell. nil before: a guess is worse than nothing.
@@ -110,6 +132,11 @@ function W.Quest(ref, plain)
 end
 function W.Step(step)
     local kind, ref = step.type, step.ref
+    if step.tool then
+        local item = W.Item(step.makes and (A.itemCount(ref) or 0) == 0 and (A.itemCount(step.makes) or 0) > 0 and step.makes or ref)
+        local quest = A.questName(step.quest)
+        return quest and L["Take %s from your bank, for %s"]:format(item, quest) or L["Take %s from your bank"]:format(item)
+    end
     if ns.Chains.QUEST[kind] then
         local quest = W.Quest(ref) or L["a quest"]
         if step.drop and (kind == "Pick Up" or kind == "Quest") then
@@ -146,6 +173,215 @@ function W.Step(step)
         return left and L["Defeat %s nearby until %s: %d reputation to go"]:format(foes, W.Standing(step.ref), left) or L["Defeat %s nearby until %s"]:format(foes, W.Standing(step.ref))
     end
     return step.text ~= "" and step.text or kind
+end
+
+-- The guide puts the names of people and enemies in braces. They stand out in every list.
+function W.Tint(text) return (text:gsub("{(.-)}", "|cffff9e80%1|r")) end
+-- What the guide knows about a step: { quests, what, where, how }, see Data/Guide.lua. Never nil.
+local NOTHING = { quests = {} }
+function W.About(step) return step.part or not step.goods and not step.tool and step.ref and ns.Steps[step.type .. ":" .. step.ref] or NOTHING end
+-- The single actions of a step, in order. Each is the step itself with a part of its own: part, nth of parts, finished.
+-- A step with one action is its only part.
+function W.Parts(step)
+    local about = W.About(step)
+    if step.part or not about.parts then return { step } end
+    local out, last, open = {}, 0, false
+    for i, part in ipairs(about.parts) do
+        part.quests = about.quests
+        local p = setmetatable({ part = part, nth = i, parts = #about.parts, loose = about.any == true }, { __index = step })
+        p.finished = ns.Engine.PartDone(p)
+        if p.finished then last = i else open = true end
+        out[i] = p
+    end
+    if not about.any then for i = 1, last - 1 do out[i].finished = true end; open = last < #out end
+    if not open then out[#out].finished = false end -- the step itself is not done yet
+    return out
+end
+-- The quests of this character that a step is for, those in the log first. A finished one is only named when no other is left.
+local function whose(step)
+    if step.tool or step.kit then return { step.quest } end
+    if ns.Chains.QUEST[step.type] then return { step.ref } end
+    local held, open, all = {}, {}, {}
+    for _, q in ipairs(W.About(step).quests) do
+        local side = ns.Quests[q] and ns.Quests[q].side
+        if not side or side == A.faction() then
+            all[#all + 1] = q
+            if not A.questDone(q) then open[#open + 1] = q end
+            if A.onQuest(q) then held[#held + 1] = q end
+        end
+    end
+    return held[1] and held or open[1] and open or all
+end
+-- The names of those quests. nil when the step names its quest itself.
+function W.Whose(step)
+    if ns.Chains.QUEST[step.type] and step.type ~= "Work" and not (step.part and step.part.what) then return end
+    local out = {}
+    for _, q in ipairs(whose(step)) do out[#out + 1] = W.Quest(q, true) end
+    return out[1] and L["For %s"]:format(table.concat(out, ", ")) or nil
+end
+-- What to do, in full: whom to kill, what to click or use. W.Step is the same in short, for titles and lists.
+function W.Do(step)
+    local about = W.About(step)
+    local what = about.what
+    if not what then return W.Step(step) end
+    for _, q in ipairs(about.goal and about.quests or {}) do
+        local _, have, need = nil, nil, nil
+        if A.onQuest(q) then _, have, need = A.goal(q, about.goal, about.no) end
+        if need and need > 1 then return L["%s (%d of %d)"]:format(W.Tint(L[what]), have, need) end
+    end
+    if step.type == "Item" and (step.count or 1) > 1 and (not step.part or step.nth == step.parts) then return L["%s (%d of %d)"]:format(W.Tint(L[what]), math.min(A.itemCount(step.ref) or 0, step.count), step.count) end
+    return W.Tint(L[what])
+end
+-- Where that is, in words. In a dungeon no waypoint works, but the game's own map shows the bosses.
+function W.Spot(step)
+    local about = W.About(step)
+    local where = about.where and W.Tint(L[about.where])
+    if about.boss and step.place and step.place.instance then where = where and L["%s · %s"]:format(where, L["Boss: see the dungeon map"]) or L["Boss: see the dungeon map"] end
+    return where
+end
+function W.How(step) local how = W.About(step).how; return how and W.Tint(L[how]) end
+-- The item to use for a step that the player has neither in the bags nor in the bank, or nil.
+function W.Without(step)
+    for _, q in ipairs(step.type ~= "Pick Up" and not step.tool and not step.goods and whose(step) or {}) do
+        for _, t in ipairs(A.onQuest(q) and ns.Guide[q] and ns.Guide[q].tools or {}) do
+            local needed = step.type ~= "Turn In" and not A.questReady(q) or step.type == "Turn In" and t[3]
+            if needed and (A.itemCount(t[1]) or 0) == 0 and (not t[2] or t[2] == 0 or (A.itemCount(t[2]) or 0) == 0) then return t[1] end
+        end
+    end
+end
+-- What to know when taking a quest or handing it in, and what is missing. nil when there is nothing to say.
+function W.Hint(step)
+    if step.part and step.part.what and not step.part.use then return end
+    local out = {}
+    local about = not (step.part and step.part.what) and step.type == "Pick Up" and ns.Guide[step.ref]
+    if about and about.visits then out[#out + 1] = L["This quest takes %d visits"]:format(about.visits) end
+    local item = W.Without(step)
+    if item then out[#out + 1] = L["You need %s, and it is not in your bags or your bank"]:format(W.Item(item)) end
+    return out[1] and table.concat(out, ". ") or nil
+end
+-- The zone and the point of an action outside.
+function W.At(step)
+    local at = W.About(step).at
+    return at and L["%s (%.0f, %.0f)"]:format(A.mapName(at[1]) or W.Place(step), at[2], at[3]) or W.Where({ place = step.place })
+end
+-- Where in the zone or dungeon, and for which quest. On a line of its own: what to know for it.
+function W.Detail(step)
+    local about, out = W.About(step), {}
+    if about.what and step.place and not step.place.instance then out[1] = W.At(step) end
+    out[#out + 1] = W.Spot(step)
+    out[#out + 1] = W.Whose(step)
+    local text = out[1] and table.concat(out, " · ") or nil
+    if about.how then return text and text .. "\n" .. W.How(step) or W.How(step) end
+    return text
+end
+-- What completes a step. Second: whether the addon sees it by itself. Otherwise the player says so.
+function W.Proof(step)
+    local part, kind = step.part, step.type
+    if step.ride then return L["Done when you get there."], true end
+    if step.way == "in" then return L["Done when you are inside. You can also click Done."], true end
+    if step.way then return L["Done when you get there. You can also click Done."], true end
+    -- The last action ends with the step itself.
+    if part and not step.loose and step.nth == step.parts then part = nil end
+    if part then
+        if part.item then return L["Done when you have %s."]:format(W.Item(part.item)), true end
+        if part.taken then return L["Done when the quest is in your log."], true end
+        if part.goal then return L["Done when your quest log counts it."], true end
+        if part.boss then return L["Done when the boss is dead."], true end
+        return L["The game does not report this. Click Done when you did it."], false
+    end
+    if step.goods or step.tool then return L["Done when it is in your bags."], true end
+    if kind == "Pick Up" then return L["Done when you accept the quest."], true end
+    if kind == "Turn In" or kind == "Quest" then return L["Done when you hand in the quest."], true end
+    if kind == "Work" and (ns.Needs[step.ref] or {}).fetch then return L["Done when your quest log counts it."], true end
+    if kind == "Work" then return L["Done when the quest is ready to hand in."], true end
+    if kind == "Item" then return (step.count or 1) > 1 and L["Done when you have %d of %s."]:format(step.count, W.Item(step.ref)) or L["Done when you have %s."]:format(W.Item(step.ref)), true end
+    if kind == "Kill" and ns.Poisons[step.ref] then return L["Done when you have the poison."], true end
+    if kind == "Kill" then return L["Done when Attune counts the kill."], true end
+    if kind == "Interact" or kind == "Click" then return L["Done when Attune counts it."], true end
+    if kind == "Rep" or kind == "Earn" then return L["Done when your reputation is high enough."], true end
+end
+-- Everything about one step, in the order a player asks: what, where, how, what to have, what comes next, for which quest, what completes it.
+-- The mouseover shows a part of it, the details window all. title: the words of the row, when it has its own.
+local TONE = { gold = "|cffffd100", teal = "|cff5ce0cc", green = "|cff7fd48b", amber = "|cffffb347", dim = "|cff808080", link = "|cff8fc4ee" }
+local function tone(color, text) return TONE[color] .. text:gsub("|r", "|r" .. TONE[color]) .. "|r" end
+W.Tone = tone
+-- A colored label with plain words after it.
+local function lead(color, words, rest) return TONE[color] .. words:format("|r" .. rest) end
+function W.Details(step, title)
+    local d = { title = title or W.Do(step), done = step.finished == true, where = {}, have = {}, actions = {}, quests = {} }
+    -- d.at, and at of a quest: { name, world point, uiMapID }, for a waypoint of its own. nil when the exact point is not known.
+    local function where(text) if text then d.where[#d.where + 1] = text end end
+    local function point(place) return place and place.at and not place.approximate and { name = place.name or W.Place({ place = place }), at = place.at, map = place.map } or nil end
+    d.proof, d.seen = W.Proof(step)
+    if step.way or step.ride then
+        where(step.to); d.at = point(step.place)
+        for i, text in ipairs(step.after or {}) do d.actions[i] = { text = text, now = i == 1 } end
+        return d
+    end
+    local place, list = step.place, step.ref and not step.goods and not ns.Chains.GATE[step.type] and whose(step) or step.quest and { step.quest } or {}
+    if place and place.instance then where(tone("teal", place.instance.name and place.name or place.name or "?")) elseif place and not step.goods then where(W.At(step)) end
+    local own = W.About(step).at
+    d.at = d.where[1] and (own and not (place and place.instance) and { name = W.Name({ place = place, steps = { step } }) or W.Place({ place = place }), at = ns.Travel.ToWorld(own[1], own[2] / 100, own[3] / 100), map = own[1] } or point(place))
+    where(W.Spot(step))
+    d.how = W.How(step)
+    for _, q in ipairs(list) do
+        local about, quest = ns.Guide[q] or {}, ns.Quests[q] or {}
+        local give = step.type ~= "Turn In" and type(quest.give) == "table" and quest.give[4] and quest.give or nil
+        d.quests[#d.quests + 1] = { at = give and { name = give[4], at = ns.Travel.ToWorld(give[1], give[2] / 100, give[3] / 100), map = give[1] }, name = W.Quest(q, true) or L["a quest"], story = about.text and L[about.text],
+            back = step.type ~= "Turn In" and type(quest.give) == "table" and quest.give[4] and L["%s, %s (%.0f, %.0f)"]:format(W.Tint("{" .. quest.give[4] .. "}"), A.mapName(quest.give[1]) or "?", quest.give[2], quest.give[3]) or nil }
+        for _, t in ipairs(step.type ~= "Pick Up" and not step.tool and not step.goods and about.tools or {}) do
+            local made = t[2] and t[2] ~= 0 and (A.itemCount(t[2]) or 0) > 0
+            if step.type == "Turn In" then made = not t[3] elseif A.questReady(q) then made = true end -- some are only for the hand-in
+            local bags, all = A.inBags(t[1]) or 0, A.itemCount(t[1]) or 0
+            if not made then d.have[#d.have + 1] = { W.Item(t[1]), bags > 0 and "bags" or all > 0 and "bank" or "missing" } end
+        end
+    end
+    local whole = step.part and getmetatable(step) and getmetatable(step).__index or nil
+    for _, p in ipairs(type(whole) == "table" and W.Parts(whole) or {}) do
+        d.actions[#d.actions + 1] = { text = W.Do(p), done = p.finished, now = p.nth == step.nth }
+    end
+    return d
+end
+local HAVE = { bags = { "green", L["In your bags: %s"] }, bank = { "amber", L["In your bank: %s"] }, missing = { "amber", L["Missing: %s"] } }
+function W.HaveLine(h) return lead(HAVE[h[2]][1], HAVE[h[2]][2], h[1]) end
+W.TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t "
+-- The mouseover: short lines to scan, in the colors that the windows use. hint: what a click does, or nil.
+function W.Tip(step, title, hint)
+    local d = W.Details(step, title)
+    local out = { d.done and W.TICK .. tone("dim", d.title) or tone("gold", d.title) }
+    local function add(text, gap) if text then out[#out + 1] = (gap and "\n" or "") .. text end end
+    for _, text in ipairs(d.where) do add(text) end
+    add(d.how)
+    if not d.done then
+        for i, h in ipairs(d.have) do add(W.HaveLine(h), i == 1) end
+        local after, more = false, 0
+        for _, a in ipairs(d.actions) do
+            if after and not a.done then more = more + 1; if more == 1 then add(lead("gold", L["Next: %s"], a.text), #d.have == 0) end end
+            after = after or a.now
+        end
+        if more > 1 then add(tone("dim", more == 2 and L["1 more step"] or L["%d more steps"]:format(more - 1))) end
+    end
+    local names = {}
+    for i, q in ipairs(d.quests) do if i <= 2 then names[i] = q.name end end
+    if names[1] then add(lead("dim", #d.quests == 1 and L["Quest: %s"] or L["Quests: %s"], table.concat(names, ", ")), true) end
+    if #d.quests > 2 then add(tone("dim", L["and %d more"]:format(#d.quests - 2))) end
+    if d.quests[1] and d.quests[1].back then add(lead("dim", L["Hand in to: %s"], d.quests[1].back)) end
+    if not d.done and d.proof then add(d.seen and tone("dim", d.proof) or tone("amber", d.proof), not names[1]) end
+    if #out == 1 then return end
+    if hint then add(tone("dim", hint), true) end
+    return table.concat(out, "\n")
+end
+-- Whether the guide names this item, so the windows wait for its name.
+local named
+function W.Named(item)
+    if not named then
+        named = {}
+        for _, about in pairs(ns.Guide) do
+            for _, t in ipairs(about.tools or {}) do named[t[1]] = true; if t[2] then named[t[2]] = true end end
+            for _, b in ipairs(about.bring or {}) do named[b[1]] = true end
+        end
+    end
+    return named[item] == true
 end
 
 -- A step that waits on a level, a reputation or something else the route cannot walk to.
@@ -384,53 +620,79 @@ end
 -- Third: the number of the current one. Those before it are done.
 -- Fourth: how many of them lead there.
 -- brief: without the places, for the tracker, which shows the place on a line of its own.
+-- Fifth: { [number] = step } for the lines that are a step.
 function W.Lines(stop, brief)
-    if stop.lines then return stop.lines, {}, 1, stop.walk or 1 end
+    if stop.lines then return stop.lines, {}, 1, stop.walk or 1, {} end
     local E = ns.Engine
     local trip = E.trip and E.route and stop == E.route.stops[1] and E.trip.key == stop.key and E.trip or nil
-    local out, whom, now = {}, {}, nil
+    local out, whom, now, of = {}, {}, nil, {}
     local legs, steps = trip and trip.legs or stop.legs or {}, trip and trip.steps or stop.steps
     -- Once the player has arrived, the walk only comes back when they really leave: no flipping at the edge.
     if not trip and stop.number == 1 and #legs == 1 then
         if legs[1].secs < 5 then W.at = stop.key elseif legs[1].secs > 20 and W.at == stop.key then W.at = nil end
     end
+    -- In the dungeon of this stop the way there is over, however the player got in.
+    local door = stop.place and stop.place.instance
+    local inside = trip ~= nil and door ~= nil and door.map ~= nil and A.instance() == door.map
     for i, leg in ipairs(legs) do
         local show = (leg.guess or leg.secs >= 5) and not (#legs == 1 and stop.number == 1 and W.at == stop.key)
         if trip then show = not trip.near or i < #legs end
         if show then
+            -- The zones on the way, and the points that lead to a door that is hard to find, one by one.
+            local way, via = {}, 0
+            if leg.kind == "walk" then way, via = E.Way(stop, i) end
+            for n, w in ipairs(way) do
+                out[#out + 1] = w.to and L["Go to %s"]:format(A.mapName(w[1]) or "?") or W.Tint(L[w[4]])
+                of[#out] = { type = "Way", way = n, leg = i, finished = trip ~= nil and (inside or n <= via) }
+                if trip and not inside and i == trip.now and not trip.there and not now and n > via then now = #out end
+            end
             out[#out + 1] = i == #legs and leg.kind == "walk" and W.Go(stop, leg, brief) or W.Leg(leg)
-            if trip and i == trip.now and not trip.there then now = #out end
+            if trip and not inside and i == trip.now and not trip.there and not now then now = #out end
         end
     end
-    local walk, said = #out, {} -- two versions of one quest at the same person are one line
-    local door = stop.place and stop.place.instance
     local area = not brief and (door and stop.place.approximate or not door and stop.approximate) and L["The waypoint marks the area, not the exact spot"]
     if area and #out > 0 then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
-    for _, s in ipairs(steps) do
-        out[#out + 1] = brief and s.goods and W.Buy(s) or W.Step(s)
+    -- At the door: nothing inside is asked for before the player is in.
+    if door and door.map and (trip or stop.number ~= 1) then
+        local entered = trip ~= nil and (inside or trip.entered == true)
+        out[#out + 1] = L["Enter %s"]:format(stop.place.name)
+        of[#out] = { type = "Way", way = "in", leg = #legs, finished = entered }
+        local open = false
+        for _, s in ipairs(steps) do open = open or not E.done[s.id] end
+        if trip and open and not entered and not now then now = #out end
+    end
+    local walk, said = #out, {} -- two versions of one quest at the same person are one line
+    local single = {}
+    for _, s in ipairs(steps) do for _, p in ipairs(W.Parts(s)) do single[#single + 1] = p end end
+    for _, s in ipairs(single) do
+        out[#out + 1] = brief and s.goods and W.Buy(s) or W.Do(s)
+        local about, hint = W.About(s), W.Hint(s)
+        local told = about.what ~= nil -- its place is in W.Detail
         -- Every step names its own person and place, whatever the line above leads to.
         local own = { place = s.place }
-        if not brief and s.place and not s.place.instance and not s.goods and s.type ~= "Earn" and (s.type ~= "Work" or s.place.name) and not doubt(s) and s.place.name ~= W.Place(own) then
+        if not brief and not told and not s.tool and s.place and not s.place.instance and not s.goods and s.type ~= "Earn" and (s.type ~= "Work" or s.place.name) and not doubt(s) and s.place.name ~= W.Place(own) then
             out[#out] = (s.type == "Interact" or s.type == "Kill" or not s.place.name) and L["%s in %s"]:format(out[#out], W.Where(own))
                 or L["%s: %s in %s"]:format(out[#out], s.place.name, W.Where(own))
         end
-        if not brief and s.drop and not (s.item and (A.itemCount(s.item) or 0) > 0) then
+        if hint then out[#out] = L["%s. %s"]:format(out[#out], hint) end
+        if not brief and not told and s.drop and not (s.item and (A.itemCount(s.item) or 0) > 0) then
             out[#out] = L["%s. It may not drop every time, so you may need another run."]:format(out[#out])
         end
-        if not brief and s.lead and A.questDone(s.lead.ref) == false then
+        if not brief and not told and s.lead and A.questDone(s.lead.ref) == false then
             local from = { place = s.lead.place }
             out[#out] = L["%s. If it is not offered, first do %s: %s"]:format(out[#out], A.questName(s.lead.ref) or tostring(s.lead.ref),
                 s.lead.place and (s.lead.place.name and L["%s in %s"]:format(s.lead.place.name, W.Where(from)) or W.Where(from)) or "?")
         end
-        if s.unsure or s.place and s.place.unsure then out[#out] = L["%s. The exact place is not known. Check your quest log."]:format(out[#out]) end
+        if not (about.where and told) and (s.unsure or s.place and s.place.unsure) then out[#out] = L["%s. The exact place is not known. Check your quest log."]:format(out[#out]) end
         if area then out[#out], area = L["%s. %s"]:format(out[#out], area), nil end
         local line, first = out[#out], s.either and said[out[#out]]
         if first then out[#out] = nil elseif s.either then said[line] = #out end
+        if not first then of[#out] = s end
         if (stop.goalCount or 1) > 1 and not first then whom[#out] = W.For(stop, s) end
-        if not now and not (trip and E.done[s.id]) then now = first or #out end
+        if not now and not s.finished and not (trip and E.done[s.id]) then now = first or #out end
     end
     -- All done: none is the current one until the new plan is there.
-    return out, whom, now or trip and #out + 1 or 1, walk
+    return out, whom, now or trip and #out + 1 or 1, walk, of
 end
 
 -- The steps a goal still needs. Kept while the finished steps are the same table.
@@ -621,7 +883,12 @@ local kept = setmetatable({}, { __mode = "k" })
 function W.Lack(sheet)
     local out = {}
     for _, n in ipairs(sheet.bring) do
-        if n.step.goods and (A.inBags(n.step.ref) or 0) < n.step.count or not n.step.goods and not n.done then out[#out + 1] = n end
+        local bags, count = A.inBags(n.step.ref) or 0, n.step.count or 1
+        local short
+        if n.step.goods then short = bags < count
+        elseif n.step.kit then short = not n.done and not n.soft
+        else short = not n.done or bags < count and (A.itemCount(n.step.ref) or 0) > bags end -- or it lies in the bank
+        if short then out[#out + 1] = n end
     end
     return out
 end
@@ -756,9 +1023,67 @@ function W.Use(row)
     return row.stop and L["%s · needed at stop %d"]:format(what, row.stop) or L["%s · not on the route yet"]:format(what)
 end
 
+-- Adds what the quests of a run need by the guide: things to use, things to have before, and what to collect after taking a quest.
+-- bring: have it now. later: collect it after accepting. given: the quest hands it out.
+-- soft: the player can go in without it, such as a key that one in the group needs.
+local function kit(sheet)
+    local order, quests, here, known = {}, {}, {}, {}
+    for _, s in ipairs(sheet.run) do
+        if s.type == "Item" then here[s.ref] = true end
+        for _, q in ipairs(s.ref and whose(s) or {}) do
+            if not quests[q] then quests[q] = {}; order[#order + 1] = q end
+            local kind = s.type == "Pick Up" and "take" or s.type == "Turn In" and "give" or "work"
+            quests[q][kind] = true
+            if s.type == "Quest" then quests[q].take = true end
+        end
+    end
+    for _, n in ipairs(sheet.bring) do known[n.step.ref or 0] = n end
+    local function add(to, item, count, quest, from, more)
+        local n = known[item]
+        if n then n.from, n.group = n.from or from, n.group or more.group; return end
+        n = { step = { type = "Item", ref = item, count = count, quest = quest, kit = true, same = "Kit:" .. item }, from = from }
+        for k, v in pairs(more) do n[k] = v end
+        n.bags = (A.inBags(item) or 0) + (n.makes and A.inBags(n.makes) or 0)
+        n.bank = (A.itemCount(item) or 0) + (n.makes and A.itemCount(n.makes) or 0) - n.bags
+        n.done = n.bags >= count
+        known[item], to[#to + 1] = n, n
+        if n.makes then known[n.makes] = n end -- one thing, before and after it was used
+    end
+    for _, q in ipairs(order) do
+        local about, k, held = ns.Guide[q] or {}, quests[q], A.onQuest(q) == true
+        local made = {}
+        for _, b in ipairs(about.bring or {}) do made[b[1]] = true end
+        for _, t in ipairs(about.tools or {}) do
+            local makes = t[2] ~= 0 and not made[t[2]] and t[2] or nil -- what has to be brought is an entry of its own
+            if (k.work and not (held and A.questReady(q))) or k.give and (t[3] or makes) then
+                local there = (A.itemCount(t[1]) or 0) + (makes and A.itemCount(makes) or 0) > 0
+                add((held or there) and sheet.bring or sheet.given, t[1], 1, q, nil, { makes = makes, tool = true, soft = not held })
+            end
+        end
+        for _, b in ipairs(about.bring or {}) do
+            local now = b[3] == "now" or k.give and not k.take
+            if not here[b[1]] then add(now and sheet.bring or sheet.later, b[1], b[2], q, b[4], { group = b[5], soft = b[3] == "now" or not held }) end
+        end
+    end
+end
+-- A thing to bring: what it is, and where it comes from.
+function W.Carry(n)
+    local item = W.Item(n.step.ref)
+    if not n.done and n.bank > 0 then return L["Take %s from your bank"]:format(item) end
+    return n.step.count > 1 and L["%s (%d of %d)"]:format(item, math.min(n.bags, n.step.count), n.step.count) or item
+end
+function W.Source(n)
+    local out = {}
+    if n.group then out[1] = L["One set is enough for the group"] end
+    if n.from then out[#out + 1] = L[n.from]
+    elseif n.tool and not n.soft and not n.done and n.bank == 0 then out[#out + 1] = L["Not in your bags or your bank. How to get it again is not known"] end
+    out[#out + 1] = n.step.kit and W.Whose(n.step) or nil
+    return out[1] and table.concat(out, " · ") or nil
+end
+
 -- What a dungeon run needs: quests to collect, things to bring, and the tasks inside.
 function W.Sheet(route, stop)
-    local E, sheet, seen = ns.Engine, { collect = {}, bring = {}, run = {}, missed = 0, got = 0 }, {}
+    local E, sheet, seen = ns.Engine, { collect = {}, bring = {}, later = {}, given = {}, run = {}, missed = 0, got = 0 }, {}
     local at, listed, slept = where(route), {}, {}
     -- A dungeon that is not on the route: its own goal counts too, also when it is hidden or off.
     local goals, away = E.active or {}, not stop.number
@@ -844,6 +1169,7 @@ function W.Sheet(route, stop)
             end
         end
     end
+    kit(sheet)
     for _, n in ipairs(sheet.collect) do
         if n.done then sheet.got = sheet.got + 1 elseif not away and (not n.stop or n.stop > stop.number) then sheet.missed = sheet.missed + 1 end
     end

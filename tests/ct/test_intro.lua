@@ -91,7 +91,7 @@ ct.test("the intro sets up the route in three steps and shows the way around", {
     ctx.ok(#entries > 0, "goals to put first")
     for _, e in ipairs(entries) do ctx.ok(I.Entry(e.id).kind ~= "dungeon", e.id); ctx.ok(e.id ~= "barrow" and e.id ~= "hyjal", "no goal without quests") end
     ctx.eq(I.order, "short", "the default")
-    I.orders.buttons[2]:Click()
+    I.orders.buttons[3]:Click()
     ctx.eq(I.order, "attunements"); ctx.eq(ns.db.profile.order, "short", "not set yet")
     local deck = I.decks[#entries]
     deck.cards.buttons[1]:Click()

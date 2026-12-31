@@ -120,3 +120,38 @@ While the route has a stop to show, the title of the tracker SHALL be a goal in 
 #### Scenario: No goal first
 - **WHEN** no goal is put first and the next dungeon is Blackrock Depths
 - **THEN** the title is "Blackrock Depths", above the bar
+
+### Requirement: The current step says where and for what
+Inside a dungeon and at a place of work, the tracker SHALL say below the current step where it is done and for which quest. When the item to use is in neither the bags nor the bank, the step SHALL say so.
+
+#### Scenario: The item is missing
+- **WHEN** the current step needs an item that the player does not have
+- **THEN** the step names the item and says that it is not in the bags or the bank
+
+### Requirement: One line is one action
+Every line of a step SHALL be one action, and SHALL name the person or enemy it is about. An action SHALL be ticked by a defeated boss, an item in the bags, a quest in the log or a line of the quest log that proves it. For any other action the tracker SHALL offer "Done", and the details window SHALL offer "Done" and "Not done". Kills and ticks inside a dungeon SHALL be forgotten when the run ends.
+
+#### Scenario: A kill, then a use
+- **WHEN** a step needs Bael'Gar killed and an item used on his body
+- **THEN** the kill is the current step first, and using the item follows once he is dead or the player clicks "Done"
+
+### Requirement: The details window tells everything about a step
+A right-click on the tracker SHALL open a window with the current step: where, how, what to have, every action, whom to hand in to, the whole quest, and what completes the step. Opened from the tracker it SHALL follow the tracker, and opened from a step of the Route tab it SHALL keep that step. It SHALL not open on top of the route window until the player drags it. A left-click on the tracker SHALL open the route.
+
+#### Scenario: What completes it
+- **WHEN** the game does not report an action, such as opening a door
+- **THEN** the window says so, and says to click "Done"
+
+### Requirement: Entering a dungeon is a step
+At the door of a dungeon or raid the current step SHALL be to enter it. The steps inside SHALL become current only when the game says that the player is in it, or when the player clicks "Done". Inside, the way to the door SHALL be over, however the player got in.
+
+#### Scenario: At the door
+- **WHEN** the player arrives at the door of The Shapers Terrace
+- **THEN** the current step is "Enter The Shapers Terrace", and the first step inside follows once they are in
+
+### Requirement: The tracker goes on by itself
+When the game reports what a step asks for, the tracker SHALL go to the next step without a click, and its waypoint SHALL lead to where that step is done. Being in a zone SHALL never complete a step of a quest.
+
+#### Scenario: A quest is accepted
+- **WHEN** the player accepts the quest of the current step
+- **THEN** the next action is shown within a few seconds

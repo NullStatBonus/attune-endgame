@@ -18,6 +18,11 @@ Every setting can be changed in the settings window (`/aeg settings`) or with sl
 | `/aeg done` | Opens the route window on the Completed tab. |
 | `/aeg on <goal>` | Turns one goal on (for example, `/aeg on brd`). |
 | `/aeg off <goal>` | Turns one goal off (for example, `/aeg off brd`). |
+| `/aeg macro` | Puts a macro on your cursor that targets who the current step is about. The addon keeps it up to date outside combat. |
+| `/aeg way <note>` | Saves where you stand, with your note, to describe a way that is hard to find. |
+| `/aeg way` | Shows the saved points to copy. |
+| `/aeg way undo` | Removes the last point. |
+| `/aeg way clear` | Removes all points, after a confirmation. |
 | `/aeg times` | Lists the dungeon and riding times measured on your own runs. |
 | `/aeg times clear` | Forgets the measured times, after a confirmation. |
 | `/aeg time <minutes>` | Sets how many minutes of travel to plan for. Use `0` to remove the limit. |
@@ -50,6 +55,7 @@ Use `/aeg get <key>` to read a value and `/aeg set <key> <value>` to change it. 
 | `login-window` | `on`, `off` | `off` | Opens the route window automatically when you enter the game. |
 | `minimap-button` | `on`, `off` | `on` | Shows or hides the minimap button. |
 | `waypoint` | `on`, `off` | `on` | Sets a waypoint to the next place you need to walk to. |
+| `target-icon` | `none`, `star`, `circle`, `diamond`, `triangle`, `moon`, `square`, `cross`, `skull` | `star` | Icon the target macro puts above the person or enemy of the current step. |
 | `navigation` | `auto`, `tomtom`, `waypointui`, `native` | `auto` | Preferred waypoint provider. Falls back to other available providers if unavailable. |
 | `teleports` | `on`, `off` | `on` | Includes hearthstone, class teleports, and owned teleport items in route planning. |
 | `boats` | `on`, `off` | `on` | Includes boats and zeppelins in route planning. |
@@ -57,7 +63,7 @@ Use `/aeg get <key>` to read a value and `/aeg set <key> <value>` to change it. 
 | `show.dungeon-quests` | `on`, `off` | `on` | Plans dungeon quests. |
 | `show.raid-quests` | `on`, `off` | `on` | Plans raid quests and optional chains. |
 | `show.where` | `both`, `outside`, `inside` | `both` | `outside`: only quests you can finish without entering a dungeon or raid. `inside`: dungeon and raid runs, and every step they need. |
-| `order` | `short`, `attunements` | `short` | What comes first. `short`: the shortest route through everything. `attunements`: attunements and keys, then dungeon quests, then raid quests. |
+| `order` | `short`, `complete`, `attunements` | `short` | What comes first. `short`: the fastest route through everything. `complete`: the same, but a dungeon waits for every quest you can get for it. `attunements`: attunements and keys, then dungeon quests, then raid quests. |
 | `theme` | `black`, `classic`, `hearthforge`, `frostguard`, `wildgrove`, `arcane-spire`, `tidecaller` | `classic` | Colors of the tracker and every window. |
 | `tracker.scale` | `25` to `250` | `100` | Size of the tracker in percent. |
 | `tracker.background-opacity` | `0` to `100` | `100` | Background opacity of the tracker in percent (`0` draws no background). |
@@ -89,7 +95,7 @@ Example:
 Open settings with `/aeg settings`, by right-clicking the minimap button, by clicking the gear icon on the tracker, by clicking the gear next to the close button of the route window, or under **Options > AddOns > Attune Endgame**. The header displays the active profile name.
 
 - **Home.** Shows your persona, with **Choose a persona...** to open the intro. Toggles for **Show the tracker**, **Open the route window at login**, **Show the minimap button**, and **Share needs with my party**. Under **Notices**, **Show notices on screen** turns the notice for the next stop on or off. Also summarizes disabled goals and provides a **Choose goals** button.
-- **Navigation.** Toggles **Point to the next place**, chooses the **Waypoint** provider (`Automatic`, `TomTom`, `WaypointUI`, `Game waypoint`), toggles **Hearthstone and other teleports** and **Boats and zeppelins**, and reports how many flight points are known on the current character.
+- **Navigation.** Toggles **Point to the next place**, chooses the **Waypoint** provider (`Automatic`, `TomTom`, `WaypointUI`, `Game waypoint`), toggles **Hearthstone and other teleports** and **Boats and zeppelins**, and reports how many flight points are known on the current character. Under **Find people and enemies**, choose the icon the target macro sets, and **Get the target macro**.
 - **Appearance.** Three tabs. **Theme** sets the colors, size and opacity of the windows, for this addon or for all compatible addons. **Notices** sets the place and look of the notices. **Tracker** has the tracker's size (`50`–`200`), background color, background, text and icon opacity (`0`–`100`), and **Lock position**, with **Show sample**, **Move**, **Reset position** and **Default look**. While you move the tracker, **Done** and **Cancel** are on it.
 - **Advanced.** **Enable debug recording** records a problem, **Show debug report** opens the report to copy, and **Clear recording** erases what was recorded, after a question.
 - **Profiles.** Switch between your character profile and **Default**, create a new profile (up to 50 characters, no `|` or control characters), copy from an existing profile, reset the active profile, or delete an unused named profile.

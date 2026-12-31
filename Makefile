@@ -1,5 +1,5 @@
 CT ?= ct
-.PHONY: test test-lua test-ct test-intake intake accept plan screens stage check guard real orders
+.PHONY: test test-lua test-ct test-intake intake accept plan screens screen stage check guard real orders
 test: test-lua test-ct test-intake
 test-lua:
 	@luajit tests/run.lua
@@ -10,14 +10,15 @@ test-intake:
 stage:
 	@rm -rf build/stage; mkdir -p build/stage; cp -R AttuneEndgame tests/stub/Attune build/stage/
 	@{ echo 'local fixture = (function()'; cat tests/fixture.lua; echo 'end)()'; echo 'Attune_Data, AttuneLang, Attune_DB = fixture.data, fixture.lang, Attune_DB or { toons = {} }'; } > build/stage/Attune/Attune.lua
-# The window tests are most of the work: they are dealt out over PARTS files, each with every PARTS-th test, so that several run at once.
+# The window tests and the virtual player are most of the work: they are dealt out over several files, so that several run at once.
+# The virtual player has 8 tests, so 8 files: ct test fails a file without a test.
 # tests/ct_head.lua does that, and limits the simulated time of each test.
 # At level 11 every case loads the client for 3 to 7 seconds, and ct test stops a file after 300. With 12 parts the longest takes about 170 on the CI runner (#150).
 PARTS ?= 12
 HEAD = grep -v '^--' tests/ct_head.lua | tr '\n' ' '
 test-ct: stage
 	@rm -rf build/ct; mkdir -p build/ct
-	@for f in tests/ct/test_*.lua; do n=$$(basename $$f .lua); parts=1; [ $$n != test_ui ] || parts=$(PARTS); \
+	@for f in tests/ct/test_*.lua; do n=$$(basename $$f .lua); parts=1; case $$n in test_ui) parts=$(PARTS);; test_player) parts=8;; esac; \
 		for i in $$(seq 1 $$parts); do { $(HEAD) | sed "s/PARTS/$$parts/g; s/PART/$$i/g"; echo; tail -n +2 $$f; } > build/ct/$$n"_"$$i.lua; done; done
 	@"$(CT)" test build/stage/AttuneEndgame --tests build/ct --client both $(if $(CTJOBS),-j $(CTJOBS))
 plan: stage
@@ -26,6 +27,11 @@ plan: stage
 # Draws every screen into build/screens/index.html for a visual check.
 screens: stage
 	@"$(CT)" test build/stage/AttuneEndgame --tests tests/render --client forever --render build/screens
+# The same for one file on one client: make screen FILE=test_guide CLIENT=era
+CLIENT ?= forever
+screen: stage
+	@rm -rf build/one; mkdir -p build/one; cp tests/render/$(FILE).lua build/one/
+	@"$(CT)" test build/stage/AttuneEndgame --tests build/one --client $(CLIENT) --render build/screens-$(CLIENT)
 # Plays whole routes on the chains of an installed Attune, read as text: make real ATTUNE=<folder>. Run it before every install.
 real:
 	@mkdir -p build; rm -f build/real.json; python3 -I tools/read_attune.py "$(ATTUNE)" build/real.lua > build/read.log

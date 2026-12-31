@@ -48,7 +48,7 @@ function C.Class(entry)
 end
 
 -- o: data, lang, faction, class, entries, zones = { [localized zone name] = uiMapID }, places, entrances = { [instance map] = point },
---    market = the place of an auction house, for crafted and bought items,
+--    market = the place of an auction house, for crafted and bought items, bank = the place of a bank, for quest items that were left there,
 --    shut = { [quest] = true } that this character is not offered, earn = { [faction id] = true } to earn on the route,
 --    quests = ns.Quests, handins = { [quest] = point } learned from the player's own hand-ins
 -- Returns goals = { { key, entry, steps = { id = step }, order = { step, ... } } } with every step placed.
@@ -107,6 +107,11 @@ function C.Read(o)
         if type(spot) == "string" then return inName[spot] and within(inName[spot]) end
         if type(spot) == "table" then return person(spot[1], spot[2], spot[3], spot[4], zone) end
     end
+    -- Our own spots first, so that nobody ends up at two places.
+    local ids = {}
+    for id in pairs(quests) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do for _, spot in ipairs({ quests[id].take or false, quests[id].give or false }) do if type(spot) == "table" then known(spot) end end end
     local function giver(quest, zone)
         local g = o.data.questGivers[quest]
         -- Attune's spot is on a map of its own. That map says more about the person than the zone of the quest does.
@@ -116,8 +121,9 @@ function C.Read(o)
     local function parts(step)
         local q, inside = quests[step.ref] or {}, byName[step.where]
         local from = giver(step.ref, step.where)
-        local take = type(q.take) == "string" and known(q.take)
-            or from and not from.unsure and from or known(q.take, step.where) or from or inside and within(inside)
+        local own = known(q.take, step.where)
+        -- Our own spot for a person wins: Attune's can be from an older map. It may name somebody else who gives the quest too.
+        local take = own and (own.instance or not from or from.unsure or from.name == own.name) and own or from or inside and within(inside)
         local give
         if type(q.give) == "number" then give = giver(q.give) else give = known(q.give, step.where) end
         -- The player's own hand-in wins where the data has none, or is clearly somewhere else.
@@ -129,7 +135,9 @@ function C.Read(o)
         end
         local work
         local out = ns.Needs[step.ref] and ns.Needs[step.ref].fetch -- known to be done outside, whatever Attune says
-        if inside and not out and (q.work ~= nil or not quests[step.ref]) then work = within(inside)
+        local own = type(q.work) == "string" and inName[q.work]
+        -- Two dungeons share a map: our own data says which half it is, whatever Attune says.
+        if inside and not out and (q.work ~= nil or not quests[step.ref]) then work = within(own and own.map == inside.map and own or inside)
         elseif type(q.work) == "string" then work = known(q.work)
         elseif type(q.work) == "table" then
             local at = T.ToWorld(q.work[1], q.work[2] / 100, q.work[3] / 100)
@@ -146,8 +154,8 @@ function C.Read(o)
     end
 
     local function place(step, giver)
-        local inside = byName[step.where]
-        if inside then return within(inside) end
+        local inside, room = byName[step.where], step.type == "Item" and inName[ns.Rooms[step.ref]]
+        if inside then return within(room or inside) end
         -- Attune names only the zone for these. The person who also gives a quest is one place, not two.
         local spot = (step.type == "Kill" or step.type == "Interact") and ns.Spots[step.ref]
         if spot then return person(spot[1], spot[2], spot[3], spot[4], step.where) end
@@ -311,7 +319,7 @@ function C.Read(o)
                 end
             end
         end
-        C.Provide(goal, quests, o.market)
+        C.Provide(goal, quests, o.market, o.bank)
         C.Pass(goal)
         -- A reputation the player wants to earn is a deed at a place, and no longer a gate: the quest for it first, then the rest.
         for i = 1, #goal.order do
@@ -379,7 +387,8 @@ end
 
 -- Puts the errands of a quest before the trip that needs them: its own work where Attune only has accept and hand in,
 -- and the items and gold that nothing on the way gives.
-function C.Provide(goal, quests, market)
+-- bank: what a quest handed out and the player has to use is taken from there first, see ns.Guide.
+function C.Provide(goal, quests, market, bank)
     local function also(step, id)
         step.also = step.also or {}
         for _, have in ipairs(step.also) do if have == id then return end end
@@ -484,6 +493,24 @@ function C.Provide(goal, quests, market)
             end
         end
         for _, id in ipairs(step.needs) do back(id) end
+    end
+    -- Everything between accept and hand in waits for the items to use. Such a step is only open while the item lies in the bank.
+    for i = 1, bank and #goal.order or 0 do
+        local last = goal.order[i]
+        local about = (last.type == "Turn In" or last.type == "Quest") and ns.Guide[last.ref]
+        for n, tool in ipairs(about and about.tools or {}) do
+            local id, seen = last.attune .. "-t" .. last.ref .. "~" .. n, {}
+            if not goal.steps[id] then
+                new(last, "", { id = id, type = "Item", ref = tool[1], makes = tool[2] ~= 0 and tool[2] or nil, hand = tool[3], tool = true, loose = true, place = bank, same = "Tool:" .. tool[1] .. ":" })
+            end
+            local function carry(step)
+                if not step or seen[step.id] or step.type == "Pick Up" or QUEST[step.type] and step.ref ~= last.ref then return end
+                seen[step.id] = true
+                for _, need in ipairs(step.needs) do carry(goal.steps[need]) end
+                if step.place and not step.goods then also(step, id) end
+            end
+            carry(last)
+        end
     end
 end
 
@@ -639,6 +666,7 @@ function C.Items(goal, done, on, out)
     for _, open in ipairs(goal.order) do
         if open.item then mark(open.item, false) end
         if open.type == "Item" and open.ref then mark(open.ref, false) end
+        if open.makes then mark(open.makes, false) end
         if want[open.id] and open.type ~= "Spacer" then
             local how = not open.shut and not (open.type == "End" and complete) and on(open) or "maybe"
             if open.item then mark(open.item, how) end
@@ -653,6 +681,7 @@ function C.Items(goal, done, on, out)
                         if s and not seen[id] and (not chosen or list ~= step.needs or done[id] or s.type == "Spacer" and met(goal, s, done)) then
                             seen[id] = true
                             if s.type == "Item" and s.ref then mark(s.ref, how) end
+                            if s.makes then mark(s.makes, how) end
                             if not QUEST[s.type] or s.ref == open.ref and QUEST[open.type] then back(s) end
                         end
                     end

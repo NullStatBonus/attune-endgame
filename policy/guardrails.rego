@@ -7,7 +7,7 @@ import rego.v1
 # G0: a missing or misshapen fact blocks, so that no rule passes on nothing.
 shape := {
 	"toc": "object", "lua_files": "array", "changelog_top": "string", "change": "object", "pins": "array",
-	"private": "array", "copied": "array", "game_calls": "object", "names": "array", "credits": "array", "quests": "object",
+	"private": "array", "copied": "array", "game_calls": "object", "names": "array", "credits": "array", "quests": "object", "guide": "object",
 	"settings": "object", "tests": "array", "planner": "object", "real": "string", "attune": "string",
 }
 
@@ -18,15 +18,12 @@ deny contains msg if {
 }
 
 deny contains msg if {
-	some path in [["quests", "rows"], ["planner", "cold", "stretch"], ["planner", "warm", "stretch"], ["planner", "warm", "total"], ["change", "files"], ["toc", "Vanilla", "files"], ["toc", "Camelot", "files"]]
+	some path in [["quests", "rows"], ["guide", "gaps"], ["guide", "crossed"], ["planner", "cold", "stretch"], ["planner", "warm", "stretch"], ["planner", "warm", "total"], ["change", "files"], ["toc", "Vanilla", "files"], ["toc", "Camelot", "files"]]
 	object.get(input, path, null) == null
 	msg := sprintf("G0: fact %s is missing. Fix tools/guard_facts.py.", [concat(".", path)])
 }
 
 # G1: places. The route once sent the player to accept a quest and knew nothing of the hand-in in another city (#11).
-# These quests have no known hand-in. Remove one from the list when its place is found. Do not add one to get a green run.
-no_hand_in := {"95790"}
-
 deny contains msg if {
 	some id in input.quests.wanted
 	not input.quests.rows[id]
@@ -36,18 +33,34 @@ deny contains msg if {
 deny contains msg if {
 	some id, row in input.quests.rows
 	object.get(row, "give", false) != true
-	not id in no_hand_in
 	msg := sprintf("G1: quest %s has no hand-in place. Find it, or the route ends in the wrong city.", [id])
-}
-
-deny contains msg if {
-	some id in no_hand_in
-	object.get(input.quests.rows, [id, "give"], false) == true
-	msg := sprintf("G1: quest %s has a hand-in place now. Remove it from no_hand_in.", [id])
 }
 
 deny contains "G1: Data/Quests.lua was edited by hand. Change tools/build_quests.py and run it." if {
 	object.get(input.quests, "untouched", false) != true
+}
+
+# G12: a step without words is no guide (#118). Every quest has a text, and every piece of work says what to do and where.
+deny contains msg if {
+	some gap in input.guide.gaps
+	msg := sprintf("G12: the guide has a gap: %s. Fill it in tools/guide.json, from a source.", [gap])
+}
+
+deny contains msg if {
+	some id in input.guide.crossed
+	msg := sprintf("G12: quest %s waits for a quest of the other faction. Correct AFTER in tools/build_quests.py.", [id])
+}
+
+# A point of a way without a position is only a sentence (#156). There may be fewer, never more: lower the number when you measure one.
+blind_limit := 23
+
+deny contains msg if {
+	object.get(input.guide, "blind", blind_limit + 1) > blind_limit
+	msg := sprintf("G12: more than %d points of the ways have no position. Measure them with /aeg way.", [blind_limit])
+}
+
+deny contains "G12: Data/Guide.lua is not what tools/guide.json says. Run tools/build_guide.py." if {
+	object.get(input.guide, "current", false) != true
 }
 
 # G2: planning must not freeze the game (#8). Instructions between two pauses, and for a whole plan with a kept network.
@@ -78,6 +91,23 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#116 the two halves of Blackrock Spire are two runs": "Lower and Upper Blackrock Spire are two runs, with something else between them",
+	"#116 the half is the one the route led to": "inside Blackrock Spire the half is the one the route led to, until the other one moves on",
+	"#118 a step says what to do, where and for what": "a step says whom, where, how and for which quest",
+	"#125 one line is one action, each with its own waypoint": "each action outside has its own waypoint",
+	"#153 changing zones is a step of its own": "a next step in another zone starts with going to that zone",
+	"#155 the way up starts at the ramp": "the way up to The Shapers Terrace starts at the ramp, also from below the door",
+	"#158 nothing inside before the door": "the way up to The Shapers Terrace starts at the ramp, also from below the door",
+	"#152 a quest that the game hides": "a quest that the game can hide says what to do",
+	"#125 the way to a hidden door is shown": "a door that is hard to find has its way shown point by point",
+	"#147 the first dungeon does not defend itself": "the dungeon that leads is compared fairly with the others",
+	"#147 complete means every quest that can be had": "Complete enters a dungeon only with every quest that can be had, and a goal put first does so too",
+	"#147 a second run is announced": "a dungeon says when and why the route comes back to it",
+	"#140 the macro follows the step": "the target macro follows the current step, and marks who it is about",
+	"#121 words for every quest, and nobody waits for the other faction": "the guide has words for every quest, and no quest waits for one of the other faction",
+	"#119 an item in the bank is fetched first": "an item to use is taken from the bank before the trip, and only while it lies there",
+	"#119 the tracker asks for the item in the bank": "an item in the bank is a step, and Mother Smolderweb is done with her poison",
+	"#120 the checklist names every item": "the checklist says what to bring, what to collect after accepting, and what the quests give",
 	"#103 zones are left by their crossings": "ways on foot lead through the crossings of the zones",
 	"#102 no ride over the mountains to the Burning Steppes": "nobody rides over the mountains from Stormwind to the Burning Steppes",
 	"#101 another flight is named while it lasts": "on another flight the tracker says where it goes, and what follows after landing",
@@ -130,6 +160,8 @@ lessons := {
 	"#74 nobody rides over mountains": "nobody rides over the mountains around Mount Hyjal and Winterspring",
 	"#73 the next dungeon saves a visit": "the next dungeon is the one that saves a visit",
 	"#73 a dungeon is finished before leaving": "nobody leaves a dungeon with something open there",
+	"#141 nobody walks past a quest giver": "nobody walks past the people of Light's Hope Chapel",
+	"#142 the order is a first guess": "a prepared order is followed, and whoever stands at an open stop does it first",
 	"#73 the player can choose another dungeon": "the Route tab names the next dungeon, and another can be chosen",
 	"#73 a choice does not lead out of a dungeon": "a chosen dungeon does not lead out of the one the player is in",
 	"#73 comparing survives new teleports": "a comparison survives a teleport that comes in between",
@@ -199,7 +231,7 @@ deny contains msg if {
 }
 
 # G4: plain Lua stays plain, so it can be tested without the game.
-plain := {"Travel.lua", "Chains.lua", "Route.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Walks.lua", "Data/Instances.lua"}
+plain := {"Travel.lua", "Chains.lua", "Route.lua", "Shorten.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Walks.lua", "Data/Instances.lua", "Data/Guide.lua"}
 
 deny contains msg if {
 	some path in plain

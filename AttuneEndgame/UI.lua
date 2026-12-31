@@ -20,7 +20,8 @@ local function amber(text) return "|cffffb347" .. text .. "|r" end
 local function green(text) return "|cff7fd48b" .. text .. "|r" end
 local function blue(text) return "|cff8fc4ee" .. text .. "|r" end
 local function link(text) return "|cff8fc7e8" .. text .. "|r" end
-local function dim(text) return "|cff808080" .. text .. "|r" end
+local function over(color, text) return color .. text:gsub("|r", "|r" .. color) .. "|r" end -- names inside keep their own color
+local function dim(text) return over("|cff808080", text) end
 -- LibThatThat dims its own text in a window. These lines are the addon's own.
 local own = setmetatable({}, { __mode = "k" })
 function U.Own(s)
@@ -61,6 +62,11 @@ function U.TrackerNote()
     local notes = {}
     if not U.demo then
         notes[1] = E.route and W.Full(E.route) or nil
+        local later = E.route and E.route.later
+        if later and later.name then
+            notes[#notes + 1] = later.room and L["%s can wait: your quest log needs the room for %s."]:format(later.name, later.room) or L["%s can wait: their quests now would make your route longer."]:format(later.name)
+        end
+        if E.detour then notes[#notes + 1] = L["Your waypoint leads to %s. Open the step details to go back to the route."]:format(E.detour.name) end
         if E.failed then notes[#notes + 1] = U.FlightNote() end -- an old route must never go unsaid
     end
     if #notes > 0 then return amber(table.concat(notes, "\n")) end
@@ -167,7 +173,7 @@ local function finish(rows, tab)
             if head and not row.expand then row.indent = row.indent or tab and 30 or 12 end
             if row.glyph then
                 row.title = ("|T%s:18:18|t  "):format(row.glyph) .. row.title
-                row.detail = row.detail and BLANK .. row.detail
+                row.detail = row.detail and BLANK .. row.detail:gsub("\n", "\n" .. BLANK)
             end
         end
         if row.separator or not (head and folds and folds[head.id]) then
@@ -246,7 +252,17 @@ function U.Tracker()
     h:SetMovable(true); h:EnableMouse(true); h:RegisterForDrag("LeftButton")
     h:SetScript("OnDragStart", function() if not profile().hud.locked or U.moving then h:StartMoving(); U.dragged = true end end)
     h:SetScript("OnDragStop", function() h:StopMovingOrSizing(); if not U.moving then keep() end end)
-    h:SetScript("OnMouseUp", function() if U.dragged then U.dragged = nil else U.Open("route") end end)
+    h:SetScript("OnMouseUp", function(_, button)
+        if U.dragged then U.dragged = nil elseif button == "RightButton" then U.Details() else U.Open("route") end
+    end)
+    h:SetScript("OnEnter", function(self)
+        if U.demo or U.moving then return end
+        local step, _, line = U.Current()
+        local tip = step and W.Tip(step, step.line and line, L["Click for the route, right-click for all details"])
+        if not tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetText(tip, 1, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    h:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
     h.name = label(h, "GameFontNormal", 1, 0.82, 0); h.name:SetPoint("TOPLEFT", 10, -8); h.name:SetText(L["Attune Endgame"])
     h.count = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     h.state = label(h, "GameFontHighlightSmall", 1, 1, 1)
@@ -257,7 +273,10 @@ function U.Tracker()
     h.title = label(h, "GameFontNormal", 1, 0.82, 0)
     h.where = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     h.whom = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
+    h.how = label(h, "GameFontHighlightSmall", 1, 1, 1)
     h.now = label(h, "GameFontHighlightLarge", 1, 1, 1)
+    h.tick = assert(l.NewControl(h, { kind = "button", title = L["Done"], tip = L["Go on to the next step"], width = 60, minWidth = 24, run = function() if U.ticking then E.Mark(U.ticking, true) end end }))
+    h.back = label(h, "GameFontHighlightSmall", 1, 1, 1)
     h.after = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     -- The current step stands on a gold band, between the one just done and the one after it.
     h.band = h:CreateTexture(nil, "ARTWORK"); h.band:SetColorTexture(1, 0.82, 0, 0.16)
@@ -291,9 +310,9 @@ function U.Tracker()
 end
 
 -- Windows come back where the player left them, with their size. Saved when moved, closed, and at logout or /reload.
-U.SIZE = { route = { 620, 600 }, settings = { 940, 620 }, intro = { 660, 576 } } -- what they start with
+U.SIZE = { detail = { 380, 460 }, route = { 620, 600 }, settings = { 940, 620 }, intro = { 660, 576 } } -- what they start with
 U.EDGE = 32 -- what stays free of the screen, as LibThatThat does for a new window
-local function views() return { route = U.window, settings = ns.window, intro = ns.Intro.window } end
+local function views() return { route = U.window, settings = ns.window, intro = ns.Intro.window, detail = U.detail } end
 -- The size that the player gave a window, or the one it starts with.
 local function chosenSize(id)
     local saved = profile().windows[id]
@@ -325,7 +344,7 @@ function U.Settle(id, view)
     local f = view.frame
     if not U.kept[id] then
         U.kept[id] = { f:GetResizeBounds() } -- the smallest size it was made with
-        f:HookScript("OnHide", function() store(id, view) end)
+        if id ~= "detail" then f:HookScript("OnHide", function() store(id, view) end) end -- this one only stays where the player dragged it
         f:HookScript("OnDragStop", function() store(id, view) end)
         hooksecurefunc(f, "StartSizing", function() U.kept[id].pulled = true end)
         hooksecurefunc(f, "StopMovingOrSizing", function() if U.kept[id].pulled then store(id, view) end end)
@@ -431,13 +450,17 @@ end
 local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
 -- What the tracker says about the current stop. The way there ends at the stop. Once there, its tasks take the place of the way.
 local function trail(route, stop, next, goal)
-    local lines, _, at, walk = W.Lines(stop, true)
+    local lines, _, at, walk, of = W.Lines(stop, true)
     local now, inside = lines[at], stop.place.instance
     local here, own = at > walk, goal == nil or goal.entry == inside or inside ~= nil and goal.entry == inside.of
     local last = here and #lines or walk
-    local more, title, quest = last - at - 1, W.Title(stop, true)
-    local o = { now = now, coming = at < last and lines[at + 1] or nil, title = not here and title or nil }
-    if at > 1 then o.was = at == 2 and L["1 step done"] or L["%d steps done"]:format(at - 1) end
+    local title, quest = W.Title(stop, true)
+    local more, did, coming = -1, at - 1, nil
+    for j = at + 1, last do
+        if of[j] and of[j].finished then did = did + 1 else more = more + 1; coming = coming or lines[j] end
+    end
+    local o = { now = now, coming = coming, title = not here and title or nil }
+    if did > 0 then o.was = did == 1 and L["1 step done"] or L["%d steps done"]:format(did) end
     if more > 0 then o.rest = more == 1 and L["1 more step"] or L["%d more steps"]:format(more) end
     if not here then
         o.where = L["%s · %s away"]:format(W.Where(stop), W.Time(stop.travel))
@@ -446,6 +469,19 @@ local function trail(route, stop, next, goal)
     else -- the dungeon is only named when it is not the goal at the top
         o.where = not own and W.Run(stop) and L["%s · %s"]:format(stop.place.name, W.Run(stop)) or not own and stop.place.name or W.Run(stop)
     end
+    -- Where inside the zone or dungeon, and the quest it is for.
+    local step = here and of[at]
+    if step then
+        local spot = inside and W.Spot(step) -- outside the waypoint shows it
+        if spot then o.where = o.where and L["%s · %s"]:format(o.where, spot) or spot end
+        if not inside and W.About(step).at then o.where = W.At(step) end
+        o.whom = not step.goods and not step.tool and W.Whose(step) or nil
+        if not o.whom and not inside and ns.Chains.QUEST[step.type] and W.Name(stop) then o.whom = L["Talk to %s"]:format(W.Tint("{" .. W.Name(stop) .. "}")) end
+        o.how = W.How(step)
+        o.close = spot or o.whom ~= nil or o.how ~= nil -- said right below the step
+        o.tick = not U.demo and step.part and (step.loose or step.nth < step.parts) and step or nil
+    end
+    if not here and of[at] and of[at].way and not U.demo then o.tick = of[at] end
     -- "Buy 2 of it" would not say that it can be crafted too.
     if here and now and #stop.steps == 1 and stop.steps[1].goods == "craft" then o.now = title end
     -- On a flight of the player's own choice the way starts where it lands. A plan from another place says nothing about it.
@@ -457,7 +493,7 @@ local function trail(route, stop, next, goal)
     end
     -- The goal at the top is not named again.
     local name = goal and W.Goal(goal.entry)
-    if quest then o.whom = L["For %s"]:format(quest) end
+    if quest and not o.whom then o.whom = L["For %s"]:format(quest) end
     if W.Goals(stop) ~= name and W.For(stop) then o.whom = (o.whom and o.whom .. "\n" or "") .. W.For(stop) end
     if next and name and next.place.instance and next.place.name == name then o.after = next.place.instance.kind == "raid" and L["Then: enter the raid"] or L["Then: enter the dungeon"]
     elseif next then
@@ -468,6 +504,7 @@ local function trail(route, stop, next, goal)
         local text, yes = W.Ready(route, stop)
         o.ready = text and (yes and green(L["Ready to enter"]) or amber(text)) -- how many are in the log is said above
         o.own = own
+        o.back = W.Return(route, stop)
     end
     return o
 end
@@ -503,10 +540,11 @@ function U.DrawTracker()
     local goal, p, first = U.Ahead()
     if waiting then goal = nil end
     if stop and not waiting then o = trail(route, stop, next, goal) end
-    for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.after, h.note }) do s:Hide() end
+    for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.back, h.after, h.note }) do s:Hide() end
     for _, s in ipairs(h.dots) do s:Hide() end
     for _, s in ipairs(h.links) do s:Hide() end
     h.clear.frame:SetShown(goal ~= nil and first)
+    h.how:Hide(); h.tick.frame:Hide(); U.ticking = o and o.tick
     h.close:SetShown(not U.moving)
 
     -- At the top: the goal in its color, how far it is, and what it still needs.
@@ -522,7 +560,7 @@ function U.DrawTracker()
         h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -116, -4)
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p); h.bar:Show()
         y = y - 11
-        put(h.count, gold(L["%d of %d done"]:format(p.done, p.all)) .. (p.log > 0 and " · " .. blue(L["%d in your log"]:format(p.log)) or ""), 10)
+        put(h.count, gold(L["%d of %d quests done"]:format(p.done, p.all)) .. (p.log > 0 and " · " .. blue(L["%d in log"]:format(p.log)) or ""), 10)
     end
     if o then
         -- Always here: ready or not on the left, whether to bring others on the right. Below each other when they are too long.
@@ -562,15 +600,18 @@ function U.DrawTracker()
             put(h.now, o.now, 30, 0)
             h.band:ClearAllPoints(); h.band:SetPoint("TOPLEFT", 24, top + 5); h.band:SetSize(270, top - y + 10); h.band:Show()
             y = y - 11
+            if o.close then put(h.where, o.where, 30); put(h.how, o.how, 30); put(h.whom, o.whom, 30, 7) end
+            if o.tick then h.tick.frame:ClearAllPoints(); h.tick.frame:SetPoint("TOPLEFT", 30, y); h.tick.frame:Show(); y = y - 34 end
         end
         if o.coming then dot("later", h.next); put(h.next, o.coming, 30, 5) end
         if o.rest then dot("later", h.rest); put(h.rest, o.rest, 30, 5) end
         if o.title then dot("stop", h.title); put(h.title, o.title, 30) end
         local inset = o.title and 30 or 10
-        put(h.where, o.where, inset)
+        if not o.close then put(h.where, o.where, inset) end
         if not o.own then put(h.ready, o.ready, inset) end
-        put(h.whom, o.whom, inset)
+        if not o.close then put(h.whom, o.whom, inset) end
         y = y - 3
+        put(h.back, o.back and blue(o.back), 10)
         put(h.after, o.after, 10)
     else
         put(h.title, title, 10, 5); put(h.where, title and where, 10, 5)
@@ -581,7 +622,7 @@ function U.DrawTracker()
     for _, b in ipairs(h.placing) do b.frame:SetShown(U.moving == true) end
     h:SetHeight((waiting and 110 or -y + 6) + (U.moving and 32 or 0))
     U.Look()
-    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.how, h.ready, h.whom, h.back, h.after, h.note }) do s:SetAlpha(t.text / 100) end
     for _, list in ipairs({ { h.bar, h.divider }, h.dots, h.links }) do for _, s in ipairs(list) do s:SetAlpha(t.icon / 100) end end
     if not U.dragged then place() end
     h:Show()
@@ -618,7 +659,7 @@ local function nextDungeon()
     local inside = ns.Adapter.instance()
     if inside then
         local e = stop.place.instance
-        if e and e.map == inside and not (e.of and E.Wing() and E.Wing() ~= e) then
+        if e and e.map == inside and not (E.Wing() and E.Wing() ~= e) then
             -- Nobody saw the door: only the dungeon is known, not the wing.
             return L["Dungeon now"], L["%s. The next one is chosen when you leave."]:format(e.of and not E.Wing() and W.Goal(e.of) or stop.place.name)
         end
@@ -703,11 +744,15 @@ local function routeRows()
             trailing = (i == 1 and L["%s away"] or L["then %s travel"]):format(W.Time(stop.travel)),
             expand = { title = L["Show the steps"], expanded = open == i } }
         if open == i then
-            local lines, for_, at = W.Lines(stop)
+            local lines, for_, at, _, of = W.Lines(stop)
             for j, line in ipairs(lines) do
                 local text = ("%d.%d  %s"):format(i, j, line)
-                if i == 1 and not U.demo then text = j < at and TICK .. dim(text) or j == at and gold(text) or text end
-                rows[#rows + 1] = { id = ("s%d.%d"):format(i, j), title = text, detail = for_[j], indent = 22 }
+                local step = of[j]
+                if i == 1 and not U.demo then text = (j < at or step and step.finished) and TICK .. dim(text) or j == at and gold(text) or text end
+                local detail = of[j] and W.Detail(of[j])
+                detail = detail and dim(detail)
+                rows[#rows + 1] = { id = ("s%d.%d"):format(i, j), title = text, trailing = step and not U.demo and i == 1 and j == at and link(L["Details"]) or nil, detail = detail and for_[j] and L["%s · %s"]:format(detail, for_[j]) or detail or for_[j], indent = 22,
+                    tip = of[j] and W.Tip(of[j], line, not U.demo and L["Click for all details"] or nil) or nil }
             end
             for _, s in ipairs(U.demo and {} or stop.steps) do
                 if s.type == "Earn" then rows[#rows + 1] = { id = "unearn:" .. s.where, title = dim(L["You added this stop"]), trailing = link(L["Take it off my route"]), indent = 22 } end
@@ -812,7 +857,12 @@ local function sheetRows()
             local have = W.Have(n)
             if have and n.step.goods then have = (A.inBags(n.step.ref) or 0) >= n.step.count end
             local row = { id = id .. i, glyph = U.Glyph(n.step), title = W.Step(n.step), detail = n.step.place and W.Place(n.step) or n.step.where,
+                tip = W.Tip(n.step, W.Step(n.step)),
                 trailing = have and L["Done"] or n.stop and L["stop %d"]:format(n.stop) or chosen.number and amber(L["Not on the route"]) or absent(chosen) }
+            if n.step.kit then
+                row.title, row.detail, row.tip = W.Carry(n), W.Source(n) and dim(W.Source(n)), W.Tip(n.step, W.Carry(n))
+                row.trailing = have and L["Done"] or n.bank > 0 and amber(L["In your bank"]) or not n.soft and amber(L["Missing"]) or nil
+            elseif n.from then row.detail = dim(W.Source(n)) end
             if have then got[#got + 1] = row
             else
                 if not headed then headed = true; head(id, title) end
@@ -837,8 +887,16 @@ local function sheetRows()
     need("l", after, L["Starts after this run: go there first, or come back later"])
     need("n", never, L["Not on your route: this run goes without it"])
     need("b", sheet.bring, L["Bring"])
+    need("d", sheet.later, L["Collect after you accept the quest"])
+    need("g", sheet.given, L["The quests give you"])
     if #sheet.run > 0 then head("h2", L["Inside"]) end
-    for i, s in ipairs(sheet.run) do rows[#rows + 1] = { id = "r" .. i, glyph = U.Glyph(s), title = W.Step(s) } end
+    local single = {}
+    for _, s in ipairs(sheet.run) do for _, p in ipairs(W.Parts(s)) do single[#single + 1] = p end end
+    for i, s in ipairs(single) do
+        local title, hint = W.Do(s), W.Hint(s)
+        if hint then title = L["%s. %s"]:format(title, hint) end
+        rows[#rows + 1] = { id = "r" .. i, glyph = U.Glyph(s), title = title, detail = W.Detail(s) and dim(W.Detail(s)), tip = W.Tip(s, title), trailing = s.finished and L["Done"] or nil }
+    end
     local want, heard, others = ns.Party.Count((chosen.place.instance.of or chosen.place.instance).key)
     if others > 0 and profile().party then
         head("h3", L["Your party"])
@@ -913,7 +971,7 @@ local function doneRows()
     for _, goal in ipairs(E.goals) do
         local all, list, seen = 0, {}, {}
         for _, s in ipairs(goal.order) do
-            if s.type ~= "Spacer" and s.type ~= "End" and s.type ~= "Level" and not seen[s.same] then
+            if s.type ~= "Spacer" and s.type ~= "End" and s.type ~= "Level" and not s.tool and not seen[s.same] then
                 seen[s.same] = true; all = all + 1
                 if E.done[s.id] then
                     list[#list + 1] = s
@@ -1083,6 +1141,15 @@ local function pick(id)
     id = tostring(id)
     if id:match("^back:") then U.snoozed = nil; E.Wake(id:sub(6)); return end
     if id:match("^next:") then U.choices, U.open = nil, nil; E.Lead(id:sub(6)); U.window.Refresh(); return end
+    -- A step: its details, with the button that marks it as done.
+    local at, line = id:match("^s(%d+)%.(%d+)$")
+    if at then
+        local stop = not U.demo and U.Route() and U.Route().stops[tonumber(at)]
+        local step = stop and select(5, W.Lines(stop))[tonumber(line)]
+        if step then U.Details(step, stop) elseif stop == U.Route().stops[1] then U.Details() end
+        U.window.Refresh()
+        return
+    end
     local what, faction = id:match("^(%a+):(%d+)$")
     if what == "helps" then U.helps = U.helps ~= faction and faction or nil; U.window.Refresh(); return end
     if what == "earn" or what == "unearn" then U.helps, U.open = nil, nil; E.Earn(tonumber(faction), what == "earn"); return end
@@ -1114,6 +1181,7 @@ function U.Order(id)
     ns.Settings.Set("order", id)
 end
 
+local STATS = L["%d of %d quests done · %d in log"]
 local KIND = { key = L["Key"], dungeon = L["Dungeon"], raid = L["Attunement"], extra = L["Optional"] }
 local COLUMNS = { { id = "goal", title = L["Goal"], weight = 3, sortable = true }, { id = "quests", title = L["Quests"], weight = 3.6, sortable = true },
     { id = "left", title = L["Travel left"], weight = 1.8, sortable = true }, { id = "status", title = L["Status"], weight = 2.9, sortable = true } }
@@ -1125,7 +1193,7 @@ function U.GoalRows()
         local p = W.Progress(goal, route)
         local head, more, kind
         if dead then head, kind = dead, "wait" else head, more, kind = W.Status(goal, route, p) end
-        local count = L["%d done · %d in log · %d in all"]:format(p.done, p.log, p.all)
+        local count = STATS:format(p.done, p.all, p.log)
         local time, stops = W.Left(p)
         local off = dead or p.stops == 0 and kind == "wait"
         rows[#rows + 1] = { id = goal.key, p = p, name = W.Goal(e), what = KIND[e.kind], count = count, head = TINT[kind](head), more = more,
@@ -1246,7 +1314,7 @@ local function newCard(body)
     local card, surface = l.NewPanel(body, dress.rgb, dress.style)
     local function control(o) return assert(l.NewControl(card, o)) end
     U.card, U.cardSurface = card, surface
-    U.pick = control { kind = "button", title = L["Shortest route"], width = 200, minWidth = 60, indicator = true, align = "left", emphasis = "quiet",
+    U.pick = control { kind = "button", title = L["Fastest route"], width = 200, minWidth = 60, indicator = true, align = "left", emphasis = "quiet",
         disabled = function() if U.demo or U.Message() and (U.tab ~= "sheet" or E.problem or not E.route) then return L["There is no route yet."] end end,
         run = function() if U.tab == "sheet" then openRuns() else U.picking = true; U.window.Refresh() end end }
     U.head = label(card, "GameFontNormal", 1, 0.82, 0)
@@ -1263,7 +1331,7 @@ local function newCard(body)
     U.back = control { kind = "button", title = L["Back"], width = 64, minWidth = 50, run = function() U.picking = nil; U.window.Refresh() end }
     U.orders = assert(l.NewChoiceCards(body, W.ORDERS, U.Ordered, U.Order, false, { action = true }))
     U.orGoal = label(body, "GameFontNormalSmall", 0.85, 0.7, 0.35)
-    U.orGoal:SetText(L["Or one goal before all others"])
+    U.orGoal:SetText(L["Or target one goal: a dungeon is entered with all its quests"])
     U.kindBar = control { kind = "segments", choices = { { id = "all", title = L["All"] }, { id = "raid", title = L["Attunements"] }, { id = "key", title = L["Keys"] },
         { id = "dungeon", title = L["Dungeons"] }, { id = "extra", title = L["Optional"] } }, get = function() return U.kind end, set = function(id) U.kind = id; U.window.Refresh() end }
     U.search = control { kind = "search", width = 200, tip = L["Search completed steps"], get = function() return U.query or "" end, set = function(text) U.query = text; U.window.Refresh() end }
@@ -1278,7 +1346,6 @@ local function newCard(body)
     U.Look()
 end
 
-local STATS = L["%d done · %d in your log · %d in all"]
 -- What the card says on this screen: title, true when the title is a button, the line below, and the counts for the bar.
 local function cardText(screen)
     local problem, more = U.Message()
@@ -1317,7 +1384,7 @@ local function cardText(screen)
     local name = goal and L["%s first"]:format(W.Goal(goal.entry)) or W.Order()
     if problem then return name, true, problem end
     local route, lines = U.Route(), {}
-    if goal then lines[1] = STATS:format(p.done, p.log, p.all) .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") end
+    if goal then lines[1] = STATS:format(p.done, p.all, p.log) .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") end
     if E.budget and not U.demo then
         local fit = 0
         for _, s in ipairs(route.stops) do if s.beyond then break end; fit = fit + 1 end
@@ -1525,6 +1592,139 @@ function U.Rescaled()
     if not U.ready then return end
     U.SettleAll(); U.DrawTracker()
 end
+-- The details of one step ---------------------------------------------------------------------------------
+
+-- The step the tracker is at, and its stop.
+function U.Current()
+    local stop = not U.Message() and U.Route() and U.Route().stops[1]
+    if not stop then return end
+    local lines, _, at = W.Lines(stop)
+    return U.Record(stop, at), stop, lines[at]
+end
+-- What a line of a stop is about: its step, or a record of the walk or ride it names, with what follows it.
+function U.Record(stop, line)
+    local lines, _, _, _, of = W.Lines(stop)
+    local step = of[line]
+    if step and not step.way or not lines[line] then return step end
+    local after = {}
+    for j = line, math.min(#lines, line + 5) do after[#after + 1] = lines[j] end
+    return { ride = not step or nil, way = step and step.way, leg = step and step.leg, type = "Way", finished = step and step.finished, to = W.Where(stop), place = stop.place, after = after, line = lines[line] }
+end
+-- Whether the player may say that a step is done, or not done after all.
+local function markable(step, stop) return E.route and stop == E.route.stops[1] and (step.way ~= nil or step.part ~= nil and (step.finished or step.loose or step.nth < step.parts)) end
+-- The same step in the route of now. Without a choice, or when it is gone, the current one.
+local function about()
+    local want = U.about
+    local nth = 0 -- one dungeon can be on the route twice
+    for _, stop in ipairs(want and want.name and U.Route() and U.Route().stops or {}) do
+        if stop.key == want.stop then
+            nth = nth + 1
+            for i, s in pairs((select(5, W.Lines(stop)))) do
+                if s.way and nth == want.nth and "way" .. s.leg .. "." .. s.way == want.name then return U.Record(stop, i), stop end
+                if not s.way and s.id .. ":" .. (s.nth or 0) == want.name then return s, stop end
+            end
+        end
+    end
+    U.about = {}
+    return U.Current()
+end
+local function drawDetails(body, width)
+    local v = U.parts
+    if not v then
+        local l = lib(17, "NewControl")
+        v = { lines = {}, links = {} }
+        U.parts = v
+        v.tick = assert(l.NewControl(body, { kind = "button", title = L["Done"], width = 90, run = function() if v.step then E.Mark(v.step, true); U.RefreshDetails() end end }))
+        v.route = assert(l.NewControl(body, { kind = "button", title = L["Back to the route"], width = 150, run = function() E.Detour(); U.RefreshDetails() end }))
+        v.back = assert(l.NewControl(body, { kind = "button", title = L["Not done"], width = 90, run = function() if v.step then E.Mark(v.step, false); U.RefreshDetails() end end }))
+    end
+    local step, stop = about()
+    local n, y = 0, 0
+    v.step = step
+    local function put(font, text, inset, gap)
+        n = n + 1
+        local s = v.lines[n] or label(body, font, 1, 1, 1)
+        v.lines[n] = s
+        s:SetFontObject(font); s:SetTextColor(1, 1, 1); s:ClearAllPoints(); s:SetPoint("TOPLEFT", inset or 0, -y); s:SetWidth(width - (inset or 0) - 8); s:SetText(text); s:Show()
+        y = y + s:GetStringHeight() + (gap or 4)
+    end
+    -- A place: a click points the waypoint there, and a second one back to the route.
+    local links = 0
+    local function place(text, to, gap)
+        if not to then return put("GameFontHighlight", text, 0, gap) end
+        put("GameFontHighlight", E.Heads(to) and L["%s (your waypoint)"]:format(W.Tone("link", text)) or W.Tone("link", text), 0, gap)
+        links = links + 1
+        local b = v.links[links]
+        if not b then
+            b = CreateFrame("Button", nil, body)
+            b:SetScript("OnClick", function(self) E.Detour(self.to); U.RefreshDetails() end)
+            b:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(E.Heads(self.to) and L["Click to point the waypoint to your route again"] or L["Click to point the waypoint here"], 1, 1, 1, 1, true); GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+            v.links[links] = b
+        end
+        b.to = to; b:ClearAllPoints(); b:SetAllPoints(v.lines[n]); b:Show()
+    end
+    local function part(title) y = y + 8; put("GameFontNormalSmall", gold(title), 0, 5) end
+    v.tick.frame:Hide(); v.back.frame:Hide(); v.route.frame:Hide()
+    if E.detour then
+        put("GameFontHighlight", amber(L["Your waypoint leads to %s."]:format(E.detour.name)), 0, 4)
+        v.route.Refresh(150); v.route.frame:ClearAllPoints(); v.route.frame:SetPoint("TOPLEFT", 0, -y); v.route.frame:Show(); y = y + 38
+    end
+    if not step then put("GameFontHighlight", L["Your route has no open step."])
+    else
+        local d = W.Details(step, step.line)
+        put("GameFontHighlightLarge", d.done and W.TICK .. dim(d.title) or d.title, 0, 6)
+        for i, text in ipairs(d.where) do local to = i == 1 and d.at or nil; place(to and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or text, to) end
+        if d.how then part(L["How"]); put("GameFontHighlight", d.how) end
+        if d.have[1] then part(L["Have with you"]); for _, h in ipairs(d.have) do put("GameFontHighlight", W.HaveLine(h)) end end
+        if d.actions[2] then
+            part(step.line and L["From here"] or L["All steps here"])
+            for i, a in ipairs(d.actions) do put("GameFontHighlight", a.done and W.TICK .. dim(a.text) or a.now and gold(L["%d. %s"]:format(i, a.text)) or L["%d. %s"]:format(i, a.text)) end
+        end
+        if d.proof then part(L["What completes it"]); put("GameFontHighlight", d.seen and d.proof or amber(d.proof)) end
+        if markable(step, stop) then
+            local b = step.finished and v.back or v.tick
+            y = y + 2; b.Refresh(90); b.frame:ClearAllPoints(); b.frame:SetPoint("TOPLEFT", 0, -y); b.frame:Show(); y = y + 34
+        end
+        local back, names = W.Return(U.Route(), stop)
+        if back then part(L["Another run"]); put("GameFontHighlight", back); if names then put("GameFontHighlight", L["For: %s"]:format(names)) end end
+        for _, q in ipairs(d.quests) do
+            part(L["Quest: %s"]:format(q.name))
+            if q.back then place(L["Hand in to: %s"]:format(q.back), q.at, 6) end
+            if q.story then put("GameFontHighlight", q.story) end
+        end
+    end
+    for i = n + 1, #v.lines do v.lines[i]:Hide() end
+    for i = links + 1, #v.links do v.links[i]:Hide() end
+    return y + 8
+end
+function U.RefreshDetails() if U.detail and U.detail.frame:IsShown() then U.detail.Refresh() end end
+-- step, stop: nil for the current step. The window then goes along with the tracker.
+function U.Details(step, stop)
+    if not U.detail then
+        local l = lib(17, "NewWindow", "NewControl")
+        if not l then return end
+        U.detail = assert(l.NewWindow(ns.Glyphs(ns.Dress { title = L["Step details"], width = U.SIZE.detail[1], height = U.SIZE.detail[2], render = drawDetails })))
+        U.Scale("detail", U.detail); U.Settle("detail", U.detail)
+    end
+    -- Beside the route window or the tracker, never on top of it, until the player moves it.
+    local f, beside = U.detail.frame, U.window and U.window.frame:IsShown() and U.window.frame or U.hud
+    if not profile().windows.detail and beside and beside:GetLeft() then
+        local ratio = beside:GetEffectiveScale() / f:GetEffectiveScale()
+        local left = beside:GetLeft() * ratio >= f:GetWidth() + 16
+        local x = left and beside:GetLeft() * ratio - f:GetWidth() - 8 or beside:GetRight() * ratio + 8
+        local top = math.max(beside:GetTop() * ratio, f:GetHeight() + 16)
+        f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, top)
+    end
+    local nth = 0
+    for _, s in ipairs(step and U.Route().stops or {}) do if s.key == stop.key then nth = nth + 1 end; if s == stop then break end end
+    U.about = step and { stop = stop.key, nth = nth, name = step.way and "way" .. step.leg .. "." .. step.way or step.id .. ":" .. (step.nth or 0) } or {}
+    U.detail.Open(); U.detail.Refresh(); U.Look()
+end
+
 function U.Toggle()
     if U.window and U.window.frame:IsShown() then U.window.Close() else U.Open() end
 end
@@ -1534,6 +1734,7 @@ function U.Refresh()
     U.DrawTracker()
     U.Look() -- also when the tracker is hidden
     if U.window and U.window.frame:IsShown() then U.window.Refresh() end
+    U.RefreshDetails()
     U.CoverWindow()
     ns.Intro.Refresh()
     if ns.window and ns.window.frame:IsShown() and ns.Settings.Status() ~= U.status then U.status = ns.Settings.Status(); ns.window.Refresh() end

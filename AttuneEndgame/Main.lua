@@ -54,12 +54,13 @@ function ns.ReportText()
     return table.concat(out, "\n")
 end
 
-function ns.Report()
+local function copy(kind, title, text)
     local lib, why = ns.LTTProvider(17, "NewCopyWindow")
     if not lib then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
     ns.copy = ns.copy or assert(lib.NewCopyWindow(nil, ns.Glyphs(ns.Dress { native = true, selectTitle = L["Select all"] })))
-    ns.copy.Show("diagnostics", L["Attune Endgame debug report"], ns.ReportText(), L["Press Ctrl+A to select everything, then Ctrl+C to copy."])
+    ns.copy.Show(kind, title, text, L["Press Ctrl+A to select everything, then Ctrl+C to copy."])
 end
+function ns.Report() copy("diagnostics", L["Attune Endgame debug report"], ns.ReportText()) end
 
 local function ask(title, summary, button, run)
     local lib = ns.LTTProvider(18, "NewConfirmation")
@@ -128,6 +129,29 @@ local run = {
         if #lines == 0 then ns.Say(L["No times measured yet. The addon learns them from your dungeon runs and rides."]) end
         for _, line in ipairs(lines) do ns.Say(line) end
     end,
+    macro = function() ns.Target.Create() end,
+    -- Points of a way, measured by walking it: tools/guide.json takes them as they are. rest: small letters, note: as typed.
+    way = function(rest, note)
+        local list = ns.db.global.way or {}
+        if rest == "" then
+            if not list[1] then ns.Say(L["No points saved yet. Stand at a place and type /aeg way with a few words about it."]); return end
+            local out = {}
+            for i, p in ipairs(list) do out[i] = ('[%d, %.1f, %.1f, "%s"]'):format(p[1], p[2], p[3], (p[4]:gsub('["\\]', "'"))) end
+            copy("way", L["Points of a way"], table.concat(out, ",\n"))
+        elseif rest == "undo" then
+            local last = table.remove(list)
+            ns.Say(last and L["Removed: %s"]:format(last[4]) or L["No points saved yet. Stand at a place and type /aeg way with a few words about it."])
+        elseif rest == "clear" then
+            ask(L["Remove all points?"], L["This removes the points you saved with /aeg way."], L["Remove all"], function() ns.db.global.way = nil; ns.Say(L["All points removed."]) end)
+        else
+            local at, map = ns.Adapter.position()
+            local x, y
+            if at then map, x, y = ns.Travel.ToMap(at, map) end
+            list[#list + 1] = { x and map or 0, x and x * 100 or 0, x and y * 100 or 0, note }
+            ns.db.global.way = list
+            ns.Say(x and L["Point %d saved: %s (%.1f, %.1f)"]:format(#list, ns.Adapter.mapName(map) or "?", x * 100, y * 100) or L["Point %d saved without a position: the game gives none here."]:format(#list))
+        end
+    end,
     demo = function() ns.UI.Demo() end,
     debug = function(rest)
         if rest ~= "on" and rest ~= "off" then ns.Say("/aeg debug on, /aeg debug off"); return end
@@ -145,8 +169,9 @@ local run = {
 }
 
 local function command(msg)
-    local word, rest = tostring(msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
-    if run[word] then run[word](rest) else ns.Say(L["Unknown command. Type /aeg help."]) end
+    local word, rest = tostring(msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+    word = word:lower()
+    if run[word] then run[word](rest:lower(), rest) else ns.Say(L["Unknown command. Type /aeg help."]) end
 end
 
 -- Everything here is for level 50 and up. Below that nothing starts, and one event waits for the level.

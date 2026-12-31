@@ -13,6 +13,7 @@ R.SLACK = 150 -- seconds more for the stop the player is already on the way to
 R.FULL = 7200 -- the price of a stop that puts more quests in the log than it holds
 R.VISIT = 1800 -- only talking to someone inside a dungeon is no full run
 R.STOPS, R.WINDOW, R.STICKY = 60, 9, 300
+R.SPARE = 5 -- with fewer free places in the quest log, quests outside do not hold up a dungeon: collecting them all would cost more runs
 -- STICKY: seconds the route may be longer to keep the order the player saw, at most a tenth of the route for the current stop.
 -- KEEP: the same for keeping the whole order.
 -- HERE: seconds within which the player is at a stop. NEAR: a current stop this close is not left for another.
@@ -22,9 +23,25 @@ R.HERE, R.NEAR, R.KEEP, R.AT = 10, 60, 900, 3
 -- a place in the order is worth PACE seconds, and one second from a share of LATE on.
 R.HOLES, R.LEAD, R.LATE, R.PACE = 30, 0.55, 0.65, 5
 R.ROOM, R.RUN = 2, 3600 -- a full quest log is cleared until this many places are free; the price of a dungeon run on the way there
+R.WHOLE = 1000 -- a prepared route is planned to its end, or nobody can say what it costs. The windows get the first STOPS of it.
 R.SAVE = 60 -- seconds a later stop of a prepared order has to save to come before others
-R.FREE = 8 -- free places in the quest log from which on a quest at hand is always taken
+R.FREE = 8 -- free places in the quest log from which on a quest at hand is taken when its turn is near
 local Chains = ns.Chains
+
+-- Two dungeons behind one door, by stop key: { ["in:lbrs"] = "in:ubrs", ["in:ubrs"] = "in:lbrs" }. Each is a run of its own.
+-- Going from one to the other costs no travel, so without a rule the planner would always do them in one go (#116).
+local twins
+function R.Twins()
+    if twins then return twins end
+    local maps = {}
+    twins = {}
+    for _, e in ipairs(ns.Instances) do
+        local other = e.map and maps[e.map]
+        if other then twins["in:" .. other], twins["in:" .. e.key] = "in:" .. e.key, "in:" .. other end
+        if e.map then maps[e.map] = e.key end
+    end
+    return twins
+end
 
 -- What each goal has open, kept with the done table it was worked out for.
 local seen = setmetatable({}, { __mode = "k" })
@@ -93,6 +110,12 @@ function R.Build(o)
     local pause = o.pause or function() end
     local skip = o.skip or {}
     o.travel.Slice(pause)
+    local twins = R.Twins()
+    -- Whether a stop is the other half of the run right before it. last: a stop, or nil for the start.
+    local function apart(key, last)
+        local half = last and last.key or not last and (o.inside and o.wing or not o.inside and o.half) or nil
+        return half ~= nil and twins[key] == half
+    end
 
     -- Which dungeons a step leads into, without going through another dungeon first. Kept with the goal.
     local feeds = {}
@@ -121,6 +144,12 @@ function R.Build(o)
     local function leads(stop, key)
         for _, id in ipairs(stop.ids) do if feeds[id] and feeds[id][key] then return true end end
     end
+    -- The dungeons that are entered with every quest that can be had: all of them, or those of the goal the player put first.
+    local target
+    local aims = {} -- the stops of the goal put first
+    for _, goal in ipairs(o.goals) do if o.pin and goal.key == o.pin then target = goal.entry end end
+    local function whole(p) return p.instance and (o.complete or target ~= nil and (p.instance == target or p.instance.of == target)) or false end
+    for _, goal in ipairs(target and o.goals or {}) do for _, s in ipairs(goal.order) do if s.place and whole(s.place) and (s.place.instance == target or s.place.instance.of == target) then aims[s.place.key] = true end end end
     local taken = {}
     local function onQuest(quest)
         if taken[quest] == nil then taken[quest] = o.onQuest ~= nil and o.onQuest(quest) == true end
@@ -350,9 +379,55 @@ function R.Build(o)
     end
     -- Whether the player is in that dungeon now. o.wing: the wing they went into, when it has some.
     local function home(p)
-        return o.inside and p.instance and p.instance.map == o.inside and not (o.wing and p.instance.of and p.key ~= o.wing) or false
+        return o.inside and p.instance and p.instance.map == o.inside and not (o.wing and p.key ~= o.wing) or false
     end
-    local function prepared(keys, early_ids)
+    -- Whether a place outside is in the zone where the player is. o.zone: the map the game says they are on, when it does.
+    local zone = o.zone or ns.Travel.Zone(o.start)
+    local function around(p) return zone ~= nil and not p.instance and ns.Travel.ZoneOf(p) == zone end
+    -- Whether a pickup can be finished and handed in without leaving the player's zone.
+    local function local_quest(goal, step, done)
+        if not step.ref then return false end
+        local finish_step
+        for _, s in ipairs(goal.order) do
+            if s.type == "Turn In" and s.ref == step.ref and not done[s.id] and s.place and s.place.at and around(s.place) then finish_step = s; break end
+        end
+        if not finish_step then return false end
+        local been, ok = {}, true
+        local function walk(id)
+            if not ok or id == step.id or been[id] or done[id] then return end
+            been[id] = true
+            local s = goal.steps[id]
+            if not s then return end
+            if s.shut or s.any or Chains.GATE[s.type] or skipped(s) or o.hide and o.hide(s)
+                or (s.type == "Pick Up" or s.type == "Quest") and not (s.ref and onQuest(s.ref)) then ok = false; return end
+            if s.place and s.place.at then
+                if not around(s.place) then ok = false; return end
+            elseif s.type ~= "Spacer" then
+                ok = false; return
+            end
+            for _, list in ipairs({ s.needs, s.also or {} }) do for _, n in ipairs(list) do walk(n) end end
+        end
+        walk(finish_step.id)
+        return ok
+    end
+    -- In Complete dungeons (or with a goal put first), outside pickups feeding a full dungeon stop holding it up
+    -- when fewer than R.SPARE places are free. Preserve that headroom where the route already had it.
+    local function spare_cap(stop, have)
+        if not room or not (o.complete or target) or stop.place.instance or have + R.SPARE > room then return 0 end
+        for _, id in ipairs(stop.ids) do
+            local s = owner[id].steps[id]
+            if (s.type == "Pick Up" or s.type == "Quest" and not (s.ref and o.onQuest and o.onQuest(s.ref))) and feeds[id] then
+                for key in pairs(feeds[id]) do
+                    if o.complete or aims[key] then return have + R.SPARE end
+                end
+            end
+        end
+        return 0
+    end
+    -- A hand-in that cannot wait, such as a poison that wears off. Only who stands beside the player comes before it.
+    local function urgent(stop) for _, id in ipairs(stop.ids) do local s = owner[id].steps[id]; if s.type == "Turn In" and ns.Soon[s.ref] then return true end end end
+    -- stay: what is open in the player's zone comes first, with all that opens there, until the route leaves it.
+    local function prepared(keys, early_ids, stay)
         taken, hidden, held, all = {}, {}, {}, {}
         local slots, rank, count, shared, together, spots = {}, {}, 0, {}, {}, {}
         local turn = {} -- the same before a full log moves quests back
@@ -426,20 +501,26 @@ function R.Build(o)
         end
         -- A hole in the completed prefix means the original legs no longer fit.
         -- A few quests taken early are no hole. Steps that nobody waits for any more do not count.
+        local begun = copy(done)
         local list, _, blocked = open(done)
+        local soon = false
+        for _, stop in ipairs(list) do soon = soon or urgent(stop) or false end
         local firstOpen, early_done = #keys, 0
         for _, stop in ipairs(list) do for _, id in ipairs(stop.ids) do firstOpen = math.min(firstOpen, rank[id] or #keys) end end
         local finished, known_steps = 0, 0
         for id, i in pairs(rank) do
-            known_steps = known_steps + 1
-            if o.done[id] then finished = finished + 1; if i > firstOpen + R.WINDOW then early_done = early_done + 1 end end
+            local tool = owner[id].steps[id].tool -- mostly done from the start: it says nothing about how far the player is
+            known_steps = known_steps + (tool and 0 or 1)
+            if o.done[id] and not tool then finished = finished + 1; if i > firstOpen + R.WINDOW then early_done = early_done + 1 end end
         end
         local share = finished / known_steps
-        local partial = early_done >= R.HOLES and share >= R.LEAD
+        local partial = not o.mine and early_done >= R.HOLES and share >= R.LEAD
         local pace = share < R.LATE and R.PACE or 1
         local route = { stops = {}, blocked = blocked, pinned = pinned(list), log = o.log, held = held, prepared = true }
         local state, from = o.travel.State(), o.start
         local load, current = o.log and o.log.have or 0, o.before and o.before[1]
+        local left = not stay
+        for _, stop in ipairs(stay and list or {}) do if stop.key == current and not around(stop.place) then current = nil; break end end
         -- With less room than the prepared walk, reserve slots for the next
         -- run. A later pickup must not crowd out its prerequisites.
         local spare, heldQuest = room and room - load or 15, {}
@@ -519,10 +600,16 @@ function R.Build(o)
             end
             for id, i in pairs(rank) do turn[id], rank[id] = i, moved[i] or i end
         end
-        -- Whoever stands at an open stop does it first, unless the current one is close by too.
-        local settled, free = false, not room or room - load >= R.FREE
-        for _, stop in ipairs(list) do if stop.key == current and o.travel.Cost(from, stop.place.at, state) < R.NEAR then settled = true end end
-        local out, force, clearing = route.stops, false, o.clearing
+        -- Whoever stands at an open stop does it first; when the current one is close by, only someone right in front of the player does.
+        local settled, current_cost, free = false, math.huge, not room or room - load >= R.FREE
+        for _, stop in ipairs(list) do
+            if stop.key == current then
+                current_cost = o.travel.Cost(from, stop.place.at, state)
+                settled = current_cost < R.NEAR
+            end
+        end
+        local reach = current_cost < R.AT and 0 or settled and R.AT or R.HERE
+        local out, force, clearing, at_start = route.stops, false, o.clearing, true
         -- shut: dungeons that wait for free places. goal_room: how many places are cleared, and for which dungeon. let: entered all the same, as nothing can be handed in.
         local shut, goal_room, room_for, let = {}, R.ROOM, nil, {}
         local run = o.run -- { key, full }: this dungeon comes first; full: after everything outside that leads into it
@@ -597,6 +684,19 @@ function R.Build(o)
                 shut, goal_room, room_for = {}, R.ROOM, nil
             end
             if #out == 0 then route.clearing = lead and { free = goal_room, key = room_for and room_for.key, name = room_for and room_for.name } or nil end
+            -- What can still be had outside for a dungeon that is entered with all its quests.
+            local waits = {}
+            for _, g in ipairs((o.complete or target) and not lead and o.goals or {}) do
+                local known = seen[done]
+                if not known[g.key] then known[g.key] = ready(g, done) end
+                for _, s in ipairs(known[g.key]) do
+                    local p = s.place
+                    if feeds[s.id] and p and p.at and not p.instance and not s.shut and not Chains.GATE[s.type] and not skipped(s) and not (o.hide and o.hide(s))
+                        and not (room and load + R.SPARE > room and (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref)) and o.travel.Cost(from, p.at, state) < math.huge then
+                        for key in pairs(feeds[s.id]) do waits[key] = true end
+                    end
+                end
+            end
             -- Cache readiness per goal until one of its steps is served.
             for _, g in ipairs(o.goals) do
                 local known = seen[done]
@@ -608,9 +708,10 @@ function R.Build(o)
                     if p and p.at and not (shut[p.key] and not home(p)) and not (run and p.instance and p.key ~= run.key and not home(p) and not (lead and lead.place.key == p.key)) and not s.shut and s.type ~= "Attune" and not Chains.GATE[s.type]
                         and not skipped(s) and not (o.hide and o.hide(s)) then
                         local need = (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref)
-                        local tier = o.pin and g.key == o.pin and 0 or #out == 0 and current == p.key and 1 or 2
-                        if tier == 2 and #out == 0 and not settled and not p.instance and (not need or early_ids and early_ids[s.id])
-                            and o.travel.Cost(from, p.at, state) < R.HERE then tier = 0.5 end
+                        local tier = o.pin and g.key == o.pin and 0 or at_start and current == p.key and 1 or 2
+                        for key in pairs((tier == 1 or tier == 2) and feeds[s.id] or {}) do if aims[key] then tier = 0 end end
+                        -- The quests at hand come one after the other: each is close to where the player stands now.
+                        if tier == 2 and not p.instance and (early_ids and early_ids[s.id] or #out == 0 and not need and o.travel.Cost(from, p.at, state) < reach) then tier = soon and -0.3 or 0.5 end
                         local index = r or #keys + 1
                         if partial and spare >= 15 and tier == 2 then
                             -- With gaps, favor nearby work and let an early run
@@ -645,6 +746,11 @@ function R.Build(o)
                         if lead and o.pin and not o.inside and next(shut) and s.same == lead.same and p.key == lead.place.key then tier = -1 end
                         if (tier >= 1 or tier == 0) and not (run and p.key == run.key) and barred(p, out) then tier = tier == 0 and 0.2 or 4
                         elseif tier == 0 and #out == 0 and o.wing and home(p) then tier = -0.1 end
+                        if waits[p.key] and whole(p) and not home(p) and not (out[#out] and out[#out].key == p.key) then tier = tier < 1 and 0.3 or 5 end
+                        -- The other half of Blackrock Spire is another run: anything else that is open comes between, unless the player chose it.
+                        if p.instance and (tier == 2 or tier == 1.8) and not (o.chosen == p.key and #out == 0) and apart(p.key, out[#out]) then tier = 2.5 end
+                        -- A poison wears off: straight from the dungeon to whoever wants to see it.
+                        if s.type == "Turn In" and ns.Soon[s.ref] then tier = soon and not o.inside and -0.2 or #out > 0 and math.min(tier, 1.35) or o.inside and math.min(tier, 0.45) or -0.2 end
                         local group = together[s.id]
                         if group and #group > 1 and tier == 2 then
                             for _, other in ipairs(group) do
@@ -653,6 +759,8 @@ function R.Build(o)
                                     and not Chains.Complete(goal, done) and Chains.Wanted(goal, done)[other.id] then tier = 3 end
                             end
                         end
+                        -- After a hand-in that cannot wait, before what the chosen dungeon needs elsewhere.
+                        if not left and not clearing and (tier == 2 or tier == 1.7) and around(p) and (not need or s.type == "Quest" or not room or load + 1 + stay <= room or load + 1 <= room and local_quest(g, s, done)) then tier = 1.6 end
                         if need and room and load >= room and not force then
                             noRoom = true
                             if tier <= 2 and (not due or index < due) then due = index end
@@ -686,7 +794,7 @@ function R.Build(o)
             else
             force = false
             local last = out[#out]
-            if #out >= (o.stops or R.STOPS) and best.place.key ~= last.key then route.more = true; break end
+            if #out >= R.WHOLE and best.place.key ~= last.key then route.more = true; break end
             if run and best.place.key == run.key then run = nil end
             local stop = open(done, ids)[1]
             local q, kind = best.ref, best.type
@@ -704,32 +812,86 @@ function R.Build(o)
                 o.travel.Go(from, stop.place.at, state)
                 from, stop.seen = stop.place.at, nil
                 out[#out + 1] = stop
+                left = left or not around(stop.place)
+                at_start = settled and at_start and stop.key ~= current and not stop.place.instance and o.travel.Cost(o.start, stop.place.at, o.travel.State()) < R.AT
             end
-            state.clock = state.clock + stop.work -- cooldowns run on
+            -- Cooldowns run on. Five quests in one dungeon are one run, not five.
+            if not (last and last.key == stop.key and stop.place.instance) then state.clock = state.clock + stop.work end
             pause()
             end
         end
-        if not early_ids and not settled and out[2] then
-            -- A quest at hand is taken now while the log is far from full, or when it has room for it until its turn.
+        if not early_ids and reach > 0 and out[2] then
+            -- A quest at hand is taken now while the log is far from full, or when it has room for it up to the next dungeon.
             -- Otherwise it would push out one that is due sooner. One with its turn after the last planned stop waits:
             -- taking those too made whole routes 2 to 4 hours longer.
-            local have, most, now = o.log and o.log.have or 0, 0, {}
-            for _, stop in ipairs(list) do if not stop.place.instance and o.travel.Cost(o.start, stop.place.at, o.travel.State()) < R.HERE then for _, id in ipairs(stop.ids) do now[id] = true end end end
-            for i, stop in ipairs(out) do
-                for _, id in ipairs(i > 1 and stop.ids or {}) do
-                    local kind = now[id] and owner[id].steps[id].type
-                    if (kind == "Pick Up" or kind == "Quest") and (free or most + 1 < room) then early_ids = early_ids or {}; early_ids[id] = true end
+            local have0 = o.log and o.log.have or 0
+            local now = {}
+            for _, stop in ipairs(list) do if not stop.place.instance and o.travel.Cost(o.start, stop.place.at, o.travel.State()) < reach then for _, id in ipairs(stop.ids) do now[id] = true end end end
+            if next(now) then
+                if free then
+                    for i, stop in ipairs(out) do
+                        for _, id in ipairs(i > 1 and stop.ids or {}) do
+                            local kind = now[id] and owner[id].steps[id].type
+                            if kind == "Pick Up" or kind == "Quest" then early_ids = early_ids or {}; early_ids[id] = true end
+                        end
+                    end
+                    -- Put off because the log could get tight, but the order has it next: with places free it is taken now.
+                    local next_turn = out[1].ids[1] and turn[out[1].ids[1]]
+                    for id in pairs(next_turn and now or {}) do
+                        local kind = owner[id].steps[id].type
+                        if (kind == "Pick Up" or kind == "Quest") and turn[id] and turn[id] <= next_turn + R.WINDOW then early_ids = early_ids or {}; early_ids[id] = true end
+                    end
                 end
-                most = math.max(most, have + stop.peak)
-                have = have + stop.net
+                -- Nobody walks past a person who has a quest for the route while the log has room for it.
+                -- And nobody leaves with a finished quest for the person beside them: that only makes room.
+                -- The room that counts is what the quests up to and in the next dungeon need.
+                local peak, held, before, picked, refused = have0, have0, {}, {}, nil
+                for _, stop in ipairs(out) do
+                    peak, held = math.max(peak, held + stop.peak), held + stop.net
+                    for _, id in ipairs(stop.ids) do before[id] = true end
+                    if stop.place.instance then break end
+                end
+                for _, stop in ipairs(list) do for _, id in ipairs(now[stop.ids[1]] and stop.ids or {}) do
+                    local step = owner[id].steps[id]
+                    local kind = step.type
+                    local take = kind == "Pick Up" or kind == "Quest"
+                    if take and not before[id] and not (early_ids and early_ids[id]) and not (step.ref and picked[step.ref]) then
+                        take = not room or peak < room
+                        if not take then refused = refused or {}; refused[id] = true end
+                        if take then peak = peak + 1; if step.ref then picked[step.ref] = true end end
+                    end
+                    if take or kind == "Turn In" then early_ids = early_ids or {}; early_ids[id] = true end
+                end end
+                -- Pickups beside the player can cost more than they save: they hold a place in the log. Hand-ins never do.
+                local rest, picks = {}, nil
+                for id in pairs(early_ids or {}) do
+                    local step = owner[id].steps[id]
+                    if (step.type == "Pick Up" or step.type == "Quest") and not onQuest(step.ref) then picks = picks or {}; picks[id] = true else rest[id] = true end
+                end
+                local first
+                for _, stop in ipairs(out) do if stop.place.instance then first = stop.place.name; break end end
+                -- What is said about somebody who is passed by. chosen: the quests that were left out.
+                local function later(route, chosen, why)
+                    local nearest = math.huge
+                    for _, stop in ipairs(list) do for _, id in ipairs(now[stop.ids[1]] and stop.ids or {}) do
+                        local secs = o.travel.Cost(o.start, stop.place.at, o.travel.State())
+                        if chosen[id] and secs < nearest and not (route.stops[1] and route.stops[1].key == stop.key) then
+                            nearest, route.later = secs, { key = stop.key, name = stop.place.name, room = why == "room" and first or nil }
+                        end
+                    end end
+                end
+                if early_ids then
+                    local with = prepared(keys, early_ids, stay)
+                    if with and refused then later(with, refused, "room") end
+                    local without = picks and with and with.price and prepared(keys, rest, stay)
+                    if without and without.price and not (without.broken or without.clearing or without.stranded) and #without.keys >= #with.keys
+                        and not (o.run and with.dungeon == o.run.key and without.dungeon ~= o.run.key) and without.price + ns.Shorten.TURN < with.price then
+                        later(without, picks, "time")
+                        return without
+                    end
+                    return with
+                elseif refused then later(route, refused, "room") end
             end
-            -- Put off because the log could get tight, but the order has it next: with places free it is taken now.
-            local next_turn = out[1].ids[1] and turn[out[1].ids[1]]
-            for id in pairs(free and next_turn and now or {}) do
-                local kind = owner[id].steps[id].type
-                if (kind == "Pick Up" or kind == "Quest") and turn[id] and turn[id] <= next_turn + R.WINDOW then early_ids = early_ids or {}; early_ids[id] = true end
-            end
-            if early_ids then return prepared(keys, early_ids) end
         end
         -- The stops were chosen one at a time. One a little later can fit better before them, such as a pickup in a city
         -- for the zone that comes first. It moves forward when that saves travel, nothing it needs is skipped and the log has room.
@@ -747,13 +909,23 @@ function R.Build(o)
             end
             return secs, over
         end
+        -- How many stops at the front stay there: who stands beside the player, then a hand-in that cannot wait, or a close current stop.
+        local function ahead()
+            local k = 0
+            while out[k + 1] and not out[k + 1].place.instance and o.travel.Cost(o.start, out[k + 1].place.at, o.travel.State()) < R.HERE do k = k + 1 end
+            if out[k + 1] and soon and urgent(out[k + 1]) then return k + 1 end
+            return settled and out[k + 1] and out[k + 1].key == current and k + 1 or k
+        end
         for _ = 1, not route.clearing and not pinned(list) and 3 or 0 do
             local last, gain, from_j, to_i = math.min(#out, R.WINDOW), R.SAVE, nil, nil
+            local front = ahead() + 1
             local held_first = out[1] and (out[1].key == current or o.travel.Cost(o.start, out[1].place.at, o.travel.State()) < R.NEAR)
             for j = 2, last do
                 local to = math.min(#out, j + 1)
                 local was_secs, was_over = drive(to)
-                for i = held_first and 2 or 1, not out[j].place.instance and j - 1 or 0 do
+                -- What keeps the two halves of Blackrock Spire apart stays between them.
+                local between = out[j + 1] and twins[out[j + 1].key] == out[j - 1].key
+                for i = math.max(front, held_first and 2 or 1), not between and not out[j].place.instance and j - 1 or 0 do
                     local secs, over = drive(to, j, i)
                     if secs and was_secs - secs > gain and over >= was_over then
                         -- The rest of the route counts too: a teleport used here is missing later.
@@ -768,13 +940,67 @@ function R.Build(o)
             table.insert(out, to_i, table.remove(out, from_j))
             for i = #out, 2, -1 do if out[i].key == out[i - 1].key then merge(out[i - 1], table.remove(out, i)) end end
         end
+        if ns.Shorten and o.shorten ~= false and #out > 1 then
+            local fixed = ahead()
+            if fixed == 0 and (settled or route.clearing or home(out[1].place)) then fixed = 1 end -- whoever is in a dungeon finishes it
+            for i, stop in ipairs(out) do if o.pin and stop.goals[o.pin] then fixed = i end end -- the goal the player put first is done first
+            local shorter
+            shorter, route.was, route.price, route.looks = ns.Shorten.Route({ stops = out, done = begun, start = o.start, complete = o.complete, travel = o.travel, load = o.log and o.log.have or 0, room = room, owner = owner,
+                twins = twins, locked = o.locked, leads = function(stop, d) return whole(d.place) and not stop.place.instance and leads(stop, d.key) end, last = o.inside and o.wing or not o.inside and o.half or nil, fixed = fixed, looks = o.looks, shakes = o.shakes, lead = o.run and o.run.key, current = current, pause = pause })
+            -- The planner has the last word on whether each step can be done in its turn.
+            local ahead, fine = copy(begun), true
+            for _, stop in ipairs(shorter) do fine = fine and serve(ahead, stop); pause() end
+            route.broken = not fine or nil
+            if not fine then route.price = nil end
+            for i = 1, fine and #out or 0 do out[i] = shorter[i] end
+            for i = #out, 2, -1 do if out[i].key == out[i - 1].key then merge(out[i - 1], table.remove(out, i)) end end
+        end
+        -- Whether it leaves something in the player's zone that could be done, and comes back for it.
+        -- dungeon: the first one it enters. margin: extra quest slots needed from leaving the zone through that dungeon.
+        local behind, gone = copy(begun), false
+        local have, leave_load, after_peak, has_dungeon, past_dungeon = o.log and o.log.have or 0, nil, 0, false, false
+        for _, stop in ipairs(out) do if stop.place.instance then has_dungeon = true; break end end
+        for _, stop in ipairs(out) do
+            route.dungeon = route.dungeon or stop.place.instance and stop.key or nil
+            if not gone and not around(stop.place) then gone, leave_load, after_peak = true, have, have end
+            if not gone then
+                serve(behind, stop)
+            elseif not route.back and around(stop.place) then
+                for _, id in ipairs(stop.ids) do
+                    if not behind[id] and Chains.Ready(owner[id], owner[id].steps[id], behind) then route.back = true; break end
+                end
+            end
+            if gone and not past_dungeon then
+                after_peak = math.max(after_peak, have + stop.peak, has_dungeon and spare_cap(stop, have) or 0)
+                if stop.place.instance then past_dungeon = true end
+            end
+            have = have + stop.net
+        end
+        route.margin = leave_load and math.max(0, after_peak - leave_load) or 0
+        route.settled = settled
+        -- The order of this route, to go on from when something is done.
+        route.keys = {}
+        for _, stop in ipairs(out) do for _, id in ipairs(stop.ids) do route.keys[#route.keys + 1] = owner[id].steps[id].same end end
+        if not o.stops then route.visits = ns.Runs and ns.Runs.Visits({ route = { stops = out } }, o.goals) end
+        for i = #out, (o.stops or R.STOPS) + 1, -1 do out[i], route.more = nil, true end
         route.hidden = 0
         for _ in pairs(hidden) do route.hidden = route.hidden + 1 end
         R.Time(route, o.travel, o.start, o.budget, pause)
         return route
     end
     if type(o.order) == "table" and #o.order > 0 then
-        local route = prepared(o.order)
+        -- The route the player follows already is the better start: it was made for them. It has no holes to work around.
+        -- With nothing left of it, such as after a reputation opened another chain, the prepared order starts again.
+        local route = o.mine and prepared(o.mine)
+        if not route then o.mine = nil; route = prepared(o.order) end
+        -- Whoever leaves a zone and comes back rides there twice. The way that finishes the zone first is taken when it is shorter.
+        -- Another stop than the one the player was led to costs as much as in Shorten. A dungeon that was chosen stays the first one.
+        if route and route.back and route.price and o.stay ~= false and not (o.pin or o.inside or route.clearing or route.settled) then
+            local first = o.before and o.before[1]
+            local other = prepared(o.mine or o.order, nil, route.margin)
+            local function price(r) return r.price + (first and r.stops[1].key ~= first and ns.Shorten.TURN or 0) end
+            if other.price and not (other.broken or other.clearing or other.stranded) and #other.keys >= #route.keys and not (o.run and route.dungeon == o.run.key and other.dungeon ~= o.run.key) and price(other) < price(route) then route = other end
+        end
         if route then return route end
     end
 
@@ -817,6 +1043,7 @@ function R.Build(o)
                 if cost < math.huge then
                     stop.wait = early(done, stop)
                     if stop.wait or barred(stop.place, out) then cost = cost + R.WAIT end
+                    if apart(stop.key, out[#out]) then cost = cost + R.WAIT end
                     if full(load, stop) then cost = cost + R.FULL end
                     if focus and need > room and stop.net > 0 and stop.key ~= focus and stop.far >= R.HERE and not leads(stop, focus) then
                         cost = cost + R.FULL / 2
@@ -842,8 +1069,12 @@ function R.Build(o)
                     local at_hand = stop.far < R.HERE and not stop.place.instance and not full(load, stop)
                     stop.hand = at_hand
                     if at_hand then joins, stop.stray = true, 0; cost = cost - R.CLASS end
+                    -- What the dungeon of the goal put first needs belongs to that goal.
+                    local aimed = false
+                    for key in pairs(pin and not stop.place.instance and aims or {}) do aimed = aimed or leads(stop, key) end
+                    joins = joins or aimed
                     if not joins then cost = cost + R.CLASS * (stop.rank - top) end
-                    if pin and not stop.goals[o.pin] then cost = cost + R.PIN * 3 end
+                    if pin and not stop.goals[o.pin] and not aimed then cost = cost + R.PIN * 3 end
                     if first and #out == 0 and stop.key == first then cost = -math.huge end
                     stop.turn = joins and top or stop.rank
                     if not best or cost < score then best, score = stop, cost end
@@ -892,6 +1123,7 @@ function R.Build(o)
             if i > 1 and order[i].turn < order[i - 1].turn and not order[i].leaps then return end
             if o.locked and barred(order[i].place, order, i - 1) then return end
             if full(load, order[i]) then late = late + R.FULL end
+            if apart(order[i].key, order[i - 1]) then late = late + R.WAIT end
             load = load + order[i].net
             o.travel.Go(at, order[i].place.at, state)
             state.clock = state.clock + order[i].work
@@ -931,8 +1163,9 @@ function R.Build(o)
 
     local function total(order)
         local state, at, load, late = o.travel.State(), o.start, o.log and o.log.have or 0, 0
-        for _, stop in ipairs(order) do
+        for i, stop in ipairs(order) do
             if full(load, stop) then late = late + R.FULL end
+            if apart(stop.key, order[i - 1]) then late = late + R.WAIT end
             load = load + stop.net
             o.travel.Go(at, stop.place.at, state)
             state.clock = state.clock + stop.work
@@ -985,6 +1218,7 @@ function R.Build(o)
     local count_hidden = 0
     for _ in pairs(hidden) do count_hidden = count_hidden + 1 end
     local route = { stops = order, blocked = blocked, stranded = stranded, more = more, pinned = pinned(list), log = o.log, hidden = count_hidden, held = held }
+    route.visits = ns.Runs and ns.Runs.Visits({ route = route }, o.goals)
     R.Time(route, o.travel, o.start, o.budget, pause)
     return route
 end

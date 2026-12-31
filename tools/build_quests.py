@@ -13,6 +13,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CACHE = ROOT / "build" / "metaforge"
 API = "https://metaforge.app/api/wow-forever/db/%s?perPage=200&page=%d"
 IDS = [int(i) for i in (ROOT / "tools" / "quest_ids.txt").read_text().split()]
+# The quests that hand out something to use. For the others such an item is only carried to someone.
+USED = {int(i) for i, q in json.loads((ROOT / "tools" / "guide.json").read_text())["quests"].items() if q.get("tools")}
 
 # Quest zones that are instances, by the name in Data/Instances.lua.
 INSTANCES = {"Sunken Temple": "The Temple of Atal'Hakkar", "Blackrock Spire": "Lower Blackrock Spire"}
@@ -25,7 +27,7 @@ BMH, BRD, SHAPER = "Blackmaw Hold", "Blackrock Depths", "The Shapers Terrace"
 GATE = (1453, 74.1, 90.3)
 LINKS = {
     3373: {"take": "The Temple of Atal'Hakkar", "give": "The Temple of Atal'Hakkar", "drop": 5709, "item": 10454}, 3446: {"give": "The Temple of Atal'Hakkar"}, 3447: {"give": "The Temple of Atal'Hakkar"},
-    3802: {"give": BRD}, 3982: {"take": BRD, "give": BRD}, 4001: {"take": BRD}, 4264: {"take": BRD, "drop": True, "item": 11446},
+    3802: {"give": BRD}, 3982: {"take": BRD, "give": BRD}, 4001: {"take": BRD, "work": BRD}, 4264: {"take": BRD, "drop": True, "item": 11446},
     4982: {"take": "Lower Blackrock Spire", "give": "Lower Blackrock Spire"}, 5001: {"take": "Lower Blackrock Spire", "give": "Lower Blackrock Spire"},
     # Taken from an item or a person inside, handed in outside. Nothing is left to do after taking them.
     5047: {"take": "Upper Blackrock Spire", "work": None}, 5089: {"take": "Lower Blackrock Spire", "work": None, "drop": 9568, "item": 12780},
@@ -46,8 +48,17 @@ LINKS = {
     97173: {"give": 97173, "work": BMH}, 97198: {"give": 97198, "work": BMH}, 97327: {"give": 97327, "work": BMH},
     92344: {"give": 92344, "work": BMH}, 92343: {"give": 92343, "work": BMH}, 97197: {"give": 97197, "work": BRD},
     95924: {"give": 95924, "work": SHAPER}, 95925: {"give": 95925, "work": SHAPER}, 95926: {"give": 95926, "work": SHAPER},
-    95928: {"give": 95928, "work": SHAPER}, 97049: {"give": 97049, "work": SHAPER}, 95790: {"work": SHAPER},
+    95928: {"give": 95928, "work": SHAPER}, 97049: {"give": 97049, "work": SHAPER},
+    95790: {"take": SHAPER, "give": 95924, "work": SHAPER}, # Curator Thorius takes it in, who gives 95924
+    # Awbee waits behind the arena of the upper half and only hands over a scale (#116).
+    5160: {"take": "Upper Blackrock Spire", "work": None},
+    # Work outside that the source does not place, from the quest audit (#117).
+    1448: {"work": (1435, 70.0, 53.0)}, 4941: {"work": (1454, 34.5, 38.5, "Eitrigg")}, 5096: {"work": (1422, 40.7, 52.0)},
 }
+LINKS.update({i: {**LINKS.get(i, {}), "work": w} for i, w in {
+    86792: (1447, 66.0, 16.5), 86796: (1447, 66.6, 14.6), 86814: (1447, 67.0, 19.0), 87346: (1448, 62.8, 7.7),
+    3447: "The Temple of Atal'Hakkar", 3982: BRD, 4322: BRD,
+}.items()})
 # The source gives the zone of the quest, which is often where it is taken. This is where the work is, from the quest's own text (#32).
 LINKS.update({i: {**LINKS.get(i, {}), "work": w} for i, w in {
     # The giver hands over what is to be delivered, or there is only someone to listen to: no stop between the two.
@@ -87,7 +98,8 @@ ROWE = {17804: (*GATE, "Squire Rowe")}
 # What the source does not say about the order of quests: all three of Tirion's first quests come before Redemption.
 # The two quests called The Smoldering Ruins of Thaurissan name each other: the story comes first, then the ruins.
 # The Dragon's Eye follows either version of The Great Masquerade: Attune's chain says so.
-AFTER = {5742: [5542, 5543, 5544], 3702: [], 3701: [3702], 6501: [], 4062: [4061]}
+# The scale of 5582 only drops after 5529, and Duke Hydraxis wants two things done before 6821 (#121). 5001 is for the Alliance, 4981 for the Horde.
+AFTER = {5742: [5542, 5543, 5544], 3702: [], 3701: [3702], 6501: [], 4062: [4061], 5582: [5529], 6821: [6804, 6805], 5001: []}
 FACTIONS = {"Argent Dawn": 529}
 STANDING = {"Honored": 9000, "Revered": 21000, "Exalted": 42000}
 
@@ -188,6 +200,9 @@ def main():
     def work(q):
         goals = [g for g in q.get("objectives") or [] if g.get("kind") != "gold"]
         if not goals:
+            return None
+        # What the giver hands over only has to be carried to someone: there is nothing to do on the way (#118).
+        if q["id"] not in USED and q.get("start_item") and all(g.get("item_slug") == q["start_item"]["item_slug"] for g in goals):
             return None
         zone = q.get("zone")
         if zone in INSTANCES and q.get("category") in ("Dungeon", "Raid", "Elite"):

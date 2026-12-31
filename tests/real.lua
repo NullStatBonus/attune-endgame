@@ -1,7 +1,7 @@
 -- Plays whole routes on the chains of an installed Attune: make real ATTUNE=<folder>. Not part of CI, which has no Attune.
 -- Finds what invented data cannot: rows with odd shapes, stops that never end, steps nobody can reach.
 local ns = {}
-for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Orders", "Travel", "Chains", "Route", "Learn" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
+for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Guide", "Data/Orders", "Travel", "Chains", "Route", "Shorten", "Learn" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
 local real, T, C, R = dofile("build/real.lua"), ns.Travel, ns.Chains, ns.Route
 local show = arg[1] == "show"
 if arg[2] then R[arg[1]] = tonumber(arg[2]) end -- try another value, such as: real.lua WAIT 1800
@@ -76,16 +76,17 @@ for _, mode in ipairs(show and { "live" } or { "live", "prepared" }) do for _, s
                                 print(("%2d class %d %-34s %3d min away, %3d min  [%s] %s"):format(i, s.rank, (s.place.name or "?") .. "/" .. tostring(s.place.zone or s.place.map or ""), s.travel / 60, s.work / 60, table.concat(g, ","), table.concat(o, ", ")))
                             end
                         end
-                        -- Whoever stands at an open stop does it before leaving.
+                        -- Whoever stands at an open stop does it before leaving, or the tracker says why not.
                         for i = 2, visits % 15 == 0 and visits < 60 and math.min(#r.stops, 9) or 0 do
                             local s = r.stops[i]
-                            local first = R.Build { order = order, goals = goals, done = done, start = s.place.at, travel = travel, log = { have = 12, max = 20 } }.stops[1]
+                            local again = R.Build { order = order, goals = goals, done = done, start = s.place.at, travel = travel, log = { have = 12, max = 20 } }
+                            local first = again.stops[1]
                             plans = plans + 1
                             local open = false
                             for _, id in ipairs(s.ids) do for _, g in ipairs(goals) do if g.steps[id] and not open and C.Ready(g, g.steps[id], done) and C.Wanted(g, done)[id] then open = true end end end
                             if open and not s.place.instance then
                                 stood = stood + 1
-                                if first.key ~= s.key and travel.Cost(s.place.at, first.place.at, travel.State()) > R.HERE then sent = sent + 1 end
+                                if first.key ~= s.key and not (again.later and again.later.key == s.key) and travel.Cost(s.place.at, first.place.at, travel.State()) > R.HERE then sent = sent + 1 end
                             end
                         end
                         local stop = r.stops[1]

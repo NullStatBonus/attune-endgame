@@ -1,0 +1,5 @@
+- [x] The zones on the way, from the crossings in Data/Walks.lua
+- [x] The way to The Shapers Terrace, in order
+- [x] The hint for the hidden quest
+- [x] /aeg way
+- [x] Tests, guardrails and docs

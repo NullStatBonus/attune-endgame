@@ -5,7 +5,7 @@
 Use: make guard   (base of the change: $GATE_BASE, else the merge base with origin/main)
 """
 import hashlib, json, os, pathlib, re, subprocess, sys
-import intake
+import build_guide, intake
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ADDON = ROOT / "AttuneEndgame"
@@ -28,7 +28,7 @@ def toc(client):
 
 
 lua = {str(p.relative_to(ADDON)): p.read_text() for p in ADDON.rglob("*.lua") if "Libs" not in p.parts}
-PLANNER = ("Travel.lua", "Chains.lua", "Route.lua", "Runs.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Walks.lua", "Data/Instances.lua", "Data/Orders.lua")
+PLANNER = ("Travel.lua", "Chains.lua", "Route.lua", "Shorten.lua", "Runs.lua", "Data/Quests.lua", "Data/Travel.lua", "Data/Walks.lua", "Data/Instances.lua", "Data/Guide.lua", "Data/Orders.lua")
 planner_hash = hashlib.sha256("".join(lua[f] for f in PLANNER).encode()).hexdigest()
 if sys.argv[1:2] == ["stamp"]:
     print(json.dumps({"planner": planner_hash, "attune": intake.fingerprint(sys.argv[2])}))
@@ -71,6 +71,12 @@ def quests():
             "untouched": bool(mark) and hashlib.sha256(body.encode()).hexdigest() == mark.strip()}
 
 
+def guide():
+    words, rows = build_guide.load(), build_guide.rows()
+    return {"gaps": build_guide.gaps(words, rows), "crossed": build_guide.crossed(rows), "current": lua.get("Data/Guide.lua") == build_guide.made(words),
+            "blind": sum(1 for w in words["ways"].values() for way in w["from"] for point in way if not point[0])}
+
+
 def pins():
     out = []
     for f in ("ci.yml", "release.yml"):
@@ -102,6 +108,7 @@ facts = {
     "names": sorted(f for f, t in lua.items() if re.search(r"UnitName|UnitFullName|GetUnitName", t)),
     "credits": sorted(f for f, t in texts.items() if "metaforge.app" in t),
     "quests": quests(),
+    "guide": guide(),
     "settings": {k: ("`%s`" % k) in commands for k in re.findall(r'(?:\["([\w.-]+)"\]|(\w+)) = \{', keys) for k in k if k and k != "KEYS"},
     "tests": re.findall(r'^(?:ct\.)?test\("([^"]+)"', "\n".join(t for f, t in texts.items() if f.startswith("tests/")), re.M),
     "planner": json.loads(measured),
