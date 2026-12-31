@@ -11,9 +11,18 @@
   Fix defects and recheck affected cases. Missing, failed or incomplete browser checks block playtesting.
   `make screens` renders Forever only. Verify the Era flow too. Keep live evidence separate.
 - After direct and visual checks pass, prepare the final build for an authorized install. Verify the installed files.
-- After owner playtest approval, open the PR and run the full suite once per piece of work alongside CI.
-  Use `make check test plan CT="${CT_BIN:?}"`. Record the tested commit in the PR. Count equivalent required checks where permitted.
-  Do not repeat the full suite for pushes, merges or fixes. Rerun failed and affected cases. Get fresh playtest approval for player-facing fixes.
+- After owner playtest approval, open the PR. Account for the full suite once per piece of work.
+  PR CI runs `make check test plan` with the pinned CheckThat on Era and Forever.
+  It also runs `make guard`. Keep the separate `make real` check before an install.
+- Record the tested commit and results in the PR. Rejoin queued or running jobs.
+  Before a broad run, identify the missing check, changed inputs or explicit request.
+  Reuse passing results for matching inputs and pin where allowed. Run only uncovered
+  checks and required independent checks. Do not mirror CI on another host.
+  For a required standalone run without CI, use `make check test plan CT="${CT_BIN:?}"`.
+- Do not repeat the full suite for pushes, merges or fixes. Reproduce only the failing
+  case or file, recheck affected cases, then let CI verify the fix. For a timeout,
+  profile the file under the original limit. Preserve coverage and timeouts unless approved.
+  Get fresh playtest approval for player-facing fixes.
   When the full result and required CI are green, ask for separate merge approval.
 - For work with no playable changes, keep the applicable checks and approvals. Skip the game install and playtest.
 - Repeat a full run only by request or for a mandatory gate.
