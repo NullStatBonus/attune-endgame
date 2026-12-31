@@ -395,6 +395,8 @@ ct.test("each action outside has its own waypoint", { failOnError = true }, func
     local stop = E.route.stops[1]
     E.trip = { key = stop.key, legs = stop.legs, now = 1, since = 0, steps = stop.steps }
     E.Aim()
+    ctx.eq(set and set[2], "Do the objectives of Quest 86746", "a place without a name says what to do there")
+    E.Detour({ name = "?", at = { 1, 0, 0 } }); ctx.eq(set[2], "The place you chose"); E.Detour()
     ctx.ok(set and math.abs(set[4] - 0.66) < 0.002 and math.abs(set[5] - 0.165) < 0.002, set and set[4] .. " " .. set[5] or "none")
     E.Mark(ns.Words.Parts(E.route.stops[1].steps[1])[1], true); ctx.advance(0.1)
     ctx.ok(math.abs(set[4] - 0.62) < 0.002 and math.abs(set[5] - 0.25) < 0.002, set[4] .. " " .. set[5])
@@ -411,6 +413,7 @@ ct.test("a door that is hard to find has its way shown point by point", { failOn
     E.trip = { key = stop.key, legs = stop.legs, now = 1, since = 0, steps = stop.steps }
     E.Aim()
     ctx.ok(math.abs(set[4] - 0.294) < 0.002 and math.abs(set[5] - 0.383) < 0.002, "the gate on the side of the player: " .. set[4] .. " " .. set[5])
+    ctx.eq(set[2], "Way to Blackrock Depths")
     local lines, _, at = W.Lines(stop)
     ctx.eq(lines[at], "Ride up the ramp to the gate of Blackrock Mountain")
     world.at = T.ToWorld(1428, 0.294, 0.383); E.last = world.at; E.Arrive()
@@ -726,6 +729,32 @@ ct.test("the tracker closes with its button, stays closed, and comes back from t
     ctx.ok(U.hud:IsShown() and not U.show.frame:IsShown(), "back")
 end)
 
+ct.test("the tracker can be minimized or hidden in dungeons, and is as before outside", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E, A, S, map = ns.UI, ns.Engine, ns.Adapter, ns.Settings, nil
+    A.instance = function() return map end
+    local stop = brdRun(ns, { { "Item", 11230 }, { "Pick Up", 4201 }, { "Pick Up", 4024 } })
+    E.trip = { key = stop.key, legs = {}, now = 1, since = 0, there = true, steps = stop.steps }
+    local function go(to) map = to; for _, fn in ipairs(E.listeners) do fn(E) end end
+    local function click() U.hud:GetScript("OnMouseUp")(U.hud, "LeftButton") end
+    go(230); ctx.ok(U.hud:IsShown() and U.hud.now:IsShown(), "as it is, unless the player chose otherwise")
+    local tall = U.hud:GetHeight()
+    ctx.ok(not S.Set("tracker.in-dungeons", "sometimes")); ctx.ok(S.Set("tracker.in-dungeons", "minimize"), "works at once")
+    ctx.ok(U.hud:IsShown() and not U.hud.now:IsShown() and U.hud:GetHeight() < tall / 2 and U.hud:GetHeight() >= 40, U.hud:GetHeight() .. " of " .. tall)
+    ctx.eq(bare(U.hud.name:GetText()), "Blackrock Depths"); ctx.eq(U.hud.count:GetText(), "0 of 4 steps done")
+    E.done = { x1 = true }; A.itemCount = function() return 1 end; U.Refresh(); ctx.eq(U.hud.count:GetText(), "2 of 4 steps done", "it goes on counting")
+    click(); ctx.ok(U.hud.now:IsShown() and U.hud.gear:IsShown(), "a click opens it"); ctx.ok(not (U.window and U.window.frame:IsShown()), "and not the route")
+    U.Refresh(); ctx.ok(U.hud.now:IsShown(), "it stays open"); click(); ctx.ok(not U.hud.now:IsShown(), "another click closes it")
+    click(); go(nil); ctx.ok(U.hud.now:IsShown() or U.hud.title:IsShown(), "outside"); go(230); ctx.ok(not U.hud.now:IsShown(), "minimized on the next visit")
+    S.Set("tracker.in-dungeons", "hide"); ctx.ok(not U.hud:IsShown(), "hidden")
+    U.ToggleTracker(); ctx.ok(U.hud:IsShown() and U.hud.now:IsShown(), "the minimap button shows it"); U.ToggleTracker(); ctx.ok(not U.hud:IsShown(), "and hides it")
+    U.Open("route"); ctx.ok(U.show.frame:IsShown(), "the route window can bring it back"); U.show.buttons[1]:Click(); ctx.ok(U.hud:IsShown())
+    go(nil); ctx.ok(U.hud:IsShown() and S.Get("tracker"), "back outside")
+    S.Set("tracker", false); go(230); go(nil); ctx.ok(not U.hud:IsShown(), "what the player closed stays closed")
+    S.Set("tracker", true); S.Set("tracker.in-dungeons", "minimize"); go(230); click(); U.hud.close:Click(); go(nil); go(230); S.Set("tracker", true)
+    ctx.ok(U.hud:IsShown() and not U.hud.now:IsShown(), "opened and closed on an earlier visit: minimized again")
+end)
+
 ct.test("goals, settings and the login window work from the command line", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.slash("/aeg off brd"); ctx.eq(ns.Settings.Get("goal.brd"), false)
@@ -820,7 +849,7 @@ ct.test("inside Blackrock Spire the half is the one the route led to, until the 
     local function step(id, e) return { id = id, type = "Kill", ref = 1, needs = {}, same = id, place = { key = "in:" .. e.key, at = e.at, instance = e, name = e.name } } end
     local a, b = step("a", lower), step("b", upper)
     local goal = { key = "x", entry = lower, steps = { a = a, b = b }, order = { a, b } }
-    E.active, E.done, E.route, E.running = { goal }, {}, { stops = { { key = "in:lbrs", place = a.place, ids = { "a" }, steps = { a } } }, blocked = {}, seconds = 0 }, true -- no plan comes in between
+    E.active, E.done, E.route, E.running = { goal }, {}, { stops = { { number = 1, key = "in:lbrs", place = a.place, ids = { "a" }, steps = { a }, goals = { x = true }, goalCount = 1, serves = {}, legs = {}, travel = 60, road = 60, work = 1, peak = 0, net = 0 } }, blocked = {}, seconds = 0, hidden = 0 }, true -- no plan comes in between
     E.Entered(); ctx.eq(E.Wing(), lower)
     E.Tick(); E.done = { b = true }; E.Tick(); ctx.eq(E.Wing(), upper)
     map = nil; E.Tick(); ctx.eq(ns.db.char.half, "in:ubrs", "the lower half does not come straight after")

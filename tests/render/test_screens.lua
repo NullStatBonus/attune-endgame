@@ -38,6 +38,9 @@ ct.test("screens", {}, function(ctx)
     ns.Engine.trip.now = 1; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-start")
     plan.stops = { run, s1 }; ns.Engine.trip = { key = run.key, now = 1, since = 0, there = true, steps = run.steps, legs = { leg("walk", run.place.name) } }
     ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-inside")
+    local real = A.instance; A.instance = function() return run.place.instance.map end
+    ns.Settings.Set("tracker.in-dungeons", "minimize"); ctx.advance(0.2); ctx.capture("tracker-minimized"); ns.UI.Peek(true); ctx.advance(0.2); ctx.capture("tracker-peek")
+    ns.Settings.Set("tracker.in-dungeons", "show"); A.instance = real; ns.UI.Refresh()
     plan.stops = { s1, run }
     ns.Settings.Set("tracker.background-opacity", 0); ctx.advance(0.2); ctx.capture("tracker-clear"); ns.Settings.Set("tracker.background-opacity", 100); ns.Settings.Move(); ctx.advance(0.2); ctx.capture("tracker-move"); ns.Settings.EndMove()
     ns.Engine.trip = old

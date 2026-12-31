@@ -69,6 +69,7 @@ Use `/aeg get <key>` to read a value and `/aeg set <key> <value>` to change it. 
 | `tracker.background-opacity` | `0` to `100` | `100` | Background opacity of the tracker in percent (`0` draws no background). |
 | `tracker.text-opacity` | `0` to `100` | `100` | Text opacity of the tracker in percent. |
 | `tracker.icon-opacity` | `0` to `100` | `100` | Opacity of the dots, lines and progress bar of the tracker in percent. |
+| `tracker.in-dungeons` | `show`, `minimize`, `hide` | `show` | What the tracker does in dungeons and raids. |
 | `tracker.locked` | `on`, `off` | `off` | Prevents dragging the tracker when on. |
 | `goal.<key>` | `on`, `off` | `on` (`off` for optional chains) | Enables or disables one dungeon, raid, key, or optional chain. |
 
@@ -94,7 +95,7 @@ Example:
 
 Open settings with `/aeg settings`, by right-clicking the minimap button, by clicking the gear icon on the tracker, by clicking the gear next to the close button of the route window, or under **Options > AddOns > Attune Endgame**. The header displays the active profile name.
 
-- **Home.** Shows your persona, with **Choose a persona...** to open the intro. Toggles for **Show the tracker**, **Open the route window at login**, **Show the minimap button**, and **Share needs with my party**. Under **Notices**, **Show notices on screen** turns the notice for the next stop on or off. Also summarizes disabled goals and provides a **Choose goals** button.
+- **Home.** Shows your persona, with **Choose a persona...** to open the intro. **Tracker in dungeons and raids** shows, minimizes or hides it in there. Toggles for **Show the tracker**, **Open the route window at login**, **Show the minimap button**, and **Share needs with my party**. Under **Notices**, **Show notices on screen** turns the notice for the next stop on or off. Also summarizes disabled goals and provides a **Choose goals** button.
 - **Navigation.** Toggles **Point to the next place**, chooses the **Waypoint** provider (`Automatic`, `TomTom`, `WaypointUI`, `Game waypoint`), toggles **Hearthstone and other teleports** and **Boats and zeppelins**, and reports how many flight points are known on the current character. Under **Find people and enemies**, choose the icon the target macro sets, and **Get the target macro**.
 - **Appearance.** Three tabs. **Theme** sets the colors, size and opacity of the windows, for this addon or for all compatible addons. **Notices** sets the place and look of the notices. **Tracker** has the tracker's size (`50`–`200`), background color, background, text and icon opacity (`0`–`100`), and **Lock position**, with **Show sample**, **Move**, **Reset position** and **Default look**. While you move the tracker, **Done** and **Cancel** are on it.
 - **Advanced.** **Enable debug recording** records a problem, **Show debug report** opens the report to copy, and **Clear recording** erases what was recorded, after a question.

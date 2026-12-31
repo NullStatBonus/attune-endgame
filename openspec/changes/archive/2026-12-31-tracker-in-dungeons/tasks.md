@@ -1,0 +1,4 @@
+- [x] The setting, the small bar, and the ways to open it
+- [x] A text for every waypoint
+- [x] Tests in tests/ct/test_ui.lua and tests/ct/test_player.lua
+- [x] Guide, commands and changelog

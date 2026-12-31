@@ -438,7 +438,7 @@ function E.Aim()
         if w and w.to then
             local through = way.mouth == w
             target, zone = { kind = "walk", name = A.mapName(w[1]) or target.name, at = through and w.to or w.at }, through and w[1] or w.from
-        elseif w then target, zone = { kind = "walk", name = target.name, at = point(w) }, w[1]
+        elseif w then target, zone = { kind = "walk", name = target.name and ns.L["Way to %s"]:format(target.name), at = point(w) }, w[1]
         elseif at then target, zone = { kind = "walk", name = target.name, at = at }, map end
     end
     local key = target and ("%d:%d:%d"):format(unpack(target.at)) or nil
@@ -449,13 +449,16 @@ function E.Aim()
     local native = had and had.kind == "native"
     if had then ns.Nav.Clear(api, had) end
     -- A pin in the game's one slot now is the player's: keep it, to give it back later.
-    local own = ns.Nav.ReadGame(api)
-    if own then E.before = own elseif not native then E.before = nil end
+    local pin = ns.Nav.ReadGame(api)
+    if pin then E.before = pin elseif not native then E.before = nil end
     E.handle = nil
     if target then
         local map, x, y = ns.Travel.ToMap(target.at, zone)
-        if map then E.handle = ns.Nav.Set(api, { 0, target.name or "?", map, x, y }, ns.db.profile.navigation or "auto") end
-        log("waypoint: %s to %s with %s", target.kind, tostring(target.name), E.handle and E.handle.kind or "FAILED: none")
+        -- A place without a name of its own, such as a field with enemies, is called by what to do there.
+        local label = target.name
+        if not label or label == "" or label == "?" then label = own and ns.L["The place you chose"] or ns.Words.Title(stop, true) end
+        if map then E.handle = ns.Nav.Set(api, { 0, label, map, x, y }, ns.db.profile.navigation or "auto") end
+        log("waypoint: %s to %s with %s", target.kind, label, E.handle and E.handle.kind or "FAILED: none")
     end
     E.Keep(api, native)
 end
@@ -1007,6 +1010,7 @@ end
 function E.Entered()
     local map = A.instance()
     door()
+    changed() -- the tracker can look different inside, also while a plan has to wait
     -- The last place outside is the entrance. Learn it once for places the client's data leaves blank.
     if map and E.last then
         for _, e in ipairs(ns.Instances) do

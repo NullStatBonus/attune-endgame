@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.0
+
+- **Minimize or hide the tracker in dungeons and raids.** Choose it under Settings, Home. Minimized, one small bar shows the dungeon and how many steps are done. A click opens the whole tracker, another click closes it. Outside it is as before.
+- **Every waypoint has a text.** A place without a name, such as a field with enemies, showed "?". It now says what to do there. A point on the way to a door says where the way leads.
+
 ## 0.34.0
 
 - **Fastest route** now takes the least time in all: travel plus the time inside dungeons, with your own run times once you have some. A long ride back no longer counts extra.

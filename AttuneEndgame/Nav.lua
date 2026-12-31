@@ -91,8 +91,8 @@ local adapters = {
         name = "chat",
         available = function() return true end,
         set = function(api, v)
-            local zone = api.mapName and api.mapName(v[3]) or "?"
-            local text = L["Next: %s in %s (%.1f, %.1f)"]:format(v[2], zone, v[4] * 100, v[5] * 100)
+            local zone = api.mapName and api.mapName(v[3])
+            local text = zone and L["Next: %s in %s (%.1f, %.1f)"]:format(v[2], zone, v[4] * 100, v[5] * 100) or L["Next: %s (%.1f, %.1f)"]:format(v[2], v[4] * 100, v[5] * 100)
             -- A changed setting aims again, often at the same place. Say each place once.
             if text ~= N.said then N.said = text; api.print(text) end
             return { kind = "chat" }

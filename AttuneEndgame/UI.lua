@@ -234,6 +234,34 @@ local function keep()
 end
 
 local function settings() ns.OpenSettings("home") end
+-- What the player wants of the tracker where they are now: "minimize" or "hide" in a dungeon or raid, else nil.
+-- U.peek: they opened it in there. That lasts until they leave.
+function U.Inside()
+    if not A.instance() then U.peek = nil; return end
+    local mode = profile().hud.inside
+    return not U.demo and mode ~= "show" and mode or nil
+end
+local function small()
+    local mode = U.Inside() -- first: it also notices that the player left
+    return not U.peek and not U.moving and not U.sampling and mode or nil
+end
+function U.Peek(on) U.peek = on or nil; U.Refresh() end
+-- The minimap button. A tracker that is only hidden in here comes back outside.
+function U.ToggleTracker()
+    if U.Inside() ~= "hide" then ns.Settings.Set("tracker", not profile().tracker); return end
+    local on = not (U.hud and U.hud:IsShown())
+    if on and not profile().tracker then ns.Settings.Set("tracker", true) end
+    U.Peek(on)
+end
+-- The one line of the minimized tracker: how far this run is, or what comes next when the route is somewhere else.
+local function brief(stop)
+    local inside = stop.place.instance
+    if not inside or inside.map ~= A.instance() then return stop.place.name, W.Title(stop, true) end
+    local lines, _, at, walk, of = W.Lines(stop, true)
+    local done, all = 0, #lines - walk
+    for j = walk + 1, #lines do if j < at or of[j] and of[j].finished then done = done + 1 end end
+    return stop.place.name, L["%d of %d steps done"]:format(done, all)
+end
 -- Only for a library from before the shared title bar buttons.
 local function oldGear(l, frame)
     local c = assert(l.NewControl(frame, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = settings }))
@@ -253,12 +281,12 @@ function U.Tracker()
     h:SetScript("OnDragStart", function() if not profile().hud.locked or U.moving then h:StartMoving(); U.dragged = true end end)
     h:SetScript("OnDragStop", function() h:StopMovingOrSizing(); if not U.moving then keep() end end)
     h:SetScript("OnMouseUp", function(_, button)
-        if U.dragged then U.dragged = nil elseif button == "RightButton" then U.Details() else U.Open("route") end
+        if U.dragged then U.dragged = nil elseif button == "RightButton" then U.Details() elseif U.Inside() == "minimize" and not U.moving then U.Peek(not U.peek) else U.Open("route") end
     end)
     h:SetScript("OnEnter", function(self)
         if U.demo or U.moving then return end
         local step, _, line = U.Current()
-        local tip = step and W.Tip(step, step.line and line, L["Click for the route, right-click for all details"])
+        local tip = step and W.Tip(step, step.line and line, U.Inside() ~= "minimize" and L["Click for the route, right-click for all details"] or U.peek and L["Click to minimize, right-click for all details"] or L["Click for the whole tracker, right-click for all details"])
         if not tip then return end
         GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetText(tip, 1, 1, 1, 1, true); GameTooltip:Show()
     end)
@@ -520,7 +548,7 @@ end
 local DOT = { done = "dot", now = "dot", later = "ring", stop = "ring" }
 function U.DrawTracker()
     if not U.ready then return end
-    if not profile().tracker and not U.moving and not U.sampling then if U.hud then U.hud:Hide() end; return end
+    if (small() == "hide" or not profile().tracker) and not U.moving and not U.sampling then if U.hud then U.hud:Hide() end; return end
     local h = U.Tracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
@@ -540,6 +568,12 @@ function U.DrawTracker()
     local goal, p, first = U.Ahead()
     if waiting then goal = nil end
     if stop and not waiting then o = trail(route, stop, next, goal) end
+    local mini, run, far = not waiting and small() ~= nil, nil, nil
+    if mini then
+        if stop then run, far = brief(stop) else far = title end
+        goal, o, title, late = nil, nil, nil, nil
+    end
+    h.list.frame:SetShown(not mini); h.gear:SetShown(not mini)
     for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.back, h.after, h.note }) do s:Hide() end
     for _, s in ipairs(h.dots) do s:Hide() end
     for _, s in ipairs(h.links) do s:Hide() end
@@ -548,14 +582,15 @@ function U.DrawTracker()
     h.close:SetShown(not U.moving)
 
     -- At the top: the goal in its color, how far it is, and what it still needs.
-    h.name:SetWidth(goal and first and 126 or 176) -- a long name takes two lines beside the buttons
-    h.name:SetText(goal and (KINDS_TINT[goal.entry.kind] or "|cffffd100") .. W.Goal(goal.entry) .. "|r" or L["Attune Endgame"])
+    h.name:SetWidth(mini and 250 or goal and first and 126 or 176) -- a long name takes two lines beside the buttons
+    h.name:SetText(goal and (KINDS_TINT[goal.entry.kind] or "|cffffd100") .. W.Goal(goal.entry) .. "|r" or run and U.Names(run) or L["Attune Endgame"])
     local y = -math.max(30, h.name:GetStringHeight() + 14)
     local function put(s, text, inset, gap)
         if not text then return end
         s:ClearAllPoints(); s:SetPoint("TOPLEFT", inset, y); s:SetWidth(290 - inset); s:SetText(text); s:Show()
         y = y - s:GetStringHeight() - (gap or 3)
     end
+    if mini then y = y + 4; put(h.count, far, 10) end
     if goal then
         h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -116, -4)
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p); h.bar:Show()
@@ -616,7 +651,7 @@ function U.DrawTracker()
     else
         put(h.title, title, 10, 5); put(h.where, title and where, 10, 5)
     end
-    put(h.note, not waiting and U.TrackerNote() or nil, 10)
+    put(h.note, not waiting and not mini and U.TrackerNote() or nil, 10)
     h.more.frame:SetShown(late == true)
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
     for _, b in ipairs(h.placing) do b.frame:SetShown(U.moving == true) end
@@ -1518,7 +1553,7 @@ local function render(body, width, _, height)
         end
         U.goals = assert(l.NewForm(body, goalItems(), function() U.window.Refresh() end, { headings = "rule" }))
         U.snooze = assert(l.NewControl(body, { kind = "button", title = L["Snooze..."], width = 110, disabled = function() if not chosen() then return L["Open a stop on the Route tab."] end end, run = snooze }))
-        U.show = assert(l.NewControl(body, { kind = "button", title = L["Show tracker"], width = 130, run = function() ns.Settings.Set("tracker", true) end }))
+        U.show = assert(l.NewControl(body, { kind = "button", title = L["Show tracker"], width = 130, run = function() if small() == "hide" then U.peek = true end; ns.Settings.Set("tracker", true) end }))
     end
     local screen = U.tab == "route" and U.picking and not U.demo and not U.Message() and "table" or U.tab
     U.tabs.Refresh(width)
@@ -1534,7 +1569,7 @@ local function render(body, width, _, height)
     showGoalCards(screen == "goals")
     U.goals.frame:SetShown(screen == "goals"); U.gates:SetShown(screen == "goals")
     U.snooze.frame:SetShown(screen == "route")
-    U.show.frame:SetShown(screen == "route" and not profile().tracker)
+    U.show.frame:SetShown(screen == "route" and (not profile().tracker or small() == "hide"))
     if screen == "goals" then
         y = drawGoalCards(body, width, y)
         U.goals.frame:ClearAllPoints(); U.goals.frame:SetPoint("TOPLEFT", 0, -y)
@@ -1819,7 +1854,7 @@ function U.Minimap()
         b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
         local icon = b:CreateTexture(nil, "BACKGROUND"); icon:SetTexture(ICON); icon:SetSize(20, 20); icon:SetPoint("TOPLEFT", 7, -5)
         local ring = b:CreateTexture(nil, "OVERLAY"); ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder"); ring:SetSize(53, 53); ring:SetPoint("TOPLEFT")
-        b:SetScript("OnClick", function(_, button) if button == "RightButton" then ns.OpenSettings("home") else ns.Log("minimap button: clicked"); ns.Settings.Set("tracker", not profile().tracker) end end)
+        b:SetScript("OnClick", function(_, button) if button == "RightButton" then ns.OpenSettings("home") else ns.Log("minimap button: clicked"); U.ToggleTracker() end end)
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             GameTooltip:SetText(L["Attune Endgame"])
