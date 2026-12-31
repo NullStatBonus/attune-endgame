@@ -14,7 +14,7 @@ jobs:
           fetch-depth: 0
       - name: Install LuaJIT
         run: sudo apt-get update && sudo apt-get install -y luajit python3-venv
-      # CheckThat main after v1.9.0, for the offline tools only. Use the same pin in ci.yml and release.yml.
+      # The newest commit on CheckThat main whose CI passed. Use the same pin in ci.yml and release.yml.
       - uses: actions/checkout@v5
         with:
           repository: NullStatBonus/wow-checkthat
