@@ -1,0 +1,5 @@
+- [x] Work and words for 7481 and 7482
+- [x] The other quests with one person for both ends checked, words for 6823, 9122 and 9123
+- [x] The guide check, and a test for both factions
+- [x] Prepared orders without more dungeon runs
+- [x] Changelog

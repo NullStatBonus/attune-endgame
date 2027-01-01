@@ -64,6 +64,7 @@ LINKS.update({i: {**LINKS.get(i, {}), "work": w} for i, w in {
     # The giver hands over what is to be delivered, or there is only someone to listen to: no stop between the two.
     **dict.fromkeys((1429, 1469, 3702, 4062, 4183, 4184, 4186, 4808, 4810, 5462, 5465, 5522, 6501, 6568, 6601, 9122, 9123)),
     4143: "The Temple of Atal'Hakkar", 4146: "The Temple of Atal'Hakkar", 5306: "Lower Blackrock Spire", 5127: "Upper Blackrock Spire", 5526: "Dire Maul",
+    7481: "Dire Maul", 7482: "Dire Maul", # the remains lie in the library, the giver only waits for the news (#173)
     6821: "Upper Blackrock Spire", 6822: "Molten Core", 6824: "Molten Core",
     # Attune 16001-53 added these, and the source lacks them. The drake of 4023 appears where the player talks to Cyrus.
     # 4022 only shows him a molt the player already has.

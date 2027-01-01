@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.1
+
+- **Elven Legends** was handed in right after accepting it. It now waits for the library of Dire Maul, and the route plans the run for it.
+
 ## 0.36.0
 
 - **Which part are you running?** In Blackrock Spire the tracker asks whether you run the lower or the upper part, and follows your answer. In Dire Maul and Stratholme it asks only when it did not see which door you took. **Change** corrects it while you are inside.

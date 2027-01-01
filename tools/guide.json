@@ -8130,6 +8130,40 @@
     }
    ],
    "check": "Whether the quest log says when his story is over"
+  },
+  "Work:7481": {
+   "quests": [
+    7481
+   ],
+   "what": "Click the remains of Kariel Winthalus",
+   "where": "The Athenaeum, beside {Lorekeeper Lydros}",
+   "how": "Choose the words that mourn him"
+  },
+  "Work:7482": {
+   "quests": [
+    7482
+   ],
+   "what": "Click the remains of Kariel Winthalus",
+   "where": "The Athenaeum, beside {Lorekeeper Lydros}",
+   "how": "Choose the words that mourn him"
+  },
+  "Quest:6823": {
+   "quests": [
+    6823
+   ],
+   "how": "You have to be Honored with the Hydraxian Waterlords"
+  },
+  "Quest:9122": {
+   "quests": [
+    9122
+   ],
+   "how": "Hand over 2 Arcane Crystals, 1 Nexus Crystal and 30 gold"
+  },
+  "Quest:9123": {
+   "quests": [
+    9123
+   ],
+   "how": "It costs nothing when you are Exalted"
   }
  },
  "ways": {
