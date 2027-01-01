@@ -1790,7 +1790,7 @@ ct.test("every settings page has a line of help and its heading in the sidebar",
         local all = "\n" .. table.concat(texts(ns.window.frame, {}), "\n") .. "\n"
         for _, want in ipairs({ ... }) do ctx.ok(all:find("\n" .. want .. "\n", 1, true), page .. ": " .. want .. " in" .. all) end
     end
-    has("home", "Setup", "Display", "Addon", "Choose what comes first, and what the addon shows you.")
+    has("home", "Setup", "Display", "Addon", "Choose who you are at level 60, and what the addon shows you.")
     has("navigation", "Choose who shows the way, and how you travel.")
     has("advanced", "Record a problem and copy a report about it.", "Recording", "Enable debug recording", "Debug report", "Show debug report", "Clear", "Clear recording")
     has("about", "See the version, how to start, and every chat command.", "Compare the included versions with the ones loaded for this session.")
