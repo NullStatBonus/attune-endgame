@@ -559,6 +559,7 @@ function sign(ask)
         ask.start[1], math.floor(ask.start[2] / E.CELL), math.floor(ask.start[3] / E.CELL) }
     for k, g in ipairs(ask.goals) do
         out[#out + 1] = g.key
+        if g.entry.gear then for _, s in ipairs(g.order) do out[#out + 1] = tostring(s.ref) end end -- its steps are numbered anew
         for i, s in ipairs(g.order) do if ask.done[s.id] then n = (n * 31 + k * 1000 + i) % 1000003 end end
     end
     out[#out + 1] = n
@@ -698,7 +699,9 @@ local function plan(why)
         E.zones = E.zones or A.zones()
         E.stale = nil -- first, so an entrance learned meanwhile counts for the next plan
         local shop, bank = market()
-        known = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
+        local gear, entries = ns.Gear.Rows(lang), ns.Instances
+        if gear then entries = { unpack(ns.Instances) }; entries[#entries + 1] = ns.Gear.ENTRY end
+        known = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = entries, gear = gear,
             zones = E.zones, places = ns.Places, shut = shut, weekly = week, earn = char().earn, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = shop, bank = bank, log = log, pause = pause })
         E.data, E.trades, E.week = data, trades, week
     end
@@ -710,9 +713,10 @@ local function plan(why)
     local goals = {}
     for _, g in ipairs(E.goals) do
         local on = g.entry.open ~= false and E.Enabled(g.entry)
-        if on and (ns.db.profile.show[g.class] ~= false or g.key == char().pin) then goals[#goals + 1] = g end
+        if on and (ns.db.profile.show[g.class] ~= false or g.key == char().pin or g.entry.gear) then goals[#goals + 1] = g end
         if g.key == char().pin and (not on or ns.Chains.Complete(g, E.done)) then char().pin = nil end
     end
+    if char().pin == ns.Gear.ENTRY.key and not ns.Gear.Rows(lang) then char().pin = nil end -- its last run is gone, and the goal with it
     -- Attunements come before something only while both are left.
     local first, left = ns.Route.PRIORITIES[ns.db.profile.order] or {}, {}
     for _, g in ipairs(goals) do if #g.order > 0 and not ns.Chains.Complete(g, E.done) then left[g.class == 1] = true end end
@@ -758,7 +762,7 @@ end
 -- A choice the player makes is planned afresh; anything else keeps the current stop unless another is clearly better.
 local NOISY = { bags = true, reputation = true, moved = true }
 E.QUIET = 5
-local CHOICE = { run = true, goals = true, pin = true, skip = true, settings = true, flight = true, earn = true, play = true }
+local CHOICE = { run = true, goals = true, pin = true, skip = true, settings = true, flight = true, earn = true, gear = true, play = true }
 function E.Refresh(why)
     E.again = why or "update"
     if CHOICE[why] then E.fresh = true end
@@ -904,7 +908,13 @@ local function watchRun()
         char().slain = nil
         forget(function(_, kept) return kept.inside end)
         ran(over)
+        -- Going in for a moment is no run.
+        local one, more
+        for _, e in ipairs(ns.Runnable) do if e.map == over.map then one, more = more == nil and e or nil, true end end
+        local key = over.wing or one and one.key
+        if key and over.secs >= N.RUN[1] then ns.Gear.Ran(key, over.seen or over.tick) end
     end
+    if run and A.instance() == run.map then run.seen, run.wing = time(), E.Wing() and E.Wing().key or run.wing end
     local part = run and A.instance() == run.map and char().picked
     -- Another answer before anything is done corrects the first one. After that it is a second part.
     if part and run.part ~= part then run.part = (not run.part or run.bosses == 0 and next(run.done or {}) == nil) and part or "" end
@@ -920,7 +930,7 @@ local function watchRun()
             end
             for _, id in ipairs(dungeon and dungeon.map == run.map and stop.ids or {}) do
                 local step = E.Step(id)
-                if step and not TALK[step.type] then run.steps[id] = dungeon.key end
+                if step and not TALK[step.type] and step.attune ~= "gear" then run.steps[id] = dungeon.key end
             end
         end
     end
@@ -1168,11 +1178,11 @@ E.events = {
     end,
     -- The game loads item names when they are first asked for.
     GET_ITEM_INFO_RECEIVED = function(_, item)
-        local named = ns.Goods[item] or ns.Words.Named(item)
+        local named = ns.Goods[item] or ns.Gear.Named(item) or ns.Words.Named(item)
         for _, e in ipairs(ns.Runnable) do named = named or e.pass and e.pass.item == item end
         if named then ns.UI.Refresh() end
     end,
-    BAG_UPDATE_DELAYED = function() E.Soon(); E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
+    BAG_UPDATE_DELAYED = function() ns.Gear.Got(); E.Soon(); E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
 }
 -- Every way to talk to someone.
 for _, event in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW" }) do

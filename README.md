@@ -25,6 +25,7 @@ Attune Endgame is made for **WoW Forever**. It is not published yet: the first r
 - **Dungeon checklists.** The Dungeon checklist tab says when you are ready to enter. Choose any open dungeon or raid and see what is missing first: attunement or key, quests to collect, and items to bring.
 - **Come prepared.** Items to craft or buy get a stop at the auction house before the trip that needs them.
 - **Shopping list.** Every item and all the gold your route needs, with what is in your bags and your bank, and the stop that needs it.
+- **Gear before raids.** For Hunters so far: the best pieces for how you fight, which ones you have, and the dungeon runs on your route that can drop the others.
 - **Route control.** Turn individual dungeons, raids, keys, and optional chains on or off. Snooze stops, put one goal first, or set a travel limit for your session.
 - **Filters and warnings.** Show only attunements, dungeon quests or raid quests, inside or outside dungeons. The addon warns before your quest log gets too full, lists the quests in it that your route does not need, and names the level, reputation or gold a quest waits for.
 - **Missing reputation.** See how much a quest still needs, and put earning it on your route when you want to. So far for Timbermaw Hold.
@@ -70,4 +71,4 @@ Click the minimap button to show or hide the tracker, right-click it for setting
 
 ## License & notices
 
-Licensed under MIT ([LICENSE](LICENSE)). Quest places come from [MetaForge](https://metaforge.app), roads and zone crossings from [Mapzeroth](https://github.com/tr0tsky0/Mapzeroth). See [THIRD_PARTY.md](THIRD_PARTY.md) for third-party notices.
+Licensed under MIT ([LICENSE](LICENSE)). Quest places and item facts come from [MetaForge](https://metaforge.app), roads and zone crossings from [Mapzeroth](https://github.com/tr0tsky0/Mapzeroth). See [THIRD_PARTY.md](THIRD_PARTY.md) for third-party notices.

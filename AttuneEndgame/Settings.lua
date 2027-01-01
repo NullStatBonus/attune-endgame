@@ -234,6 +234,7 @@ S.TOPICS = {
     route = {
         { "/aeg time <minutes>", L["Limit the travel time, such as /aeg time 120."] }, { "/aeg time 0", L["Remove the limit."] },
         { "/aeg shop", L["See the items and gold your route needs."] },
+        { "/aeg gear", L["See the best gear before raids, and where to get it."] },
         { "/aeg times", L["See the dungeon and riding times of your own runs."] }, { "/aeg times clear", L["Ask to clear the measured times."] },
         { "/aeg pause", L["Pause the route: no next stop and no waypoint."] }, { "/aeg play", L["Plan the route from where you are, and go on."] },
         { "/aeg macro", L["Get a macro that targets who the current step is about."] },
@@ -352,7 +353,7 @@ local function pages(l)
         { id = "summary", title = L["About"], render = function(body, width)
             width = math.min(width, 600) -- a tab that draws itself gets the full width
             about = about or assert(l.NewAbout(body, width, ns.LibThatThatPins, { heading = L["Attune Endgame · Version %s"]:format(tostring(ns.Adapter.version(name))),
-                purpose = L["Plans the best route through your level 60 attunements, dungeons and raids. Quest chains come from Attune by CixiDelmont. Quest places come from MetaForge, https://metaforge.app"],
+                purpose = L["Plans the best route through your level 60 attunements, dungeons and raids. Quest chains come from Attune by CixiDelmont. Quest places and item facts come from MetaForge, https://metaforge.app"],
                 gettingStarted = L["Getting started"], guide = L["Open a flight master's map once, then follow the tracker. Type /aeg for the full route."],
                 libraries = L["Libraries"], library = L["Library"], status = L["Status"], libraryHelp = L["Compare the included versions with the ones loaded for this session."],
                 embedded = L["Embedded"], active = L["Active"], missing = L["Missing"], older = L["Older"], newer = L["Newer"], matching = L["Matching"] }))

@@ -127,8 +127,9 @@ function A.questName(id)
     if id == 0 then return ns.L["the weekly dungeon quest"] end
     return call("GetQuestInfo", from(C_QuestLog, "GetQuestInfo") or from(C_QuestLog, "GetTitleForQuestID"), id)
 end
--- Only WoW Forever has the weekly dungeon quest.
+-- Only WoW Forever has the weekly dungeon quest, and the items of the gear lists.
 if (select(4, GetBuildInfo()) or 0) < 16000 then
+    ns.GearData.lists = {}
     for _, list in ipairs({ ns.Instances, ns.Runnable }) do for i = #list, 1, -1 do if list[i].weekly then table.remove(list, i) end end end
 end
 function A.itemCount(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id, true) end

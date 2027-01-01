@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.41.0
+
+- **Gear** is a new tab in the route window, for Hunters on WoW Forever so far. It lists the best pieces you can get before raids, which ones you have, and where the others come from. Choose how you fight, and whether you want what is easier to get or the best there is. Open it with `/aeg gear`.
+- **Your dungeon runs name the gear that can drop.** The route, the Dungeon checklist and the tracker tell you which of your pieces are in there.
+- **Gear never adds a dungeon run by itself.** Press **Add 1 run** beside a piece when you want one. When the run is over it leaves your route, whether or not the piece dropped.
+
 ## 0.40.0
 
 - **The weekly dungeon quest can be on your route.** Turn on **Weekly dungeon quest** under Goals. The route leads to Pix Xizzix in Booty Bay, then adds the three bosses of this week's quest to your dungeon runs, and the way back. Done this week, it leaves the route. After the weekly reset it comes back. It is off until you turn it on.

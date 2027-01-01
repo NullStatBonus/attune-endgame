@@ -155,7 +155,7 @@ end
 local BLANK = "|TInterface\\AddOns\\AttuneEndgame\\Media\\blank:1:18|t  "
 -- The last touch on the rows of a list: gold headings, entries set in below them, pictures and colored names.
 -- tab: its headings say how many follow, and fold. What the player folded stays so until the next /reload. What is collected starts folded.
-U.folds, U.heads = { sheet = { got = true }, shop = {} }, {}
+U.folds, U.heads = { sheet = { got = true }, shop = {}, gear = { got = true } }, {}
 local function finish(rows, tab)
     local list, out, head, n, missing = named(), {}, nil, 0, 0
     local folds = tab and U.folds[tab]
@@ -309,6 +309,7 @@ function U.Tracker()
     h.now = label(h, "GameFontHighlightLarge", 1, 1, 1)
     h.tick = assert(l.NewControl(h, { kind = "button", title = L["Done"], tip = L["Go on to the next step"], width = 60, minWidth = 24, run = function() if U.ticking then E.Mark(U.ticking, true) end end }))
     h.back = label(h, "GameFontHighlightSmall", 1, 1, 1)
+    h.loot = label(h, "GameFontHighlightSmall", 1, 1, 1)
     h.part, h.parts = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67), {}
     h.change = assert(l.NewControl(h, { kind = "button", title = L["Change"], tip = L["Say which part of the dungeon you are running"], width = 60, minWidth = 24, emphasis = "quiet", run = E.Repick }))
     h.clean = assert(l.NewControl(h, { kind = "button", title = L["Clean up"], tip = L["See which quests can go. The addon never drops a quest."], width = 84, minWidth = 24, run = function() U.Clean() end }))
@@ -559,6 +560,7 @@ local function trail(route, stop, next, goal)
         o.ready = text and (yes and green(L["Ready to enter"]) or amber(text)) -- how many are in the log is said above
         o.own = own
         o.back = W.Return(route, stop)
+        o.loot = W.Loot(inside, here and of[at])
     end
     return o
 end
@@ -611,7 +613,7 @@ function U.DrawTracker()
     if ask then goal, o, title, late, run, far = nil, nil, nil, nil, W.Whole(ask), mini and L["Which part are you running?"] or nil end
     h.list.frame:SetShown(not mini); h.gear:SetShown(not mini); h.play.frame:Hide()
     if h.pause then h.pause:SetShown(not mini and not paused and not waiting and not U.demo and not U.moving) end
-    for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.back, h.after, h.note, h.part }) do s:Hide() end
+    for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.back, h.after, h.note, h.part, h.loot }) do s:Hide() end
     for _, b in pairs(h.parts) do b.frame:Hide() end
     for _, b in ipairs({ h.change, h.clean, h.notnow }) do b.frame:Hide() end
     for _, s in ipairs(h.dots) do s:Hide() end
@@ -698,6 +700,7 @@ function U.DrawTracker()
         if not o.own then put(h.ready, o.ready, inset) end
         if not o.close then put(h.whom, o.whom, inset) end
         y = y - 3
+        put(h.loot, o.loot and amber(o.loot), 10)
         put(h.back, o.back and blue(o.back), 10)
         put(h.after, o.after, 10)
     else
@@ -720,7 +723,7 @@ function U.DrawTracker()
     for _, b in ipairs(h.placing) do b.frame:SetShown(U.moving == true) end
     h:SetHeight((waiting and 110 or -y + 6) + (U.moving and 32 or 0))
     U.Look()
-    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.how, h.ready, h.whom, h.back, h.after, h.note, h.part }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.how, h.ready, h.whom, h.back, h.after, h.note, h.part, h.loot }) do s:SetAlpha(t.text / 100) end
     for _, list in ipairs({ { h.bar, h.divider }, h.dots, h.links }) do for _, s in ipairs(list) do s:SetAlpha(t.icon / 100) end end
     if not U.dragged then place() end
     h:Show()
@@ -830,6 +833,7 @@ local function routeRows()
         rows[#rows + 1] = { id = "never", title = dim(L["Finish or drop these yourself. Attune Endgame never drops a quest."]) }
         rows[#rows + 1] = { id = "stops", title = L["Your route"], separator = true }
     end
+    local pieces = not U.demo and ns.Gear.Pieces() or {}
     for i, stop in ipairs(not U.Message() and route.stops or {}) do
         local paint = stop.beyond and dim or i == 1 and gold or tostring
         if stop.beyond and not late then late = true; rows[#rows + 1] = { id = "late", title = L["Beyond your travel limit"], separator = true } end
@@ -838,6 +842,8 @@ local function routeRows()
         if ready then where = yes and green(ready) or amber(ready) end
         local help = not U.demo and W.Help(stop)
         if help then where = L["%s · %s"]:format(amber(help == "group" and L["Needs a group"] or L["Elite: bring help"]), where) end
+        local loot = #ns.Gear.In(stop.place.instance, pieces)
+        if loot > 0 then where = L["%s · %s"]:format(where, amber(loot == 1 and L["1 piece of your gear can drop"] or L["%d pieces of your gear can drop"]:format(loot))) end
         rows[#rows + 1] = { id = "s" .. i, title = paint(L["%d. %s"]:format(i, W.Title(stop))), detail = W.For(stop) and L["%s · %s"]:format(where, W.For(stop)) or where,
             trailing = (i == 1 and L["%s away"] or L["then %s travel"]):format(W.Time(stop.travel)),
             expand = { title = L["Show the steps"], expanded = open == i } }
@@ -940,6 +946,10 @@ local function active(key) for _, g in ipairs(E.active or {}) do if g.key == key
 -- Not planned yet, because the route is long, or not wanted.
 local function absent(stop) return E.route.more and active((stop.place.instance.of or stop.place.instance).key) and L["Later on your route"] or L["Not on your route"] end
 
+-- Where a piece of gear is worn.
+local SLOT = { Head = L["Head"], Neck = L["Neck"], Shoulder = L["Shoulders"], Back = L["Back"], Chest = L["Chest"], Wrist = L["Wrists"], Hands = L["Hands"], Waist = L["Waist"], Legs = L["Legs"], Feet = L["Feet"],
+    Finger = L["Ring"], Trinket = L["Trinket"], Weapon = L["Weapon"], Off = L["Off hand"], Ranged = L["Ranged weapon"] }
+
 local function sheetRows()
     local rows, route = {}, U.Route()
     if U.demo or E.problem or not E.route then return rows end
@@ -1004,6 +1014,11 @@ local function sheetRows()
         rows[#rows + 1] = { id = "party", title = whole and L["%d of %d members also need %s"]:format(want, others, W.Goal(whole)) or L["%d of %d members also need this place"]:format(want, others),
             detail = heard < others and L["%d members do not share their needs"]:format(others - heard) or nil }
     end
+    local loot = ns.Gear.In(chosen.place.instance)
+    if loot[1] then head("loot", L["Your gear can drop here"]) end
+    for _, p in ipairs(loot) do
+        rows[#rows + 1] = { id = "p" .. p.item, glyph = A.itemIcon(p.item) or "Interface\\Icons\\INV_Misc_QuestionMark", title = W.Item(p.item), detail = dim(L["%s · %s"]:format(W.Dropper(p), SLOT[p.slot])) }
+    end
     if #got > 0 then
         head("got", L["Collected"]); rows[#rows].quiet = true
         for _, row in ipairs(got) do rows[#rows + 1] = row end
@@ -1061,6 +1076,46 @@ local function shopText()
         line = line and line .. " · " .. text or text
     end
     return #parts > 0 and table.concat(parts, ", ") or L["You have everything"], line or amber(L["Not needed on the route yet"])
+end
+
+-- The best gear: what can drop on the route comes first, what the player has folds away at the end.
+local GROUPS = {
+    { "route", L["Can drop on your route"], function(p) return p.from == "drop" and p.stop end },
+    { "other", L["Drops in other dungeons"], function(p) return p.from == "drop" end },
+    { "quest", L["Quests"], function(p) return p.from == "quest" or p.from == "set" end },
+    { "buy", L["Buy or craft"], function(p) return p.from == "buy" or p.from == "craft" or p.from == "world" end },
+    { "fame", L["Reputation and PvP"], function() return true end },
+}
+local function gearRows()
+    local rows, lists, got = {}, {}, {}
+    if U.demo then return rows end
+    for _, p in ipairs(ns.Gear.Pieces()) do
+        local row = { id = "p" .. p.item, glyph = A.itemIcon(p.item) or "Interface\\Icons\\INV_Misc_QuestionMark", title = W.Item(p.item), detail = dim(L["%s · %s"]:format(SLOT[p.slot], W.Origin(p))), stop = p.stop or 0 }
+        if p.have then row.trailing, row.detail = green(L["Done"]), dim(SLOT[p.slot]); got[#got + 1] = row
+        else
+            if p.run then row.id, row.trailing = "gearoff:" .. p.item, link(L["Remove the run"])
+                if p.stop then row.detail = row.detail .. dim(" · " .. L["stop %d"]:format(p.stop)) end
+            elseif p.stop then row.trailing = L["stop %d"]:format(p.stop)
+            elseif p.from == "drop" and ns.Gear.Reachable(p) and E.route and profile().where ~= "outside" then row.id, row.trailing = "gearon:" .. p.item, link(L["Add 1 run"])
+            elseif p.gone then row.trailing = dim(L["Quest already done"]) end
+            for i, g in ipairs(GROUPS) do if g[3](p) then lists[i] = lists[i] or {}; table.insert(lists[i], row); break end end
+        end
+    end
+    for i, g in ipairs(GROUPS) do
+        if lists[i] then
+            rows[#rows + 1] = { id = g[1], title = g[2], separator = true }
+            if i == 1 then
+                for n, row in ipairs(lists[i]) do row.nth = n end
+                table.sort(lists[i], function(a, b) if a.stop ~= b.stop then return a.stop < b.stop end return a.nth < b.nth end)
+            end
+            for _, row in ipairs(lists[i]) do row.stop, row.nth = nil, nil; rows[#rows + 1] = row end
+        end
+    end
+    if got[1] then
+        rows[#rows + 1] = { id = "got", title = L["You have these"], separator = true, quiet = true }
+        for _, row in ipairs(got) do row.stop = nil; rows[#rows + 1] = row end
+    end
+    return rows
 end
 
 -- With U.query only the steps that have that text, and the goals they belong to.
@@ -1233,9 +1288,9 @@ local function gateText()
     return #out > 0 and L["Waiting on"] .. "\n" .. table.concat(out, "\n") or ""
 end
 
-local EMPTY = { shop = L["Nothing to buy or bring."], sheet = L["Nothing to prepare."], done = L["Nothing finished yet."], route = L["No stops left."] }
+local EMPTY = { shop = L["Nothing to buy or bring."], sheet = L["Nothing to prepare."], done = L["Nothing finished yet."], route = L["No stops left."], gear = L["There is no gear list for your class yet."] }
 local SOURCE = { route = function() return finish(routeRows()) end, sheet = function() return finish(sheetRows(), "sheet") end,
-    shop = function() return finish(shopRows(), "shop") end, done = function() return finish((doneRows())) end }
+    shop = function() return finish(shopRows(), "shop") end, done = function() return finish((doneRows())) end, gear = function() return finish(gearRows(), "gear") end }
 
 local function pick(id)
     id = tostring(id)
@@ -1252,6 +1307,7 @@ local function pick(id)
     end
     local what, faction = id:match("^(%a+):(%d+)$")
     if what == "helps" then U.helps = U.helps ~= faction and faction or nil; U.window.Refresh(); return end
+    if what == "gearon" or what == "gearoff" then ns.Gear.Run(tonumber(faction), what == "gearon"); return end
     if what == "earn" or what == "unearn" then U.helps, U.open = nil, nil; E.Earn(tonumber(faction), what == "earn"); return end
     if U.heads[U.tab] and U.heads[U.tab][id] then U.folds[U.tab][id] = not U.folds[U.tab][id] or nil; U.window.Refresh(); return end
     local i, route = tonumber(id:match("^s(%d+)$")), U.Route()
@@ -1456,6 +1512,12 @@ local function newCard(body)
     U.lead = control { kind = "button", title = L["Put this first on my route"], width = 200, minWidth = 60, accent = { 0.85, 0.65, 0.18 },
         disabled = function() if U.leads and ns.db.char.pin == U.leads then return L["This is first on your route."] end end,
         run = function() if U.leads then if not E.Enabled(entryOf(U.leads)) then E.SetEnabled(U.leads, true) end; U.Choose(U.leads) end end }
+    local builds = {}
+    for _, id in ipairs(ns.Gear.Lists() and ns.Gear.Lists().order or {}) do builds[#builds + 1] = { id = id, title = W.BUILD[id] } end
+    if builds[1] then U.build = control { kind = "dropdown", width = 170, choices = builds, get = function() return (ns.Gear.Choice()) end, set = function(id) ns.Gear.Choose("build", id) end } end
+    U.list = control { kind = "dropdown", width = 150, choices = { { id = "easy", title = L["Easier to get"] }, { id = "best", title = L["Best before raids"] } },
+        get = function() return select(2, ns.Gear.Choice()) end, set = function(id) ns.Gear.Choose("list", id) end }
+    for _, c in ipairs({ U.list, U.build }) do if c.menu then closeOutside(c.menu, function() return c.frame end) end end
     U.back = control { kind = "button", title = L["Back"], width = 64, minWidth = 50, run = function() U.picking = nil; U.window.Refresh() end }
     U.orders = U.Personas(body)
     U.orGoal = label(body, "GameFontNormalSmall", 0.85, 0.7, 0.35)
@@ -1492,6 +1554,11 @@ local function cardText(screen)
         if U.demo or E.problem or not E.route then return L["Shopping list"], false, problem or "" end
         local head, line = shopText()
         return head, false, line
+    end
+    if screen == "gear" then
+        local all, have = ns.Gear.Pieces(), 0
+        for _, p in ipairs(all) do if p.have then have = have + 1 end end
+        return #all > 0 and L["%d of %d pieces"]:format(have, #all) or L["Gear"], false, problem or L["A piece that does not drop never holds up your route."]
     end
     if screen == "sheet" then
         -- Also without a stop on the route: any dungeon can be looked up.
@@ -1532,7 +1599,7 @@ end
 local function drawCard(body, width, y, screen)
     if not U.card then newCard(body) end
     local title, button, text, p = cardText(screen)
-    for _, c in ipairs({ U.pick, U.clear, U.lead, U.time, U.filter, U.back, U.kindBar, U.trace, U.room, U.next, U.orders }) do c.frame:Hide() end
+    for _, c in ipairs({ U.pick, U.clear, U.lead, U.time, U.filter, U.back, U.kindBar, U.trace, U.room, U.next, U.orders, U.list, U.build }) do c.frame:Hide() end
     -- Hiding a search box takes the cursor out of it, and every letter draws the card again.
     U.search.frame:SetShown(screen == "done")
     local left, right, top = 8, 8, -7
@@ -1559,7 +1626,8 @@ local function drawCard(body, width, y, screen)
             put(U.lead, 200)
         end
     end
-    local two = screen == "route" or screen == "sheet" and U.leads ~= nil
+    if screen == "gear" then function buttons() put(U.list, 150); put(U.build, 170) end end
+    local two = screen == "route" or screen == "sheet" and U.leads ~= nil or screen == "gear" and ns.Gear.Lists() ~= nil
     local narrow = two and width < 460
     if two and not narrow then buttons() elseif screen == "table" then put(U.back, 64, "left") elseif screen == "done" then put(U.search, math.min(200, width / 2)) end
     U.head:SetShown(not button)
@@ -1629,8 +1697,10 @@ end
 local function render(body, width, _, height)
     local l = lib(17, "NewControl", "NewTracker", "NewForm")
     if not U.tabs then
-        U.tabs = assert(l.NewControl(body, { kind = "tabs", tabStyle = "underline", choices = { { id = "route", title = L["Route"] }, { id = "sheet", title = L["Dungeon checklist"] }, { id = "shop", title = L["Shopping list"] },
-            { id = "goals", title = L["Goals"] }, { id = "done", title = L["Completed"] } }, get = function() return U.tab end, set = function(id)
+        local choices = { { id = "route", title = L["Route"] }, { id = "sheet", title = L["Dungeon checklist"] }, { id = "shop", title = L["Shopping list"] },
+            { id = "goals", title = L["Goals"] }, { id = "done", title = L["Completed"] } }
+        if ns.Gear.Lists() then table.insert(choices, 4, { id = "gear", title = L["Gear"] }) end
+        U.tabs = assert(l.NewControl(body, { kind = "tabs", tabStyle = "underline", choices = choices, get = function() return U.tab end, set = function(id)
                 -- The checklist opens at the dungeon stop that is open on the Route tab, or at the next one.
                 local stop, i = opened()
                 if id == "sheet" and U.tab == "route" then U.sheet = stop and stop.place.instance and not U.demo and nameOf(E.route, i) or nil end

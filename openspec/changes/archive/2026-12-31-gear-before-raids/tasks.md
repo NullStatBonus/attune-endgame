@@ -1,0 +1,4 @@
+- [x] The lists, chosen by comparing stats
+- [x] The Gear tab, the route, the checklist and the tracker
+- [x] A run added by the player, and its end
+- [x] Tests on Era and Forever
