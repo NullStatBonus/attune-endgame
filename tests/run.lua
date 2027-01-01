@@ -656,6 +656,34 @@ test("attunements come before dungeon quests that are out of the way", function(
     local w = words(build(goals({ ony = true, lbrs = true }, fix.quests), { Rep9000 = true }))
     assert(index(w, "Turn In1006") < index(w, "Quest1003"), table.concat(w, " "))
 end)
+test("what comes first: attunements before the rest, or only without one more run", function()
+    local g, have = goals({ ony = true, lbrs = true, brd = true }, fix.quests), { Rep9000 = true }
+    local order = R.Order("Q1003 P1001 T1001 P1002 W1005 T1005 P1006 T1006")
+    local function go(more)
+        local o = { order = order, log = { have = 0, max = 40 }, onQuest = function() return false end }
+        for k, v in pairs(more or {}) do o[k] = v end
+        local r = build(g, have, o)
+        local n, last, sum = 0, 0, 0
+        for i, s in ipairs(r.stops) do sum = sum + #s.ids; if s.place.instance then n = n + 1 end; if s.goals.ony then last = i end end
+        return r, n, last, sum
+    end
+    local plain, runs, late, all = go()
+    local r, _, last, sum = go { unlock = "first" }
+    assert(last <= late, "attuned no later: " .. last .. " of " .. late); eq(sum, all, "nothing is lost")
+    local w = words(r); assert(index(w, "Turn In1006") < index(w, "Quest1003"), table.concat(w, " "))
+    local _, whole = go { complete = true }
+    local _, n, soon, same = go { complete = true, unlock = "then" }
+    eq(n, whole, "not one run more"); eq(same, all); assert(soon <= late)
+    -- A goal the player put first wins, and without an attunement the order changes nothing.
+    eq(table.concat(keys((go { pin = "lbrs", unlock = "first" })), " "), table.concat(keys((go { pin = "lbrs" })), " "))
+    g = goals({ lbrs = true, brd = true }, fix.quests)
+    eq(table.concat(keys((go { unlock = "first" })), " "), table.concat(keys((go())), " "))
+    -- The goal a persona is about comes before the attunements.
+    g = goals({ ony = true, lbrs = true }, fix.quests)
+    w = words(build(g, have)); assert(index(w, "Turn In1006") < index(w, "Quest1003"), "attunements lead the live planner")
+    w = words(build(g, have, { front = "lbrs" })); assert(index(w, "Quest1003") < index(w, "Turn In1006"), table.concat(w, " "))
+    for id, p in pairs(R.PRIORITIES) do assert(p.unlock == nil or ns.Shorten.UNLOCK[p.unlock], id) end
+end)
 test("quests wait for level, reputation and the right faction", function()
     local q = { [1005] = { level = 61, take = { 1455, 30, 60, "x" } } }
     local r = build(goals({ ony = true }, q), nil, { done = C.Finished(goals({ ony = true }, q), function() return false end) })

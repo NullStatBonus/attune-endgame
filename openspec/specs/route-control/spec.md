@@ -42,7 +42,7 @@ Route, Dungeon checklist, Goals, Completed and the goal table SHALL have the sam
 - **THEN** the header card stays at the same place
 
 ### Requirement: Filters in one menu
-Filters SHALL be in one menu that stays open while the player chooses. While a filter is on that the chosen persona did not set, a line SHALL say what is hidden and offer to show all. While all filters are as the persona set them, the filter button SHALL name the persona instead, where there is room.
+Filters SHALL be in one menu that stays open while the player chooses. While a filter is on that the chosen persona did not set, a line SHALL say what is hidden and offer to show all. While all filters are as the persona set them, there SHALL be no such line and no count on the filter button.
 
 #### Scenario: Filter on
 - **WHEN** dungeon quests are hidden by the player
@@ -60,8 +60,8 @@ A second click on the button of an open menu SHALL close it, and so SHALL a clic
 - **THEN** the menu closes and stays closed
 
 ### Requirement: Choose the order
-The player SHALL be able to choose Fastest route, Complete dungeons or Attunements first above the goal table, in the intro, in Settings and by command. Fastest route SHALL be the default. Choosing an order SHALL take back a goal put first. The header SHALL name the order in use when no goal is first.
+The title above the route SHALL name the persona, or the goal put first. A click SHALL offer the personas, Custom and the table of goals. Settings SHALL offer the same personas. Choosing a persona SHALL take back a goal put first. Custom and a command SHALL offer five orders: Fastest route, Complete dungeons, Attunements first, Complete dungeons then attunements, and Attunements then complete dungeons. Without a persona, Fastest route SHALL be the default and the title SHALL name the order.
 
 #### Scenario: Switch
-- **WHEN** the player chooses Attunements first
-- **THEN** the route is planned afresh in that order
+- **WHEN** the player chooses Raider
+- **THEN** the route is planned afresh with attunements and keys first

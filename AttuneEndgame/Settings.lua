@@ -86,7 +86,6 @@ S.KEYS = {
 local function home(key) return key:match("^tracker%.") and p().hud or key:match("^show%.") and key ~= "show.where" and p().show or p() end
 local WHERE = { both = true, outside = true, inside = true }
 local INSIDE = { show = true, minimize = true, hide = true }
-local ORDER = { short = true, complete = true, attunements = true }
 
 function S.Get(key)
     local goal = key:match("^goal%.(%w+)$")
@@ -112,7 +111,7 @@ function S.Set(key, value)
             for _, c in ipairs(ns.Themes() and ns.Themes().choices or {}) do if c.id == text then value = text end end
         end
         if k[2] == "where" then value = WHERE[text] and text end
-        if k[2] == "order" then value = ORDER[text] and text end
+        if k[2] == "order" then value = ns.Route.PRIORITIES[text] and text end
         if k[2] == "inside" then value = INSIDE[text] and text end
     end
     if k[2] == "bool" and type(value) ~= "boolean" then return false, L["Use on or off."] end
@@ -126,7 +125,7 @@ function S.Set(key, value)
         return true
     end
     if k[2] == "where" and not value then return false, L["Use both, outside or inside."] end
-    if k[2] == "order" and not value then return false, L["Use short, complete or attunements."] end
+    if k[2] == "order" and not value then return false, L["Use short, complete, attunements, complete-attunements or attunements-complete."] end
     if k[2] == "inside" and not value then return false, L["Use show, minimize or hide."] end
     if k[2] == "icon" and not value then return false, L["Use none, star, circle, diamond, triangle, moon, square, cross or skull."] end
     if k[2] == "nav" and not value then return false, L["Use auto, tomtom, waypointui or native."] end
@@ -295,16 +294,14 @@ end
 local function pages(l)
     local provider = assert(ns.LTTProvider(16, "NewProfilesPage"))
     local out = {
-        assert(l.NewFormPage({ id = "home", title = L["Home"], group = L["Setup"], help = L["Choose what comes first, and what the addon shows you."], scope = scope, items = {
+        assert(l.NewFormPage({ id = "home", title = L["Home"], group = L["Setup"], help = L["Choose who you are at level 60, and what the addon shows you."], scope = scope, items = {
             { heading = L["Persona"] },
             live(personaNow),
-            { actions = { { title = L["Choose a persona..."], run = function() ns.Intro.Open() end } } },
-            { heading = L["What comes first"] },
-            live(function() return ns.db.char.pin and L["Now: %s"]:format(ns.UI.First() and L["%s first"]:format(ns.Words.Goal(ns.UI.First().entry)) or ns.Words.Order()) or L["The order of your route."] end),
+            live(function() return ns.db.char.pin and ns.UI.First() and L["Now: %s"]:format(L["%s first"]:format(ns.Words.Goal(ns.UI.First().entry))) or L["What comes first: %s"]:format(ns.Words.Order()) end),
             { create = function(parent)
-                local cards = assert(ns.LTTProvider(17, "NewChoiceCards").NewChoiceCards(parent, ns.Words.ORDERS, ns.UI.Ordered, ns.UI.Order, false, { action = true }))
-                return { frame = cards.frame, Refresh = cards.Refresh }
+                return ns.UI.Personas(parent)
             end },
+            { actions = { { title = L["Show the personas..."], run = function() ns.Intro.Open() end } } },
             { heading = L["Your route"] },
             check("tracker", L["Show the tracker"], L["Keeps the current step on screen."]),
             { kind = "choice", title = L["Tracker in dungeons and raids"], fieldKey = "tracker.in-dungeons", choices = { { id = "show", title = L["Show"] }, { id = "minimize", title = L["Minimize"] }, { id = "hide", title = L["Hide"] } },

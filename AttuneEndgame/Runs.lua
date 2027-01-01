@@ -11,13 +11,19 @@ X.GAIN = 900 -- seconds another dungeon has to save before the route changes
 X.KEY = 1e6 -- a wing nobody may be able to open comes last
 
 local function sum(route, o)
-    local v = { all = 0, inside = 0, by = {}, secs = route.seconds, over = route.over ~= nil, steps = 0, route = route, names = {} }
-    function v.price() return v.inside + v.secs + (v.locked and X.KEY or 0) end
-    local seen, last = {}, nil
+    local v = { all = 0, inside = 0, opened = 0, by = {}, secs = route.seconds, over = route.over ~= nil, steps = 0, route = route, names = {} }
+    function v.price() return v.inside + v.secs + v.opened + (v.locked and X.KEY or 0) end
+    local seen, last, clock = {}, nil, 0
+    local weight, opening = not o.pin and o.unlock and ns.Shorten.UNLOCK[o.unlock], {}
+    for _, g in ipairs(weight and o.goals or {}) do if (g.class or ns.Chains.Class(g.entry)) == 1 then opening[g.key] = true end end
     for i, stop in ipairs(route.stops) do
+        if weight then
+            clock = clock + stop.travel + (stop.place.instance and stop.key == last and 0 or stop.work)
+            for key in pairs(stop.goals) do if opening[key] then v.opened = clock * weight end end
+        end
         for _, s in ipairs(stop.steps) do if not seen[s.same] then seen[s.same] = true; v.steps = v.steps + 1 end end
         if stop.place.instance and stop.key ~= last then
-            v.inside = v.inside + ns.Shorten.Run(stop, o.complete)
+            v.inside = v.inside + ns.Shorten.Run(stop, o.complete, o.unlock)
             v.all, v.by[stop.key], v.names[stop.key] = v.all + 1, (v.by[stop.key] or 0) + 1, stop.place.name
             -- lack: how many quests are too many for the log there.
             if not v.key and route.log and route.log.max then v.lack = math.max(0, stop.load - route.log.max) end

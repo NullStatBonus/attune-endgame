@@ -87,6 +87,7 @@ for t in ('npcs', 'creatures'):
         for n in re.finditer(r'\{[^{}]*"map_id": ?(\d+)[^{}]*\}', f.read_text()):
             z = re.search(r'"zone": ?"([^"]+)"', n[0])
             if z: zones[z[1]] = int(n[1])
+if len(zones) < 20: raise SystemExit('No zones were read. Copy build/metaforge from another checkout, or run tools/build_quests.py.')
 for s in data['steps'].values():
     if isinstance(s.get('LOCATION'), str): words[s['LOCATION']] = s['LOCATION']
 out.with_name('attune.json').write_text(json.dumps(data)) # for tools/intake.py

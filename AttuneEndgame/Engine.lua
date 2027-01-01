@@ -541,7 +541,7 @@ E.CELL = 4000 -- yards: about a zone away, the rides to the dungeons are compare
 -- What decides which dungeon is best next. While it stays the same, nothing is compared again.
 function sign(ask)
     local log, n = ask.log or {}, 0
-    local out = { ns.db.profile.where, tostring(ask.complete), log.have or 0, log.max or 0, E.net_key, tostring(ns.db.profile.teleports), tostring(A.bindLocation()), tostring(ask.half),
+    local out = { ns.db.profile.where, tostring(ask.complete), tostring(ask.unlock), log.have or 0, log.max or 0, E.net_key, tostring(ns.db.profile.teleports), tostring(A.bindLocation()), tostring(ask.half),
         ask.start[1], math.floor(ask.start[2] / E.CELL), math.floor(ask.start[3] / E.CELL) }
     for k, g in ipairs(ask.goals) do
         out[#out + 1] = g.key
@@ -697,6 +697,10 @@ local function plan(why)
         if on and (ns.db.profile.show[g.class] ~= false or g.key == char().pin) then goals[#goals + 1] = g end
         if g.key == char().pin and (not on or ns.Chains.Complete(g, E.done)) then char().pin = nil end
     end
+    -- Attunements come before something only while both are left.
+    local first, left = ns.Route.PRIORITIES[ns.db.profile.order] or {}, {}
+    for _, g in ipairs(goals) do if #g.order > 0 and not ns.Chains.Complete(g, E.done) then left[g.class == 1] = true end end
+    local unlock = not char().pin and left[true] and left[false] and first.unlock or nil
     local from = start()
     if not from then return end
     local before = {}
@@ -704,7 +708,7 @@ local function plan(why)
     local fresh = E.fresh
     E.fresh = nil
     local ask = { goals = goals, done = E.done, start = from, zone = not A.onTaxi() and not A.instance() and select(2, A.position()) or nil, skip = skipped(), pin = char().pin,
-        budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), mine = not fresh and E.mine or nil, shakes = E.SHAKES, complete = ns.db.profile.order == "complete" or nil, run = not char().pin and char().lead or nil, half = char().half, chosen = char().next,
+        budget = E.budget, before = not fresh and before or nil, order = ns.Personas.Order(), mine = not fresh and E.mine or nil, shakes = E.SHAKES, complete = first.complete, unlock = unlock, front = ns.Personas.Front(), run = not char().pin and unlock ~= "first" and char().lead or nil, half = char().half, chosen = char().next,
         travel = network(), runs = E.Runs(), log = A.questLog(), clearing = not fresh and E.route and E.route.clearing or nil, onQuest = A.onQuest, inside = A.instance(), wing = E.Wing() and "in:" .. E.Wing().key or nil, locked = ns.Locked(function(item) return (A.inBags(item) or 0) > 0 end), hide = hide(),
         pause = pause }
     local route = ns.Route.Build(ask)
@@ -712,7 +716,8 @@ local function plan(why)
     -- The next plan goes on from this route, so it only gets better, and the way ahead stays the same.
     E.mine = not ask.pin and route.keys or nil
     ask.mine = E.mine
-    E.ask = route.prepared and not ask.pin and ask or nil
+    -- What the attunements need decides the next dungeon while they come first, so there is nothing to compare.
+    E.ask = route.prepared and not ask.pin and unlock ~= "first" and ask or nil
     if not E.ask then E.next, char().lead, char().next = nil, nil, nil end -- nothing to compare: an old choice does not come back later
     -- Steps of whole types that are switched off count as hidden too, unless a shown goal has them.
     local counted = {}

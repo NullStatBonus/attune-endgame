@@ -1,4 +1,4 @@
--- The first start: choose a persona, choose what comes first, then an optional tour of the real windows.
+-- The first start: choose a persona, for a custom one also what is on the route and what comes first, then an optional tour of the real windows.
 local name, ns = ...
 local L, A, E, W, P, U = ns.L, ns.Adapter, ns.Engine, ns.Words, ns.Personas, ns.UI
 local I = { step = 1, tours = {} }
@@ -14,7 +14,7 @@ function I.Goals(who)
     if not (E.goals and E.done and E.route) then return out end
     for class = 1, 3 do
         for _, g in ipairs(E.goals) do
-            if g.class == class and #g.order > 0 and g.entry.open ~= false and P.Wants(who, g.entry) and not ns.Chains.Complete(g, E.done) then
+            if g.class == class and #g.order > 0 and g.entry.open ~= false and P.Wants(who, g.entry, I.content) and not ns.Chains.Complete(g, E.done) then
                 local p = W.Progress(g, E.route)
                 local text = KIND[g.entry.kind]
                 if p.all > 0 then text = text .. " · " .. L["%d of %d quests done"]:format(p.done, p.all) end
@@ -28,7 +28,14 @@ end
 local function go(step)
     I.step = step
     -- The last step says that all is set up, so it is by then.
-    if step == 3 then P.Choose(I.who.id); ns.Settings.Set("order", I.order); U.Choose(I.first) end
+    if step == 3 then
+        if I.who.custom then
+            P.Custom(I.content, I.order)
+            local entry = I.first and I.Entry(I.first)
+            if entry and not E.Enabled(entry) then E.SetEnabled(entry.key, true) end
+            U.Choose(I.first)
+        else P.Choose(I.who.id) end
+    end
     I.window.Refresh()
     I.window.scroll:SetVerticalScroll(0)
 end
@@ -36,6 +43,18 @@ local function finish(tour)
     I.window.Close()
     if tour then I.Tour() else U.Open("route") end
 end
+
+-- What a custom route can have on it. The last one is a limit, not a part.
+local CONTENT = {
+    { id = "attunements", title = L["Attunements and keys"], description = L["What lets you in."] },
+    { id = "dungeons", title = L["Dungeon quests"], description = L["Every quest for level 60 dungeons."] },
+    { id = "set2", title = L["Dungeon Set 2 (Tier 0.5)"], description = L["The long chain that upgrades your dungeon set."] },
+    { id = "outside", title = L["Only outside"], description = L["Leaves out every dungeon and raid run."] },
+}
+
+-- Only a custom route has a step of its own. The others bring theirs.
+local function after(step) return step == 1 and not I.who.custom and 3 or step + 1 end
+local function before(step) return step == 3 and not I.who.custom and 1 or step - 1 end
 
 local function build(body, l)
     local function text(font, r, g, b)
@@ -64,30 +83,39 @@ local function build(body, l)
         I.window.Refresh()
     end, false, { action = true }))
     I.decks = {}
-    I.orders = assert(l.NewChoiceCards(body, W.ORDERS, function(id) return not I.first and I.order == id end, function(id)
+    I.onRoute = text("GameFontNormalSmall", 0.85, 0.7, 0.35); I.onRoute:SetText(L["What is on your route?"])
+    I.comes = text("GameFontNormalSmall", 0.85, 0.7, 0.35); I.comes:SetText(L["What comes first?"])
+    I.parts = U.CardRows(body, CONTENT, function(id) return I.content[id] == true end, function(id, on)
+        I.content[id] = on or nil
+        I.window.Refresh()
+    end, true)
+    I.ranks = text("GameFontHighlight", 1, 0.82, 0)
+    I.orders = U.CardRows(body, W.ORDERS, function(id) return not I.first and I.order == id end, function(id)
         I.order, I.first = id, nil
         I.window.Refresh()
-    end, false, { action = true }))
+    end)
     I.orGoal = text("GameFontNormalSmall", 0.85, 0.7, 0.35)
     I.later = button(L["Not now"], 90, function() I.window.Close() end)
-    I.back = button(L["Back"], 80, function() go(I.step - 1) end)
-    I.next = button(L["Next"], 90, function() go(I.step + 1) end, true)
+    I.back = button(L["Back"], 80, function() go(before(I.step)) end)
+    I.next = assert(l.NewControl(body, { kind = "button", title = L["Next"], width = 90, minWidth = 60, accent = { 0.85, 0.65, 0.18 }, run = function() go(after(I.step)) end,
+        disabled = function() if I.step == 2 and P.Empty(I.content) then return L["Choose at least one kind of quest."] end end }))
+    I.next.wide = 90
     I.start = button(L["Start"], 80, function() finish() end)
     I.show = button(L["Show me around"], 140, function() finish(true) end, true)
 end
 
 -- Cards are made for a fixed number of entries, so there is one deck for each number of goals.
-local function deck(body, l, entries)
+local function deck(body, entries)
     local d = I.decks[#entries]
     if not d then
         d = { entries = entries }
-        d.cards = assert(l.NewChoiceCards(body, d.entries, function(id) return I.first == id end, function(id)
+        d.cards = U.CardRows(body, d.entries, function(id) return I.first == id end, function(id)
             I.first = id
             I.window.Refresh()
-        end, false, { action = true }))
+        end)
         I.decks[#entries] = d
     end
-    for i, e in ipairs(entries) do d.entries[i] = e end
+    for i, e in ipairs(entries) do for k, v in pairs(e) do d.entries[i][k] = v end end
     return d.cards
 end
 
@@ -95,6 +123,12 @@ local function lines(who, all)
     local out = {}
     for _, t in ipairs(who.with) do out[#out + 1] = "|cff7fd48b+|r  " .. t end
     for _, t in ipairs(all and who.without or {}) do out[#out + 1] = "|cff808080-  " .. t .. "|r" end
+    return table.concat(out, "\n")
+end
+-- What comes first, second and last.
+local function ranks()
+    local out = {}
+    for i, t in ipairs(I.who.first or { I.first and L["%s first"]:format(W.Goal(I.Entry(I.first))) or W.Order(I.order) }) do out[i] = I.who.first and i .. ".  " .. t or t end
     return table.concat(out, "\n")
 end
 -- Puts a text at a place and says where the next one goes.
@@ -119,7 +153,7 @@ function I.Notes()
         maps and { true, L["Your flight points are known"], L["New ones count as soon as you open a flight map."] }
             or { false, L["Open a flight map once on each continent"], (A.level() or 0) >= ns.Travel.MAX and L["Until then the addon assumes that you know every flight point."]
                 or L["Until then the route uses only the flight points it has seen."] },
-        { true, L["Nothing here is final"], L["Change your persona under Settings or Filters, or type /aeg intro."] },
+        { true, L["Nothing here is final"], L["Click the title above your route to choose another persona or one goal, or type /aeg intro."] },
     }
 end
 
@@ -135,29 +169,33 @@ local STEPS = {
         at = put(I.name, x, at, w, I.who.name, 4)
         at = put(I.quote, x, at, w, I.who.quote, 8)
         at = put(I.text, x, at, w, I.who.text, 10)
-        at = put(I.lines, x, at, w, lines(I.who, true))
+        at = put(I.lines, x, at, w, lines(I.who, true), 10)
+        if I.who.first then at = put(I.ranks, x, at, w, ranks()) end
         return math.max(at, y + tall)
     end,
-    function(body, l, width, y)
+    function(body, _, width, y)
         local entries, there = I.Goals(I.who), false
         for _, e in ipairs(entries) do there = there or e.id == I.first end
         -- While the route is not planned yet, the goal put first earlier stays a choice.
         local kept = not there and not E.route and I.first and I.Entry(I.first)
-        kept = kept and kept.open ~= false and P.Wants(I.who, kept) and kept
+        kept = kept and kept.open ~= false and P.Wants(I.who, kept, I.content) and kept
         if kept then entries[1] = { id = kept.key, title = W.Goal(kept), description = KIND[kept.kind] } elseif not there then I.first = nil end
-        I.orders.frame:ClearAllPoints(); I.orders.frame:SetPoint("TOPLEFT", 0, -y); I.orders.frame:Show()
-        y = y + I.orders.Refresh(width) + 12
+        for _, s in ipairs({ { I.onRoute, I.parts }, { I.comes, I.orders } }) do
+            s[1]:ClearAllPoints(); s[1]:SetPoint("TOPLEFT", 0, -y); s[1]:Show()
+            y = y + s[1]:GetStringHeight() + 6
+            s[2].frame:ClearAllPoints(); s[2].frame:SetPoint("TOPLEFT", 0, -y); s[2].frame:Show()
+            y = y + s[2].Refresh(width) + 12
+        end
         if #entries == 0 then return y end
         y = put(I.orGoal, 0, y, width, L["Or target one goal: a dungeon is entered with all its quests"], 6)
-        local cards = deck(body, l, entries)
+        local cards = deck(body, entries)
         cards.frame:ClearAllPoints(); cards.frame:SetPoint("TOPLEFT", 0, -y); cards.frame:Show()
         return y + cards.Refresh(width)
     end,
     function(_, _, width, y)
         local bottom = picture(1, y + 1, 200)
-        local first = I.first and L["%s first"]:format(W.Goal(I.Entry(I.first))) or W.Order(I.order)
-        local at = put(I.name, 216, y, width - 216, first)
-        at = math.max(bottom, put(I.lines, 216, at, width - 216, lines(I.who))) + 14
+        local at = put(I.name, 216, y, width - 216, L["What comes first"])
+        at = math.max(bottom, put(I.ranks, 216, at, width - 216, ranks())) + 14
         for i, note in ipairs(I.Notes()) do
             put(I.marks[i], 0, at, 20, note[1] and TICK or MARK)
             at = put(I.notes[i], 24, at, width - 24, note[2] .. "\n|cffababab" .. note[3] .. "|r", 14)
@@ -174,11 +212,11 @@ local BUTTONS = {
 local function render(body, width, _, height)
     local l = ns.LTTProvider(17, "NewControl", "NewChoiceCards")
     if not I.cards then build(body, l) end
-    for _, s in ipairs({ I.edge, I.picture, I.name, I.quote, I.text, I.lines, I.orGoal, I.orders.frame, I.cards.frame, I.later.frame, I.back.frame, I.next.frame, I.start.frame, I.show.frame }) do s:Hide() end
+    for _, s in ipairs({ I.edge, I.picture, I.name, I.quote, I.text, I.lines, I.ranks, I.onRoute, I.comes, I.orGoal, I.parts.frame, I.orders.frame, I.cards.frame, I.later.frame, I.back.frame, I.next.frame, I.start.frame, I.show.frame }) do s:Hide() end
     for i = 1, 3 do I.marks[i]:Hide(); I.notes[i]:Hide() end
     for _, d in pairs(I.decks) do d.cards.frame:Hide() end
     local titles = { { L["What brings you to level 60?"], L["This sets up your route. You can change it at any time."] },
-        { L["What comes first?"], L["You can change this at any time: click the title above your route."] },
+        { L["Your own route"], L["You can change this at any time: click the title above your route."] },
         { L["You are set, %s"]:format(I.who.name), L["Your route is planned from where you stand."] } }
     local y = put(I.head, 0, 0, width, titles[I.step][1], 4)
     y = put(I.sub, 0, y, width, titles[I.step][2], 12)
@@ -191,7 +229,7 @@ local function render(body, width, _, height)
     end
     local foot = FOOT + row * 34
     y = math.max(STEPS[I.step](body, l, width, y) + 10, (height or 0) - foot)
-    put(I.count, 0, y + 10, 70, L["Step %d of %d"]:format(I.step, #STEPS))
+    put(I.count, 0, y + 10, 70, L["Step %d of %d"]:format(I.step == 3 and not I.who.custom and 2 or I.step, I.who.custom and 3 or 2))
     for _, p in ipairs(at) do
         p[1].Refresh(p[1].wide); p[1].frame:ClearAllPoints(); p[1].frame:SetPoint("TOPRIGHT", -p[2], -y - p[3] * 34); p[1].frame:Show()
     end
@@ -201,11 +239,12 @@ end
 function I.Shown() return I.window and I.window.frame:IsShown() end
 function I.Refresh() if I.Shown() then I.window.Refresh() end end
 
-function I.Open()
+-- id: a persona to start with. A custom one goes straight to its own step.
+function I.Open(id)
     if I.Shown() then return end
     local l, why = ns.LTTProvider(17, "NewWindow", "NewControl", "NewChoiceCards")
     if not l then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
-    I.step, I.who, I.first, I.order = 1, P.Current() or P.LIST[1], ns.db.char.pin, ns.db.profile.order
+    I.step, I.who, I.first, I.order, I.content = 1, P.Find(id) or P.Current() or P.LIST[1], ns.db.char.pin, ns.db.profile.order, P.Content()
     if not I.window then
         I.window = assert(l.NewWindow(ns.Glyphs(ns.Dress { title = L["Attune Endgame"], width = U.SIZE.intro[1], height = U.SIZE.intro[2], render = render,
             closed = function() if I.window then ns.db.global.intro = "seen" end end })))
@@ -213,7 +252,7 @@ function I.Open()
     if U.window then U.window.Close() end
     if ns.window then ns.window.Close() end
     U.Scale("intro", I.window); U.Settle("intro", I.window)
-    I.window.Open(); go(1); U.Look()
+    I.window.Open(); go(id and I.who.custom and 2 or 1); U.Look()
     ns.Log("intro: opened")
 end
 

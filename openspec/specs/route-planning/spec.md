@@ -28,7 +28,14 @@ The planner SHALL prefer to collect the quests and items that a dungeon run need
 - **THEN** quests are collected for one dungeon at a time
 
 ### Requirement: Attunements come first
-With Attunements first, the planner SHALL serve attunement and key chains first, then dungeon quests, then raid quests and optional chains. What a step is needed for SHALL decide, not where it happens. When a step serves several goals, the most important one counts. A less important stop SHALL come earlier only when all such detours since the last important stop cost at most 5 minutes together, or when it collects a quest for the dungeon that is entered next.
+With Attunements first, the planner SHALL serve attunement and key chains first, and then everything else as Fastest route does. Once no attunement or key is left, or nothing else is, the route SHALL be that of Fastest route. The next dungeons SHALL not be compared until then.
+
+#### Scenario: Attuned
+- **WHEN** the last attunement and key are done
+- **THEN** the route goes on as Fastest route, and compares the next dungeons again
+
+### Requirement: What counts as an attunement step
+What a step is needed for SHALL decide, not where it happens. When a step serves several goals, the most important one counts. A less important stop SHALL come earlier only when all such detours since the last important stop cost at most 5 minutes together, or when it collects a quest for the dungeon that is entered next.
 
 #### Scenario: Attunement inside a dungeon
 - **WHEN** the chain for Onyxia's Lair needs a quest inside Blackrock Depths
@@ -276,3 +283,10 @@ With Fastest route, the route with the least time SHALL win: travel, waiting and
 #### Scenario: A short dungeon
 - **WHEN** one run more in a short dungeon saves more travel than the run takes
 - **THEN** Fastest route takes it, and Complete dungeons does not
+
+### Requirement: Two priorities together
+With Complete dungeons then attunements, a plan SHALL never have more dungeon runs for the sake of attunements. Between plans with as few runs, an hour until the last attunement or key is done SHALL count as much as an hour in all, so that the player is not sent back and forth for a few minutes. With Attunements then complete dungeons, attunements and keys SHALL come first, and a dungeon SHALL still wait for its quests.
+
+#### Scenario: As few runs
+- **WHEN** two plans need as many dungeon runs, and one gets the player attuned much earlier for a little more travel
+- **THEN** that one is taken

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.37.0
+
+- **Your persona decides the route.** Each one now brings what comes first, so you no longer choose a route beside it. The Completionist runs as few dungeons as possible and gets attuned along the way. The Raider gets attuned first, and then does everything else on the fastest route.
+- **Custom** is new: choose what is on your route, and what comes first or one goal before all others.
+- **The title above your route** names your persona. Click it to become another one, or to put one dungeon, attunement or key first.
+- **Attunements first** continues on the fastest route once you are attuned.
+- Updating changes nothing you have set. Choose a persona again to get its route.
+
 ## 0.36.1
 
 - **Elven Legends** was handed in right after accepting it. It now waits for the library of Dire Maul, and the route plans the run for it.
