@@ -235,6 +235,7 @@ S.TOPICS = {
         { "/aeg time <minutes>", L["Limit the travel time, such as /aeg time 120."] }, { "/aeg time 0", L["Remove the limit."] },
         { "/aeg shop", L["See the items and gold your route needs."] },
         { "/aeg times", L["See the dungeon and riding times of your own runs."] }, { "/aeg times clear", L["Ask to clear the measured times."] },
+        { "/aeg pause", L["Pause the route: no next stop and no waypoint."] }, { "/aeg play", L["Plan the route from where you are, and go on."] },
         { "/aeg macro", L["Get a macro that targets who the current step is about."] },
         { "/aeg way <note>", L["Save where you stand, with a note, to describe a way."] }, { "/aeg way", L["Copy the saved points."] },
         { "/aeg way undo", L["Remove the last point."] }, { "/aeg way clear", L["Ask to remove all points."] },

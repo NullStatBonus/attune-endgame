@@ -36,6 +36,7 @@ ct.test("screens", {}, function(ctx)
     plan.stops = { s1, run }
     ns.Engine.trip = { key = s1.key, now = 3, since = 0, steps = s1.steps, legs = { leg("walk", "Sample Flight Master", "fly"), leg("fly", "Sample Town"), leg("walk", s1.place.name) } }
     ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-steps")
+    ns.Engine.Paused = function() return true end; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-paused"); ns.Engine.Paused = function() return false end
     ns.Engine.trip.now = 1; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-start")
     plan.stops = { run, s1 }; ns.Engine.trip = { key = run.key, now = 1, since = 0, there = true, steps = run.steps, legs = { leg("walk", run.place.name) } }
     ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-inside")

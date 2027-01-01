@@ -114,6 +114,17 @@ The tracker SHALL have LibThatThat's standard close button. Closing SHALL turn t
 - **WHEN** the player closes the tracker, reloads, and clicks "Show tracker" on the Route tab
 - **THEN** the tracker is hidden until that click, and then shown
 
+### Requirement: The route can be paused
+The tracker SHALL have a pause button in its title bar. While paused, the addon SHALL recommend no stop: the tracker SHALL say that the route is paused, and there SHALL be no waypoint to the route and no notice. Quests and loot SHALL still be ticked off. The pause SHALL stay after a reload, until the player presses "Play". The route SHALL then be planned from where the player is.
+
+#### Scenario: A detour
+- **WHEN** the player pauses, goes somewhere else and presses Play
+- **THEN** the waypoint is gone until then, and the route goes on from the new place
+
+#### Scenario: Reload
+- **WHEN** the player reloads while paused
+- **THEN** the route is still paused
+
 ### Requirement: The player says which part of a dungeon they run
 On entering Blackrock Spire, the tracker SHALL ask which half the player is running. In Dire Maul and Stratholme it SHALL ask only when the door did not tell the wing. The part the route is here for SHALL be marked. The answer SHALL decide the steps and the run time, SHALL stay after a reload or a death, and SHALL be asked for again on the next visit. The player SHALL be able to change it inside.
 

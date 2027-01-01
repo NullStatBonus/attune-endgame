@@ -1,0 +1,3 @@
+- [x] Pause and play, kept after a reload
+- [x] Test on Era and Forever
+- [x] Guide, commands and changelog

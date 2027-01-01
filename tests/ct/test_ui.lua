@@ -729,6 +729,28 @@ ct.test("the tracker closes with its button, stays closed, and comes back from t
     ctx.ok(U.hud:IsShown() and not U.show.frame:IsShown(), "back")
 end)
 
+ct.test("the route can be paused, and goes on from where the player is then", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx)
+    local U, E = ns.UI, ns.Engine
+    ctx.ok(E.handle, "a waypoint before"); ctx.ok(U.hud.pause:IsShown() and not U.hud.play.frame:IsShown())
+    U.Choose("brd"); ctx.advance(3)
+    ctx.ok(U.hud.clear.frame:GetRight() <= U.hud.pause:GetLeft() and U.hud.pause:GetRight() <= U.hud.list.frame:GetLeft(), "between Clear and Route")
+    U.hud.pause:Click(); ctx.advance(0.2)
+    ctx.eq(bare(U.hud.title:GetText()), "Route paused"); ctx.ok(not E.handle and not U.hud.now:IsShown() and not U.hud.pause:IsShown(), "nothing is recommended")
+    local seen = E.planned
+    world.at = { 0, -7900, -1100 }; E.Refresh("zone"); ctx.advance(3)
+    ctx.ok(not E.handle, "a new plan does not bring the waypoint back"); ctx.ok(E.planned ~= seen, "it is kept up to date")
+    ctx.reload(); ctx.advance(4)
+    ns = ctx.ns; U, E = ns.UI, ns.Engine
+    ctx.ok(E.Paused() and not E.handle, "still paused after a reload")
+    ns, world = stage(ctx); ctx.ok(not E.handle)
+    world.at = { 0, -7900, -1100 }
+    U.hud.play.buttons[1]:Click(); ctx.advance(3)
+    ctx.ok(not E.Paused() and E.handle and U.hud.now:IsShown() and U.hud.pause:IsShown(), "goes on")
+    ctx.eq(E.planned[2], -7900, "from here")
+    ctx.slash("/aeg pause"); ctx.ok(E.Paused() and not E.handle); ctx.slash("/aeg play"); ctx.ok(not E.Paused())
+end)
+
 ct.test("the tracker can be minimized or hidden in dungeons, and is as before outside", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local U, E, A, S, map = ns.UI, ns.Engine, ns.Adapter, ns.Settings, nil
