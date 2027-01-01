@@ -15,6 +15,7 @@ Every setting can be changed in the settings window (`/aeg settings`) or with sl
 | `/aeg next` | Prints the next stop and its numbered instructions in chat. |
 | `/aeg goals` | Opens the route window on the Goals tab. |
 | `/aeg shop` | Opens the route window on the Shopping list tab. |
+| `/aeg gear` | Opens the route window on the Gear tab. |
 | `/aeg done` | Opens the route window on the Completed tab. |
 | `/aeg on <goal>` | Turns one goal on (for example, `/aeg on brd`). |
 | `/aeg off <goal>` | Turns one goal off (for example, `/aeg off brd`). |

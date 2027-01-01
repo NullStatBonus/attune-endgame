@@ -158,6 +158,17 @@ Shows every item and all the gold your enabled goals need, so you can get them b
 
 Each item says which goal and quest need it, and at which stop. *One of several ways* means that another item does as well. *Not on the route yet* means that something else has to come first, such as a level, a reputation or a snoozed stop. The header says before which stop you need the missing things. Filters apply here too.
 
+### Gear
+
+For Hunters on WoW Forever so far. Shows the best pieces to get before raids, and where each one comes from. Choose how you fight (**Ranged**, **Melee, two-handed** or **Melee, two weapons**), and **Easier to get** or **Best before raids**. Easier to get leaves out epics, world drops, reputations and the Dungeon Set 2 quests.
+
+- **Can drop on your route.** The dungeon, the boss, and the stop where you get there.
+- **Drops in other dungeons.** **Add 1 run** puts one run on your route. It leaves the route when the run is over, whether or not the piece dropped, or when you click **Remove the run**. The addon never adds a run by itself.
+- **Quests**, **Buy or craft**, **Reputation and PvP.** With the stop, when the quest is on your route.
+- **You have these.** What you wear, and what is in your bags or your bank.
+
+The route, the Dungeon checklist and the tracker also name the pieces that can drop in a dungeon.
+
 ### Goals
 
 Shows all level 60 dungeons and raids as picture cards in two groups, then keys and optional chains as checkboxes.

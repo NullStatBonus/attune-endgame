@@ -6,7 +6,7 @@
 ## OptionalDeps: TomTom, WaypointUI
 ## Category: Quests
 ## IconTexture: Interface\AddOns\AttuneEndgame\Media\icon.tga
-## Version: 0.40.0
+## Version: 0.41.0
 ## X-LTT-Starter: native
 ## X-LTT-Events: false
 ## SavedVariables: AttuneEndgameDB
@@ -23,6 +23,7 @@ Data\Instances.lua
 Data\Quests.lua
 Data\Guide.lua
 Data\Orders.lua
+Data\Gear.lua
 Log.lua
 Adapter.lua
 Travel.lua
@@ -33,6 +34,7 @@ Runs.lua
 Learn.lua
 Nav.lua
 Engine.lua
+Gear.lua
 Words.lua
 Personas.lua
 Party.lua

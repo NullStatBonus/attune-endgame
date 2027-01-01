@@ -46,6 +46,7 @@ Attune Endgame plans one route through your level 60 attunements, keys, dungeon 
 - **A tracker that keeps up.** It shows the step to do now and what comes next. Take a quest, open the flight map or enter an area, and it moves on.
 - **Waypoints.** Works with TomTom, WaypointUI or the game's own map pin.
 - **Dungeon checklists.** For any open dungeon or raid: attunement or key, quests to collect first, items to bring and tasks inside. It says when you are ready to enter.
+- **Gear before raids.** For Hunters so far: the best pieces for how you fight, and the dungeon runs on your route that can drop them.
 - **Shopping list.** Every item and all the gold your route needs, and what is already in your bags and bank.
 - **Party needs.** Shows how many group members need the same dungeon or raid.
 
@@ -63,7 +64,7 @@ Attune Endgame plans one route through your level 60 attunements, keys, dungeon 
 - Snooze a stop for 1, 4, 8 or 24 hours when you cannot do it now.
 - Party sharing sends only which dungeons and raids you still need: no character name, progress or location. You can turn it off.
 - You can hide the minimap button under **Settings > Home**.
-- Quest places come from [MetaForge](https://metaforge.app).
+- Quest places and item facts come from [MetaForge](https://metaforge.app).
 
 **Documentation:** [Player Guide](https://github.com/NullStatBonus/attune-endgame/blob/main/docs/guide.md) · [Commands & Settings](https://github.com/NullStatBonus/attune-endgame/blob/main/docs/commands.md) · [FAQ & Troubleshooting](https://github.com/NullStatBonus/attune-endgame/blob/main/docs/faq.md)
 

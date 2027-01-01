@@ -100,6 +100,7 @@ local run = {
     goals = function() ns.UI.Open("goals") end,
     done = function() ns.UI.Open("done") end,
     shop = function() ns.UI.Open("shop") end,
+    gear = function() ns.UI.Open("gear") end,
     intro = function() ns.Intro.Open() end,
     next = function()
         local s = E.route and E.route.stops[1]

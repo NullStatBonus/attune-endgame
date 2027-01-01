@@ -1081,6 +1081,42 @@ end
 -- The name, or the number until the game has loaded the name.
 function W.Item(id) return A.itemName(id) or L["item %d"]:format(id) end
 
+-- The builds of the gear lists, and where a piece comes from: see Data/Gear.lua.
+W.BUILD = { ranged = L["Ranged"], two = L["Melee, two-handed"], dual = L["Melee, two weapons"] }
+local CRAFT = { Leatherworking = L["Leatherworking"], Blacksmithing = L["Blacksmithing"], Tailoring = L["Tailoring"], Engineering = L["Engineering"], Alchemy = L["Alchemy"], Enchanting = L["Enchanting"] }
+local STANDING = { [3000] = L["Friendly"], [9000] = L["Honored"], [21000] = L["Revered"], [42000] = L["Exalted"] }
+function W.Dropper(p)
+    if p.chest then return L["The ogres' tribute chest"] end
+    return p.boss and (npc(p.boss) or L["a boss"]) or L["Any enemy inside"]
+end
+function W.Origin(p)
+    if p.from == "drop" then
+        for _, e in ipairs(ns.Runnable) do if e.key == p.at then return L["%s · %s"]:format(W.Dropper(p), W.Goal(e)) end end
+        return L["%s · %s"]:format(W.Dropper(p), p.place)
+    end
+    if p.from == "set" then return L["Dungeon Set 2 quests"] end
+    if p.from == "craft" then return CRAFT[p.trade] or L["Crafted"] end
+    if p.from == "world" then return L["World drop, or the auction house"] end
+    local parts = {}
+    if p.quests then parts[1] = A.questName(ns.Gear.Quests(p)[1]) or L["a quest"] end
+    if p.rep then parts[1] = L["%s with %s"]:format(STANDING[p.rep[2]] or L["Exalted"], type(p.rep[1]) == "string" and p.rep[1] or A.factionName(p.rep[1]) or L["a faction"]) end
+    if p.npc then parts[#parts + 1] = npc(p.npc) or L["a vendor"] end
+    if p.cost then parts[#parts + 1] = L["%d %s"]:format(p.cost[2], W.Item(p.cost[1])) end
+    if p.place then parts[#parts + 1] = p.place end
+    return table.concat(parts, " · ")
+end
+-- For the tracker inside a dungeon: what the next boss can drop, or else what can drop in the whole place.
+function W.Loot(entry, step)
+    local loot, now, all = ns.Gear.In(entry), {}, {}
+    for _, p in ipairs(loot) do
+        all[#all + 1] = W.Item(p.item)
+        if p.boss and step and (step.ref == p.boss and step.type == "Kill" or step.boss == p.boss) then now[#now + 1] = W.Item(p.item) end
+    end
+    if now[1] then return L["Can drop: %s"]:format(table.concat(now, ", ")) end
+    if all[3] then return L["Your gear can drop here: %s and %d more"]:format(all[1], #all - 1) end
+    return all[1] and L["Your gear can drop here: %s"]:format(table.concat(all, ", ")) or nil
+end
+
 -- The same as W.Step for the tracker: how many to buy or to take from the bank.
 -- What to get in few words, and the quest it is for.
 function W.Short(step)

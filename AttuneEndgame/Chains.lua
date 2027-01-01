@@ -44,7 +44,7 @@ end
 -- The need decides, not the place: a step inside a dungeon is class 1 when an attunement chain has it.
 function C.Class(entry)
     if entry.kind == "key" or entry.kind == "raid" then return 1 end
-    return (entry.kind == "dungeon" or entry.weekly) and 2 or 3
+    return (entry.kind == "dungeon" or entry.weekly or entry.gear) and 2 or 3
 end
 
 -- The weekly dungeon quest in the shape of Attune's rows. quest: this week's, or 0 while it is not known.
@@ -65,7 +65,7 @@ end
 -- o: data, lang, faction, class, entries, zones = { [localized zone name] = uiMapID }, places, entrances = { [instance map] = point },
 --    market = the place of an auction house, for crafted and bought items, bank = the place of a bank, for quest items that were left there,
 --    shut = { [quest] = true } that this character is not offered, earn = { [faction id] = true } to earn on the route,
---    weekly = this week's dungeon quest, or nil while it is not known
+--    weekly = this week's dungeon quest, or nil while it is not known, gear = rows for the runs added for gear, see ns.Gear.Rows
 --    quests = ns.Quests, handins = { [quest] = point } learned from the player's own hand-ins
 -- Returns goals = { { key, entry, steps = { id = step }, order = { step, ... } } } with every step placed.
 function C.Read(o)
@@ -75,6 +75,7 @@ function C.Read(o)
         byAttune[id] = byAttune[id] or {}
         table.insert(byAttune[id], s)
     end
+    for _, s in ipairs(o.gear or {}) do byAttune.gear = byAttune.gear or {}; table.insert(byAttune.gear, s) end
     for _, e in ipairs(o.entries) do
         if e.map or e.zone then byName[C.Word(o.lang, e.name)] = e end
     end
@@ -201,7 +202,7 @@ function C.Read(o)
         if o.pause then o.pause() end
         local goal = { key = entry.key, entry = entry, steps = {}, order = {} }
         local offers, last = {}, {} -- the first step of every quest, and [quest] = the id of the step that hands it in
-        for _, attune in ipairs(entry.weekly and { week } or C.Ids(entry, o.faction, o.class)) do
+        for _, attune in ipairs(entry.weekly and { week } or entry.gear and { "gear" } or C.Ids(entry, o.faction, o.class)) do
             -- Attune names the faction of a chain. Never follow the other side's.
             local mine = side[attune] == nil or side[attune] == "Both" or side[attune] == o.faction
             if not mine and o.log then o.log("FAILED: chain %s is for the other faction", attune) end
