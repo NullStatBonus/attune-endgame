@@ -8346,6 +8346,12 @@
    "what": "Kill {Nanaya}",
    "where": "The Shapers Terrace",
    "how": "Loot Freya's Sigil. Nanaya is the last boss"
+  },
+  "Pick Up:0": {
+   "quests": [
+    0
+   ],
+   "how": "Your route then names the three bosses it asks for"
   }
  },
  "ways": {

@@ -357,6 +357,7 @@ ns.Steps = {
     ["Kill:10664"] = { quests = { 6582 }, what = "Kill {Scryer}", where = "Deep inside the cave Mazthoril", how = "The dragonkin on the way are elite. Loot his skull", npc = { "Scryer" } },
     ["Kill:12899"] = { quests = { 6585 }, what = "Kill {Axtroz}", where = "The road to Grim Batol", how = "Loot his skull", npc = { "Axtroz" } },
     ["Kill:12900"] = { quests = { 6583 }, what = "Kill {Somnus}", where = "He flies south and southeast of the Sunken Temple", how = "Loot his skull", npc = { "Somnus" } },
+    ["Pick Up:0"] = { quests = { 0 }, how = "Your route then names the three bosses it asks for" },
     ["Pick Up:3982"] = { quests = { 3982 }, where = "{Commander Gor'shak}'s cell in the Detention Block", how = "Recover first: the guards attack as soon as you take it" },
     ["Pick Up:4001"] = { quests = { 4001 }, where = "{Commander Gor'shak}'s cell in the Detention Block" },
     ["Pick Up:4004"] = { quests = { 4004 }, where = "{Princess Moira Bronzebeard} in the Imperial Seat", how = "Take it before you leave" },
@@ -576,4 +577,4 @@ ns.Inside = {
     ["stratlive"] = { ["Work:5282"] = 1, ["Item:13172"] = 2, ["Item:12845"] = 3, ["Work:5251"] = 4, ["Item:14679"] = 5, ["Item:272025"] = 6, ["Item:13250"] = 7, ["Pick Up:5262"] = 8 },
     ["ubrs"] = { ["Item:17322"] = 1, ["Item:16786"] = 2, ["Work:4734"] = 3, ["Item:12241"] = 4, ["Work:4735"] = 5, ["Item:12352"] = 6, ["Item:12358"] = 7, ["Work:5127"] = 8, ["Kill:10429"] = 9, ["Pick Up:5160"] = 10, ["Pick Up:5047"] = 11, ["Kill:10363"] = 12, ["Item:272017"] = 13 },
 }
--- sha256 eebc57a2946f849a2507425c7e4e364f655d455831839e0d9de939a18a43d27f
+-- sha256 ada5c790bbbcf62a7a0e4aae36669321f9fc4b48d4e0fe7db886a20c83324c50

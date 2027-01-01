@@ -82,7 +82,6 @@ LINKS.update({i: {**LINKS.get(i, {}), "work": w} for i, w in {
 PIX = (1434, 28.5, 75.8, "Pix Xizzix")
 for i in (0, 96075, 96076, 96087, 96088):
     LINKS[i] = {"level": 60, "inside": True, "take": PIX, "give": PIX}
-del LINKS[0]["give"]
 CYRUS, THEODORA = (1428, 95.1, 31.6, "Cyrus Therepentous"), (1418, 3.0, 47.8, "Hierophant Theodora Mulvadania")
 for i, take, give in ((4023, CYRUS, CYRUS), (4061, THEODORA, THEODORA), (99435, (*GATE, "Squire Rowe"), (1453, 80.2, 38.3, "Highlord Bolvar Fordragon"))):
     LINKS[i].update(take=take, give=give)
