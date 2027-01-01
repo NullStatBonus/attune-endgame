@@ -579,14 +579,46 @@ function W.Spare()
     mark(shut, off)
     for i, q in ipairs(A.questsHeld()) do
         if not mine[q.id] then
-            q.at, q.why = i, q.ready and L["Ready to hand in"] or off[q.id] and L["For %s, which is turned off"]:format(W.Goal(off[q.id].entry)) or L["Not on your route"]
+            q.at, q.off, q.why = i, off[q.id], q.ready and L["Ready to hand in"] or off[q.id] and L["For %s, which is turned off"]:format(W.Goal(off[q.id].entry)) or L["Not on your route"]
             out[#out + 1] = q
         end
     end
     table.sort(out, function(a, b) if a.ready ~= b.ready then return a.ready end return a.at < b.at end)
-    spare.route, spare.list = E.route, out
+    spare.route, spare.list, spare.clean = E.route, out, nil
     return out
 end
+-- Those of them that can go to make room: no quest for a dungeon or raid, and none that leads to one, whether that goal is on or off.
+-- What the player kept with "Not now" is left out.
+-- Second: the ones for goals that are turned off. The player may still want them.
+function W.Cleanup()
+    local list, E = W.Spare(), ns.Engine
+    if not spare.clean then
+        local chain, out, off, kept = {}, {}, {}, ns.db.char.kept or {}
+        for _, g in ipairs(E.goals or {}) do for _, s in ipairs(g.order) do if s.ref and ns.Chains.QUEST[s.type] then chain[s.ref] = true end end end
+        for _, q in ipairs(list) do
+            if q.off then off[#off + 1] = q elseif not (kept[q.id] or chain[q.id] or ns.Quests[q.id] or q.group) then out[#out + 1] = q end
+        end
+        spare.clean, spare.off = out, off
+    end
+    return spare.clean, spare.off
+end
+-- Asked before the route leaves quests behind for want of room: how many there are here, and how many can go. nil when there is nothing to ask,
+-- also once the player said no to all of these.
+function W.Offer()
+    local E = ns.Engine
+    local here = E.route and E.route.later and E.route.later.n
+    if not here then return end
+    local n = #W.Cleanup()
+    if n > 0 then return here, n end
+end
+function W.NotNow()
+    ns.db.char.kept = ns.db.char.kept or {}
+    for _, q in ipairs((W.Cleanup())) do ns.db.char.kept[q.id] = true end
+    spare.clean = nil
+end
+-- Blackrock Spire is two dungeons, so its own name is not in the data. The others are parts of one.
+function W.Whole(parts) return parts[1].of and W.Goal(parts[1].of) or L["Blackrock Spire"] end
+W.PART = { lbrs = L["Lower"], ubrs = L["Upper"], dmeast = L["East"], dmwest = L["West"], dmnorth = L["North"], stratlive = L["Live"], stratdead = L["Undead"] }
 
 -- brief: for the tracker, where the quest an item is for comes second.
 function W.Title(stop, brief)

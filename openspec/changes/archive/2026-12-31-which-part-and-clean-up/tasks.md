@@ -1,0 +1,4 @@
+- [x] The question, its answer and a way to change it
+- [x] The offer, the list and "Not now"
+- [x] Tests in tests/ct/test_ui.lua and tests/run.lua
+- [x] Guide and changelog

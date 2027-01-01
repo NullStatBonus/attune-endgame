@@ -1119,7 +1119,7 @@ test("a dungeon costs its own time, and with Complete dungeons the fewest runs c
 end)
 test("who passes a quest beside them is told why", function()
     local route, first = beside(19)
-    assert(first.p1 or route.later and route.later.key == "beside" and route.later.room, "no room")
+    assert(first.p1 or route.later and route.later.key == "beside" and route.later.room and route.later.n == 2, "no room")
 end)
 
 test("nobody walks past the people of Light's Hope Chapel", function()

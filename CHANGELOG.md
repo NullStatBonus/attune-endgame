@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.0
+
+- **Which part are you running?** In Blackrock Spire the tracker asks whether you run the lower or the upper part, and follows your answer. In Dire Maul and Stratholme it asks only when it did not see which door you took. **Change** corrects it while you are inside.
+- **Make room for quests beside you.** When quests here do not fit your quest log and it holds quests that lead to no dungeon, the tracker offers to clean up. The list shows how far each one is, and leads you to the hand-in or opens your quest log. Nothing is dropped for you, and **Not now** is remembered.
+
 ## 0.35.0
 
 - **Minimize or hide the tracker in dungeons and raids.** Choose it under Settings, Home. Minimized, one small bar shows the dungeon and how many steps are done. A click opens the whole tracker, another click closes it. Outside it is as before.
