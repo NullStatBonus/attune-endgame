@@ -3,6 +3,7 @@
 local ns = {}
 for _, f in ipairs { "Data/Travel", "Data/Walks", "Data/Instances", "Data/Quests", "Data/Guide", "Data/Orders", "Travel", "Chains", "Route", "Shorten", "Learn" } do assert(loadfile("AttuneEndgame/" .. f .. ".lua"))("AttuneEndgame", ns) end
 local real, T, C, R = dofile("build/real.lua"), ns.Travel, ns.Chains, ns.Route
+assert(next(real.zones), "no zones were read: copy build/metaforge from another checkout, or run tools/build_quests.py")
 local show = arg[1] == "show"
 if arg[2] then R[arg[1]] = tonumber(arg[2]) end -- try another value, such as: real.lua WAIT 1800
 local words = setmetatable({}, { __index = function(_, k) return k end })
