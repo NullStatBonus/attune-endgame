@@ -90,6 +90,31 @@ ct.test("the buttons act on the open stop, and custom time limits are shown", { 
     ctx.eq(ns.Words.Time(ns.Engine.budget), "4 h")
 end)
 
+ct.test("a stop exactly at the travel limit counts, and the open window follows a new limit", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local E, U = ns.Engine, ns.UI
+    local stops = E.route.stops
+    ctx.ok(#stops >= 3, "enough stops")
+    E.Retime = function() end -- the times are invented
+    for i, s in ipairs(stops) do s.road = i * 600 end
+    U.Open("route")
+    -- How many stops the summary counts, and how many are listed before the line.
+    local function look(minutes)
+        E.Budget(minutes); ctx.advance(0.3)
+        local listed
+        for i, item in ipairs(U.lists.route.items) do if item.id == "late" then listed = i > 1 and U.lists.route.items[i - 1].id or "none" end end
+        local text = U.sum:GetText():gsub("|c%x%x%x%x%x%x%x%x", "")
+        return text:match("(%d+) of %d+ stops fit") or text, listed
+    end
+    local n, last = look(20)
+    ctx.eq(n, "2", "exactly at the second stop"); ctx.ok(stops[2].beyond == false and stops[3].beyond == true, "the third is late")
+    ctx.ok(last and last ~= "none", "the line comes after a stop")
+    ctx.eq((look(19)), "1", "just below it"); ctx.eq((look(21)), "2", "just above it"); ctx.eq((look(30)), "3", "the window follows")
+    ctx.ok(look(5):find("No stop fits", 1, true), "none fits")
+    local text, line = look(nil)
+    ctx.ok(not text:find("fit", 1, true), text); ctx.eq(line, nil, "no line without a limit")
+end)
+
 ct.test("the title opens the choice of the persona, and it takes a first goal back", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local U, S, P = ns.UI, ns.Settings, ns.Personas

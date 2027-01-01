@@ -590,6 +590,23 @@ test("a budget marks the stops that do not fit", function()
     local r = build(goals { brd = true }, nil, { budget = all_of_it - 1 })
     eq(r.stops[1].beyond, false); eq(r.stops[#r.stops].beyond, true)
 end)
+test("a stop exactly at the budget still fits, and the next one does not", function()
+    local function leg(secs) return { travel = secs, place = { at = { 0, secs, 0 } }, work = 900 } end
+    local route = { stops = { leg(600), leg(1200), leg(300) } }
+    local travel = { State = function() return { clock = 0 } end, Legs = function() return {} end, Go = function(_, to) return to[2] end }
+    local function fits(budget)
+        R.Time(route, travel, IF, budget)
+        local out = {}
+        for i, s in ipairs(route.stops) do out[i] = s.beyond and "late" or "fits" end
+        return table.concat(out, " ")
+    end
+    eq(fits(1799), "fits late late", "just below the second stop")
+    eq(fits(1800), "fits fits late", "exactly at the second stop")
+    eq(fits(1801), "fits fits late", "just above it")
+    eq(fits(2100), "fits fits fits", "exactly at the last stop"); eq(fits(0), "late late late")
+    R.Fit(route, 600); eq(route.stops[1].beyond, false); eq(route.stops[2].beyond, true)
+    R.Fit(route, nil); for _, s in ipairs(route.stops) do eq(s.beyond, false, "no budget") end
+end)
 test("shown times are travel alone, never a guess for quests or runs", function()
     local r, road = build(goals { brd = true }), 0
     for _, s in ipairs(r.stops) do road = road + s.travel; eq(s.road, road) end
