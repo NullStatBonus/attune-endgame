@@ -346,7 +346,7 @@ function U.Tracker()
 end
 
 -- Windows come back where the player left them, with their size. Saved when moved, closed, and at logout or /reload.
-U.SIZE = { detail = { 380, 460 }, clean = { 500, 440 }, route = { 620, 600 }, settings = { 940, 620 }, intro = { 660, 576 } } -- what they start with
+U.SIZE = { detail = { 380, 460 }, clean = { 500, 440 }, route = { 620, 600 }, settings = { 940, 620 }, intro = { 660, 600 } } -- what they start with
 U.EDGE = 32 -- what stays free of the screen, as LibThatThat does for a new window
 local function views() return { route = U.window, settings = ns.window, intro = ns.Intro.window, detail = U.detail, clean = U.clean } end
 -- The size that the player gave a window, or the one it starts with.
@@ -1250,11 +1250,39 @@ function U.Choose(key)
     U.Refresh()
 end
 
--- The order of the route. Choosing one takes a goal off the first place.
-function U.Ordered(id) return ns.db.char.pin == nil and ns.db.profile.order == id end
-function U.Order(id)
-    ns.db.char.pin, U.open, U.picking = nil, nil, nil
-    ns.Settings.Set("order", id)
+-- Cards in rows of three, or two when there are four, as LibThatThat puts cards either in one row or in one column. The arguments are those of NewChoiceCards.
+function U.CardRows(parent, entries, read, choose, multiple)
+    local l = ns.LTTProvider(17, "NewChoiceCards")
+    local out = { frame = CreateFrame("Frame", nil, parent), buttons = {} }
+    local decks, n = {}, #entries == 4 and 2 or 3
+    for from = 1, #entries, n do
+        local deck = assert(l.NewChoiceCards(out.frame, { unpack(entries, from, math.min(from + n - 1, #entries)) }, read, choose, multiple, not multiple and { action = true } or nil))
+        decks[#decks + 1] = deck
+        for _, b in ipairs(deck.buttons) do out.buttons[#out.buttons + 1] = b end
+    end
+    function out.Refresh(width)
+        local y = 0
+        for _, deck in ipairs(decks) do
+            deck.frame:ClearAllPoints(); deck.frame:SetPoint("TOPLEFT", 0, -y)
+            y = y + deck.Refresh(width) + 8
+        end
+        out.frame:SetSize(width, y - 8)
+        return y - 8
+    end
+    return out
+end
+-- The personas as cards. Choosing one sets up the route and takes a goal off the first place. Custom asks what the player wants.
+function U.Personas(parent)
+    local cards = {}
+    for i, who in ipairs(ns.Personas.LIST) do cards[i] = { id = who.id, title = who.name, description = who.short } end
+    return U.CardRows(parent, cards, function(id)
+        local who = ns.Personas.Kept()
+        return ns.db.char.pin == nil and who ~= nil and who.id == id
+    end, function(id)
+        U.open, U.picking = nil, nil
+        if ns.Personas.Find(id).custom then return ns.Intro.Open(id) end
+        ns.Personas.Choose(id)
+    end)
 end
 
 local STATS = L["%d of %d quests done · %d in log"]
@@ -1405,7 +1433,7 @@ local function newCard(body)
         disabled = function() if U.leads and ns.db.char.pin == U.leads then return L["This is first on your route."] end end,
         run = function() if U.leads then if not E.Enabled(entryOf(U.leads)) then E.SetEnabled(U.leads, true) end; U.Choose(U.leads) end end }
     U.back = control { kind = "button", title = L["Back"], width = 64, minWidth = 50, run = function() U.picking = nil; U.window.Refresh() end }
-    U.orders = assert(l.NewChoiceCards(body, W.ORDERS, U.Ordered, U.Order, false, { action = true }))
+    U.orders = U.Personas(body)
     U.orGoal = label(body, "GameFontNormalSmall", 0.85, 0.7, 0.35)
     U.orGoal:SetText(L["Or target one goal: a dungeon is entered with all its quests"])
     U.kindBar = control { kind = "segments", choices = { { id = "all", title = L["All"] }, { id = "raid", title = L["Attunements"] }, { id = "key", title = L["Keys"] },
@@ -1457,7 +1485,7 @@ local function cardText(screen)
         return run.place.name, true, PREP[kind](text) .. "\n" .. line
     end
     local goal, p = U.First()
-    local name = goal and L["%s first"]:format(W.Goal(goal.entry)) or W.Order()
+    local name = goal and L["%s first"]:format(W.Goal(goal.entry)) or W.Lead()
     if problem then return name, true, problem end
     local route, lines = U.Route(), {}
     if goal then lines[1] = STATS:format(p.done, p.all, p.log) .. " · " .. state(goal, p) .. (p.stops > 0 and " · " .. L["%s of travel"]:format((W.Left(p))) or "") end
@@ -1494,10 +1522,10 @@ local function drawCard(body, width, y, screen)
     -- In a narrow window the buttons on the right get a row of their own.
     local function buttons()
         if not U.demo then
-            -- With a goal first there is less room, so the persona is left to the menu.
-            local n, who = #hiding(), not goal and width >= 540 and ns.Personas.Kept()
-            U.filter.SetText(who and L["Filters: %s"]:format(who.name) or n > 0 and L["Filters (%d)"]:format(n) or L["Filters"])
-            put(U.filter, who and 220 or 104)
+            -- What a persona hides was chosen with it: the title names the persona.
+            local n = ns.Personas.Kept() and 0 or #hiding()
+            U.filter.SetText(n > 0 and L["Filters (%d)"]:format(n) or L["Filters"])
+            put(U.filter, 104)
         end
         put(U.time, 150)
     end

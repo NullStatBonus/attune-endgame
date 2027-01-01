@@ -6,6 +6,8 @@ local R = ns.Route
 local S = {}
 ns.Shorten = S
 S.VISIT = 14400 -- what each run costs on top with Complete dungeons, in seconds: more than the ways it could save
+S.FEWEST = 3e5 -- the same when attunements decide between routes with as few runs: more than the whole route takes
+S.UNLOCK = { first = 3, ["then"] = 1 } -- what an hour until the last attunement or key is done costs on top, in hours
 S.FULL = 20000 -- the price of each quest more than the log holds: more than any run it could save
 S.GAIN = 5 -- seconds a change has to save
 S.TWIN = 7200 -- the price of going from one half of Blackrock Spire straight into the other
@@ -14,7 +16,7 @@ S.LEAD = 1e6 -- the player's own choice of the next dungeon comes first
 S.LOOKS = 400 -- how many whole routes are timed at most
 
 -- What entering a dungeon costs. Fastest route: the time inside. Complete dungeons: the fewest runs win, and time decides between equal ones.
-function S.Run(stop, complete) return (stop.work or 0) + (complete and S.VISIT or 0) end
+function S.Run(stop, complete, unlock) return (stop.work or 0) + (complete and (unlock == "then" and S.FEWEST or S.VISIT) or 0) end
 
 -- c: stops, start, travel, complete = the fewest dungeon runs come first, load, room, owner = { [step id] = goal }, twins, locked, last = key of the dungeon the player just left, fixed = how many stops at the front stay,
 --    leads(stop, dungeon) = whether that stop has to stay before the dungeon, lead = the dungeon that has to come first, current = the stop the player is on the way to, looks, shakes, pause. Returns the stops in their new order and the seconds before and after.
@@ -56,15 +58,17 @@ function S.Route(c)
     end
 
     local looks, limit = 0, c.looks or S.LOOKS
+    local weight = c.unlock and S.UNLOCK[c.unlock] or 0
+    local turn = S.TURN * (1 + weight) -- a detour early on counts that much more, so sending the player around does too
     -- The dungeon the player is in, or one that stays in front, is not the choice for the next one.
     local function entrance(order) for i, stop in ipairs(order) do if stop.place.instance and (i >= first or stop.key == c.lead) then return stop.key end end end
     local lead, current = c.lead and entrance(list) == c.lead and c.lead, nil
     for _, stop in ipairs(list) do if stop.key == c.current then current = c.current end end
     local function price(order)
         looks = looks + 1
-        local state, at, load, sum, last = c.travel.State(), c.start, c.load, 0, nil
+        local state, at, load, sum, last, opened = c.travel.State(), c.start, c.load, 0, nil, 0
         if lead and entrance(order) ~= lead then sum = sum + S.LEAD end
-        if current and order[1].key ~= current then sum = sum + S.TURN end
+        if current and order[1].key ~= current then sum = sum + turn end
         for i, stop in ipairs(order) do
             if c.room and stop.peak > 0 and load + stop.peak > c.room then sum = sum + S.FULL * (load + stop.peak - c.room) end
             load = load + stop.net
@@ -72,14 +76,15 @@ function S.Route(c)
             sum = sum + secs
             local key = last and last.key or i == 1 and c.last or nil
             if stop.place.instance and stop.key ~= key then
-                sum = sum + S.Run(stop, c.complete)
+                sum = sum + S.Run(stop, c.complete, c.unlock)
                 if key and c.twins[key] == stop.key then sum = sum + S.TWIN end
             end
             state.clock = state.clock + (stop.key == key and stop.place.instance and 0 or stop.work)
+            if c.unlock and c.opens(stop) then opened = state.clock end
             at, last = stop.place.at, stop
             if i % 16 == 0 then pause() end
         end
-        return sum
+        return sum + opened * weight
     end
     local was = price(list)
     local best = was
@@ -96,7 +101,7 @@ function S.Route(c)
             secs = a.key == b.key and 0 or c.travel.Cost(a.place.at, b.place.at, bare)
             row[b.key] = secs
         end
-        return secs + (b.place.instance and a.key ~= b.key and S.Run(b, c.complete) or 0)
+        return secs + (b.place.instance and a.key ~= b.key and S.Run(b, c.complete, c.unlock) or 0)
     end
     local origin = { key = "start", place = { at = c.start } }
     local function at(i) return i == 0 and origin or list[i] end
@@ -213,5 +218,5 @@ function S.Route(c)
         settle()
         if best < low - S.GAIN then quiet = 0 else list, best, quiet = kept, low, quiet + 1; number() end
     end
-    return list, was, best - (current and list[1].key ~= current and S.TURN or 0), looks -- the time alone
+    return list, was, best - (current and list[1].key ~= current and turn or 0), looks -- the time alone
 end

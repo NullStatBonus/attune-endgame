@@ -20,8 +20,9 @@ ct.test("screens", {}, function(ctx)
     ns.Engine.Refresh("test"); ctx.advance(3)
     local I = ns.Intro
     for i = 1, #ns.Personas.LIST do I.cards.buttons[i]:Click(); ctx.advance(0.1); ctx.capture("intro-1-" .. I.who.id) end
-    I.cards.buttons[2]:Click(); I.next.buttons[1]:Click(); ctx.advance(0.1); ctx.capture("intro-2")
-    I.next.buttons[1]:Click(); ctx.advance(3); ctx.capture("intro-3")
+    I.cards.buttons[6]:Click(); I.next.buttons[1]:Click(); ctx.advance(0.1); ctx.capture("intro-2")
+    I.window.scroll:SetVerticalScroll(300); ctx.advance(0.1); ctx.capture("intro-2-more")
+    I.back.buttons[1]:Click(); I.cards.buttons[2]:Click(); I.next.buttons[1]:Click(); ctx.advance(3); ctx.capture("intro-3")
     I.show.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("intro-tour")
     ns.UI.filter.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("menu-filters-persona")
     ns.UI.window.Close(); ns.Personas.Choose("completionist"); ns.UI.Choose(nil); ns.db.profile.persona = nil; ctx.advance(3)

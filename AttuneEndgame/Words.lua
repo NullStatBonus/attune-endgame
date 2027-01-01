@@ -11,11 +11,18 @@ function W.Time(secs)
     return L["%d h %d min"]:format(math.floor(m / 60), m % 60)
 end
 
--- The two orders of a route, as cards.
+-- The name of what leads the route: the persona, or the order for someone without one.
+function W.Lead()
+    local who = ns.Personas.Current()
+    return not who and W.Order() or ns.Personas.Kept() and who.name or L["%s, changed by you"]:format(who.name)
+end
+-- What can come first on a route, as cards for a custom one. The personas bring theirs.
 W.ORDERS = {
-    { id = "short", title = L["Fastest route"], description = L["Recommended. The least time in all. Every goal moves forward along the way."] },
-    { id = "complete", title = L["Complete dungeons"], description = L["Enters a dungeon only with every quest you can get for it. A little more travel."] },
-    { id = "attunements", title = L["Attunements first"], description = L["Attunements and keys as soon as possible, then dungeon and raid quests. More travel in all."] },
+    { id = "short", title = L["Fastest route"], description = L["The least time in all. Every goal moves forward along the way."] },
+    { id = "complete", title = L["Complete dungeons"], description = L["Every quest before a dungeon, and the fewest runs."] },
+    { id = "attunements", title = L["Attunements first"], description = L["Attunements and keys as soon as possible, then the rest on the fastest route."] },
+    { id = "complete-attunements", title = L["Complete dungeons, then attunements"], description = L["The fewest runs. Attunements and keys come early where they fit in."] },
+    { id = "attunements-complete", title = L["Attunements, then complete dungeons"], description = L["Attunements and keys as soon as possible. Every quest before a dungeon."] },
 }
 function W.Order(id)
     id = id or ns.db.profile.order

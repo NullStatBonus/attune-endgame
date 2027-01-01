@@ -102,7 +102,11 @@ function R.Order(text)
     return text and unpacked
 end
 
--- o: goals (enabled only), done, travel, start, skip = { [step.same] = true }, pin = goal key, before = { stop keys in the order the player saw }, budget = seconds,
+-- What comes first, by name: the setting "order". complete: the fewest dungeon runs, entered with every quest. unlock: how soon the last attunement or key is done:
+-- "first" before all else, "then" only between routes with as few runs. The least time always decides last.
+R.PRIORITIES = { short = {}, complete = { complete = true }, attunements = { unlock = "first" }, ["complete-attunements"] = { complete = true, unlock = "then" }, ["attunements-complete"] = { complete = true, unlock = "first" } }
+
+-- o: goals (enabled only), done, travel, start, unlock = see R.PRIORITIES, skip = { [step.same] = true }, pin = goal key, before = { stop keys in the order the player saw }, budget = seconds,
 --    log = { have, max } quests in the log now and at most, onQuest = function(quest) true when it is in the log, hide = function(step) true for a step the player filtered out
 --    order = the prepared order: a list of step.same, from Orders.lua. Without it the live planner decides alone.
 --    pause = function called between units of work (a coroutine yield keeps the game smooth)
@@ -150,6 +154,15 @@ function R.Build(o)
     for _, goal in ipairs(o.goals) do if o.pin and goal.key == o.pin then target = goal.entry end end
     local function whole(p) return p.instance and (o.complete or target ~= nil and (p.instance == target or p.instance.of == target)) or false end
     for _, goal in ipairs(target and o.goals or {}) do for _, s in ipairs(goal.order) do if s.place and whole(s.place) and (s.place.instance == target or s.place.instance.of == target) then aims[s.place.key] = true end end end
+    -- unlock: attunements and keys come before the rest, see R.PRIORITIES. lift: the order is filled with their steps first.
+    local unlock, lift, opening, keyed = not o.pin and o.unlock or nil, false, {}, {}
+    for _, goal in ipairs(unlock and o.goals or {}) do
+        if (goal.class or Chains.Class(goal.entry)) == 1 then
+            opening[goal.key] = true
+            for _, s in ipairs(goal.order) do if s.place and s.place.instance and not o.done[s.id] then keyed[s.place.key] = true end end
+        end
+    end
+    local function opens(stop) for key in pairs(stop.goals) do if opening[key] then return true end end end
     local taken = {}
     local function onQuest(quest)
         if taken[quest] == nil then taken[quest] = o.onQuest ~= nil and o.onQuest(quest) == true end
@@ -196,7 +209,10 @@ function R.Build(o)
                         if not stop.goals[goal.key] then
                             stop.goals[goal.key] = true
                             stop.goalCount = (stop.goalCount or 0) + 1
-                            stop.rank = math.min(stop.rank, goal.class or Chains.Class(goal.entry))
+                            local class = goal.class or Chains.Class(goal.entry)
+                            -- front: the goal a persona is about, for the live planner. It changes places with the attunements.
+                            if o.front then class = goal.key == o.front and 1 or math.max(class, 2) end
+                            stop.rank = math.min(stop.rank, class)
                         end
                         stop.ids = stop.ids or {}
                         stop.ids[#stop.ids + 1] = step.id
@@ -708,10 +724,11 @@ function R.Build(o)
                     if p and p.at and not (shut[p.key] and not home(p)) and not (run and p.instance and p.key ~= run.key and not home(p) and not (lead and lead.place.key == p.key)) and not s.shut and s.type ~= "Attune" and not Chains.GATE[s.type]
                         and not skipped(s) and not (o.hide and o.hide(s)) then
                         local need = (s.type == "Pick Up" or s.type == "Quest") and not onQuest(s.ref)
-                        local tier = o.pin and g.key == o.pin and 0 or at_start and current == p.key and 1 or 2
-                        for key in pairs((tier == 1 or tier == 2) and feeds[s.id] or {}) do if aims[key] then tier = 0 end end
+                        local tier = (o.pin and g.key == o.pin or lift and opening[g.key]) and 0 or at_start and current == p.key and 1 or 2
+                        for key in pairs((tier == 1 or tier == 2) and feeds[s.id] or {}) do if aims[key] or lift and o.complete and keyed[key] then tier = 0 end end
+                        if lift and tier == 0 and at_start and current == p.key then tier = -0.1 end -- the stop the player is on the way to
                         -- The quests at hand come one after the other: each is close to where the player stands now.
-                        if tier == 2 and not p.instance and (early_ids and early_ids[s.id] or #out == 0 and not need and o.travel.Cost(from, p.at, state) < reach) then tier = soon and -0.3 or 0.5 end
+                        if tier == 2 and not p.instance and (early_ids and early_ids[s.id] or #out == 0 and not need and o.travel.Cost(from, p.at, state) < reach) then tier = (soon or lift) and -0.3 or 0.5 end
                         local index = r or #keys + 1
                         if partial and spare >= 15 and tier == 2 then
                             -- With gaps, favor nearby work and let an early run
@@ -948,7 +965,7 @@ function R.Build(o)
             if fixed == 0 and (settled or route.clearing or home(out[1].place)) then fixed = 1 end -- whoever is in a dungeon finishes it
             for i, stop in ipairs(out) do if o.pin and stop.goals[o.pin] then fixed = i end end -- the goal the player put first is done first
             local shorter
-            shorter, route.was, route.price, route.looks = ns.Shorten.Route({ stops = out, done = begun, start = o.start, complete = o.complete, travel = o.travel, load = o.log and o.log.have or 0, room = room, owner = owner,
+            shorter, route.was, route.price, route.looks = ns.Shorten.Route({ stops = out, done = begun, start = o.start, complete = o.complete, unlock = unlock, opens = opens, travel = o.travel, load = o.log and o.log.have or 0, room = room, owner = owner,
                 twins = twins, locked = o.locked, leads = function(stop, d) return whole(d.place) and not stop.place.instance and leads(stop, d.key) end, last = o.inside and o.wing or not o.inside and o.half or nil, fixed = fixed, looks = o.looks, shakes = o.shakes, lead = o.run and o.run.key, current = current, pause = pause })
             -- The planner has the last word on whether each step can be done in its turn.
             local ahead, fine = copy(begun), true
@@ -994,8 +1011,17 @@ function R.Build(o)
     if type(o.order) == "table" and #o.order > 0 then
         -- The route the player follows already is the better start: it was made for them. It has no holes to work around.
         -- With nothing left of it, such as after a reputation opened another chain, the prepared order starts again.
+        lift = unlock == "first"
         local route = o.mine and prepared(o.mine)
         if not route then o.mine = nil; route = prepared(o.order) end
+        -- Attunements second: the same route with them in front, when that is the better one. The price knows that a run more never is.
+        if unlock == "then" and not o.run and route and route.price then
+            lift = true
+            local current, other = o.before and o.before[1], prepared(o.mine or o.order)
+            local function price(r) return r.price + (current and r.stops[1].key ~= current and ns.Shorten.TURN * 2 or 0) end
+            if other.price and not (other.broken or other.clearing or other.stranded) and #other.keys >= #route.keys
+                and price(other) < price(route) then route = other else lift = false end
+        end
         -- Whoever leaves a zone and comes back rides there twice. The way that finishes the zone first is taken when it is shorter.
         -- Another stop than the one the player was led to costs as much as in Shorten. A dungeon that was chosen stays the first one.
         if route and route.back and route.price and o.stay ~= false and not (o.pin or o.inside or route.clearing or route.settled) then

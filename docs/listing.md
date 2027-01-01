@@ -40,7 +40,7 @@ Attune Endgame plans one route through your level 60 attunements, keys, dungeon 
 ### What you get
 
 - **Made for how you play.** A short intro sets it up for a Completionist, Raider, Dungeon Runner, Trailblazer or Set Collector.
-- **The right order, your choice.** **Fastest route** moves every goal forward with much less travel. **Complete dungeons** enters a dungeon only with every quest you can get for it. **Attunements first** gets you into raids sooner. Or put one goal before all others.
+- **The right order, decided for you.** Choose who you are at level 60. The Completionist runs every dungeon as few times as possible, the Raider gets attuned first, and so on. Or build a **Custom** route, or put one goal before all others.
 - **One route for all your goals.** Steps at the same place become one numbered stop. Prerequisites are respected, and the route updates as you go.
 - **Real travel.** Your mount, flight points, boats, zeppelins, the Deeprun Tram, your hearthstone and other teleports, with their cooldowns.
 - **A tracker that keeps up.** It shows the step to do now and what comes next. Take a quest, open the flight map or enter an area, and it moves on.

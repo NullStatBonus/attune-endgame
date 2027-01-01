@@ -41,7 +41,7 @@ flowchart LR
 | You | The addon |
 |---|---|
 | put a goal first | leads to that goal and does not compare dungeons |
-| choose **Attunements first** | plans attunements, then dungeon quests, then raid quests, and does not compare dungeons |
+| play as the Raider | plans attunements and keys first and does not compare dungeons until they are done. Then it takes the fastest route |
 | play as the Set Collector | plans step by step and does not compare dungeons |
 | choose another dungeon | leads there until you leave it. The choice also ends when that dungeon becomes the suggestion itself or cannot come next any more |
 | have a full quest log | looks for quests to hand in or finish before the dungeon, and tells you when there is still too little room |

@@ -15,7 +15,7 @@ Attune Endgame is made for **WoW Forever**. It is not published yet: the first r
 ## What it does
 
 - **Made for how you play.** A short intro sets up the route for a Completionist, Raider, Dungeon Runner, Trailblazer or Set Collector, and shows you around.
-- **The right order, your choice.** **Fastest route** moves every goal forward with much less travel. **Complete dungeons** enters a dungeon only with every quest you can get for it. **Attunements first** gets you into raids sooner. The route knows where a quest is taken, done and handed in, and mixes steps of many quests to save travel.
+- **The right order, decided for you.** Choose who you are at level 60. The Completionist runs every dungeon as few times as possible, the Raider gets attuned first, and so on. Or build a **Custom** route, or put one goal before all others. The route knows where a quest is taken, done and handed in, and mixes steps of many quests to save travel.
 - **One route for all enabled goals.** Steps that share a location are grouped into one numbered stop. The route respects each chain's prerequisites and updates as you move, finish steps, or change goals.
 - **Travel-aware ordering.** Travel times account for your mount speed, discovered flight points, boats, zeppelins, the Deeprun Tram, and teleports with their real cooldowns. A teleport on cooldown is used only when waiting is still faster than travelling.
 - **Tracker and route window.** A movable on-screen tracker shows your current stop, coordinates when exact, which goals the stop serves, how many steps are done, the current one, and what comes next. Click **Route** on the tracker or type `/aeg` to open the full route window.

@@ -90,18 +90,18 @@ ct.test("the buttons act on the open stop, and custom time limits are shown", { 
     ctx.eq(ns.Words.Time(ns.Engine.budget), "4 h")
 end)
 
-ct.test("the title opens the choice of the order, and it takes a first goal back", { failOnError = true }, function(ctx)
+ct.test("the title opens the choice of the persona, and it takes a first goal back", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     local U, S, P = ns.UI, ns.Settings, ns.Personas
     ctx.eq(ns.db.profile.order, "short", "the default")
     ctx.ok(P.Order() and #P.Order() > 30, "a prepared order")
     ns.db.char.pin = "brd"
     U.Open("route"); U.pick.buttons[1]:Click()
-    ctx.ok(U.orders.frame:IsShown(), "three cards above the goals")
-    U.orders.buttons[2]:Click(); ctx.advance(3); ctx.eq(ns.db.profile.order, "complete")
-    U.pick.buttons[1]:Click(); U.orders.buttons[3]:Click(); ctx.advance(3)
-    ctx.eq(ns.db.profile.order, "attunements"); ctx.eq(ns.db.char.pin, nil)
-    ctx.eq(P.Order(), nil, "the live planner decides")
+    ctx.ok(U.orders.frame:IsShown(), "the personas above the goals")
+    U.orders.buttons[1]:Click(); ctx.advance(3); ctx.eq(ns.db.profile.order, "complete-attunements"); ctx.eq(ns.db.char.pin, nil)
+    U.pick.buttons[1]:Click(); U.orders.buttons[2]:Click(); ctx.advance(3)
+    ctx.eq(ns.db.profile.order, "attunements"); ctx.eq(P.Kept().id, "raider")
+    ctx.ok(#P.Order() > 30, "a prepared order too"); ctx.eq(ns.Engine.ask, nil, "attunements decide the next dungeon")
     ctx.ok(ns.Engine.route and #ns.Engine.route.stops > 0, "a route")
     ns.db.char.pin = "brd"
     S.Set("order", "short"); ctx.eq(ns.db.profile.order, "short"); ctx.eq(ns.db.char.pin, nil, "the command takes a first goal back too")
@@ -1790,7 +1790,7 @@ ct.test("every settings page has a line of help and its heading in the sidebar",
         local all = "\n" .. table.concat(texts(ns.window.frame, {}), "\n") .. "\n"
         for _, want in ipairs({ ... }) do ctx.ok(all:find("\n" .. want .. "\n", 1, true), page .. ": " .. want .. " in" .. all) end
     end
-    has("home", "Setup", "Display", "Addon", "Choose what comes first, and what the addon shows you.")
+    has("home", "Setup", "Display", "Addon", "Choose who you are at level 60, and what the addon shows you.")
     has("navigation", "Choose who shows the way, and how you travel.")
     has("advanced", "Record a problem and copy a report about it.", "Recording", "Enable debug recording", "Debug report", "Show debug report", "Clear", "Clear recording")
     has("about", "See the version, how to start, and every chat command.", "Compare the included versions with the ones loaded for this session.")

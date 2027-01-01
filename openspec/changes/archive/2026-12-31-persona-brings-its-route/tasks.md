@@ -1,0 +1,5 @@
+- [x] The priorities in the planner, measured on real chains
+- [x] The personas with their priorities, and Custom
+- [x] Intro, title, goal table and Settings
+- [x] Tests in tests/run.lua, tests/ct/test_intro.lua and tests/ct/test_ui.lua
+- [x] Guide, commands and changelog
