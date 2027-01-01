@@ -448,9 +448,18 @@ function E.Detour(to)
     E.Aim(); changed()
 end
 function E.Heads(to) return E.detour ~= nil and to ~= nil and E.detour.at[1] == to.at[1] and ns.Travel.Distance(E.detour.at, to.at) < 5 end
+-- Paused: nothing is recommended, and quests and loot are still ticked off. It stays so until the player goes on.
+function E.Paused() return char().paused == true end
+function E.Pause(on)
+    char().paused = on and true or nil
+    log(on and "route: paused" or "route: goes on")
+    E.detour = nil
+    if not on then E.Refresh("play") end
+    E.Aim(); changed()
+end
 function E.Aim()
     local stop = E.route and E.route.stops[1]
-    local on = ns.db.profile.waypoint ~= false
+    local on = ns.db.profile.waypoint ~= false and not E.Paused()
     local target, final
     local own = E.detour -- the player clicked another place
     if own then target = { kind = "place", name = own.name, at = own.at }
@@ -742,7 +751,7 @@ end
 -- A choice the player makes is planned afresh; anything else keeps the current stop unless another is clearly better.
 local NOISY = { bags = true, reputation = true, moved = true }
 E.QUIET = 5
-local CHOICE = { run = true, goals = true, pin = true, skip = true, settings = true, flight = true, earn = true }
+local CHOICE = { run = true, goals = true, pin = true, skip = true, settings = true, flight = true, earn = true, play = true }
 function E.Refresh(why)
     E.again = why or "update"
     if CHOICE[why] then E.fresh = true end

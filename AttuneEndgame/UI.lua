@@ -288,7 +288,7 @@ function U.Tracker()
         if U.dragged then U.dragged = nil elseif button == "RightButton" then U.Details() elseif U.Inside() == "minimize" and not U.moving then U.Peek(not U.peek) else U.Open("route") end
     end)
     h:SetScript("OnEnter", function(self)
-        if U.demo or U.moving then return end
+        if U.demo or U.moving or E.Paused() then return end
         local step, _, line = U.Current()
         local tip = step and W.Tip(step, step.line and line, U.Inside() ~= "minimize" and L["Click for the route, right-click for all details"] or U.peek and L["Click to minimize, right-click for all details"] or L["Click for the whole tracker, right-click for all details"])
         if not tip then return end
@@ -335,6 +335,15 @@ function U.Tracker()
     end
     h.list = assert(l.NewControl(h, { kind = "button", title = L["Route"], width = 52, minWidth = 24, emphasis = "quiet", tip = L["Open the full route"], run = function() U.Open("route") end }))
     h.list.frame:SetPoint("TOPRIGHT", -60, -4); h.list.Refresh(52)
+    -- LibThatThat has no glyph for pause, so its button gets two bars in place of one.
+    if l.NewGlyphButton then
+        h.pause = assert(l.NewGlyphButton(h, { glyph = "minus", title = L["Pause the route"], quiet = true, run = function() E.Pause(true) end }))
+        h.pause:SetPoint("TOPRIGHT", -112, -4); h.pause.glyph.frame:Hide(); h.pause.bars = {}
+        for i = 1, 2 do
+            local bar = h.pause:CreateTexture(nil, "ARTWORK"); bar:SetSize(3, 10); bar:SetPoint("CENTER", i == 1 and -3 or 3, 0); h.pause.bars[i] = bar
+        end
+    end
+    h.play = assert(l.NewControl(h, { kind = "button", title = L["Play"], tip = L["Plan the route from where you are now"], width = 84, minWidth = 24, run = function() E.Pause(false) end }))
     -- Only while the player moves the tracker from the settings.
     h.placing = {}
     for i, title in ipairs({ L["Done"], L["Cancel"] }) do
@@ -428,6 +437,8 @@ function U.Look()
         -- LibThatThat has no line of its own for this: these take the line color of its theme.
         local c = style.edge or { 0.35, 0.35, 0.35 }
         U.hud.divider:SetColorTexture(c[1], c[2], c[3], 1)
+        local ink = style.text or { 1, 0.95, 0.84 }
+        for _, bar in ipairs(U.hud.pause and U.hud.pause.bars or {}) do bar:SetColorTexture(ink[1], ink[2], ink[3], 1) end
         for _, link in ipairs(U.hud.links) do link:SetColorTexture(c[1], c[2], c[3], 1) end
         local tone = { done = { 0.5, 0.83, 0.55 }, now = style.heading or { 1, 0.82, 0 }, stop = style.heading or { 1, 0.82, 0 }, later = style.muted or { 0.67, 0.67, 0.67 } }
         for _, dot in ipairs(U.hud.dots) do local d = tone[dot.means or "later"]; dot:SetVertexColor(d[1], d[2], d[3]) end
@@ -562,7 +573,7 @@ end
 local DOT = { done = "dot", now = "dot", later = "ring", stop = "ring" }
 function U.DrawTracker()
     if not U.ready then return end
-    if (small() == "hide" and not E.Question() or not profile().tracker) and not U.moving and not U.sampling then if U.hud then U.hud:Hide() end; return end
+    if (small() == "hide" and (E.Paused() or not E.Question()) or not profile().tracker) and not U.moving and not U.sampling then if U.hud then U.hud:Hide() end; return end
     local h = U.Tracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
@@ -577,19 +588,22 @@ function U.DrawTracker()
             title, where = L["No more stops fit your travel limit."], L["Next would be: %s, %s away."]:format(W.Title(route.stops[1]), W.Time(route.stops[1].travel))
         end
     end
-    local waiting = U.Waiting() and ns.LTTProvider(20, "NewLoading") ~= nil
+    local paused = not U.demo and E.Paused()
+    if paused then title, where, late, stop, next = L["Route paused"], L["Quests and loot are still ticked off."], nil, nil, nil end
+    local waiting = not paused and U.Waiting() and ns.LTTProvider(20, "NewLoading") ~= nil
     if waiting then title = nil end -- the cover says it
     local goal, p, first = U.Ahead()
-    if waiting then goal = nil end
+    if waiting or paused then goal = nil end
     if stop and not waiting then o = trail(route, stop, next, goal) end
     local mini, run, far, ask, lead = not waiting and small() ~= nil, nil, nil, nil, nil
-    if not U.demo and not waiting then ask, lead = E.Question() end
+    if not U.demo and not waiting and not paused then ask, lead = E.Question() end
     if mini then
         if stop then run, far = brief(stop) else far = title end
         goal, o, title, late = nil, nil, nil, nil
     end
     if ask then goal, o, title, late, run, far = nil, nil, nil, nil, W.Whole(ask), mini and L["Which part are you running?"] or nil end
-    h.list.frame:SetShown(not mini); h.gear:SetShown(not mini)
+    h.list.frame:SetShown(not mini); h.gear:SetShown(not mini); h.play.frame:Hide()
+    if h.pause then h.pause:SetShown(not mini and not paused and not waiting and not U.demo and not U.moving) end
     for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.back, h.after, h.note, h.part }) do s:Hide() end
     for _, b in pairs(h.parts) do b.frame:Hide() end
     for _, b in ipairs({ h.change, h.clean, h.notnow }) do b.frame:Hide() end
@@ -600,7 +614,7 @@ function U.DrawTracker()
     h.close:SetShown(not U.moving)
 
     -- At the top: the goal in its color, how far it is, and what it still needs.
-    h.name:SetWidth(mini and 250 or goal and first and 126 or 176) -- a long name takes two lines beside the buttons
+    h.name:SetWidth(mini and 250 or goal and first and 102 or 152) -- a long name takes two lines beside the buttons
     h.name:SetText(goal and (KINDS_TINT[goal.entry.kind] or "|cffffd100") .. W.Goal(goal.entry) .. "|r" or run and U.Names(run) or L["Attune Endgame"])
     local y = -math.max(30, h.name:GetStringHeight() + 14)
     local function put(s, text, inset, gap)
@@ -623,7 +637,7 @@ function U.DrawTracker()
         if not mini and lead then put(h.part, L["Your route is here for %s."]:format(W.Goal(lead)), 10) end
     end
     if goal then
-        h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -116, -4)
+        h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -138, -4)
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p); h.bar:Show()
         y = y - 11
         put(h.count, gold(L["%d of %d quests done"]:format(p.done, p.all)) .. (p.log > 0 and " · " .. blue(L["%d in log"]:format(p.log)) or ""), 10)
@@ -682,6 +696,7 @@ function U.DrawTracker()
     else
         put(h.title, title, 10, 5); put(h.where, title and where, 10, 5)
     end
+    if paused and not mini then button(h.play, 10, 84); y = y - 32 end
     -- In a dungeon with parts: which one, and a way to say that it is another.
     local wing = o and not U.demo and E.Parts() and E.Wing()
     if wing then
@@ -691,7 +706,7 @@ function U.DrawTracker()
         local below = y
         h.part:SetWidth(210); y = top + 8; button(h.change, 230, 60); y = math.min(below, top - 14)
     end
-    put(h.note, not waiting and not mini and not ask and U.TrackerNote() or nil, 10)
+    put(h.note, not waiting and not paused and not mini and not ask and U.TrackerNote() or nil, 10)
     if h.note:IsShown() and not U.demo and W.Offer() then button(h.clean, 10, 84); button(h.notnow, 100, 84); y = y - 32 end
     h.more.frame:SetShown(late == true)
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
@@ -1960,7 +1975,7 @@ function U.Announce()
     local key = stop and stop.key
     local before = U.last
     U.last = key
-    if not key or not before or before == key or not profile().toast or A.inCombat() then return end
+    if not key or not before or before == key or E.Paused() or not profile().toast or A.inCombat() then return end
     local title, detail = L["Next: %s"]:format(W.Title(stop)), W.Place(stop)
     if U.Notices() then
         notices.Cancel("next") -- a newer stop gets its full time on screen

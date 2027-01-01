@@ -130,6 +130,8 @@ local run = {
         for _, line in ipairs(lines) do ns.Say(line) end
     end,
     macro = function() ns.Target.Create() end,
+    pause = function() E.Pause(true); ns.Say(L["Route paused. Type /aeg play to go on."]) end,
+    play = function() E.Pause(false); ns.Say(L["The route goes on from here."]) end,
     -- Points of a way, measured by walking it: tools/guide.json takes them as they are. rest: small letters, note: as typed.
     way = function(rest, note)
         local list = ns.db.global.way or {}

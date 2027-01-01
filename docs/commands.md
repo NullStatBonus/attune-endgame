@@ -18,6 +18,8 @@ Every setting can be changed in the settings window (`/aeg settings`) or with sl
 | `/aeg done` | Opens the route window on the Completed tab. |
 | `/aeg on <goal>` | Turns one goal on (for example, `/aeg on brd`). |
 | `/aeg off <goal>` | Turns one goal off (for example, `/aeg off brd`). |
+| `/aeg pause` | Pauses the route: no next stop, no waypoint and no notices. Quests and loot are still ticked off. |
+| `/aeg play` | Plans the route from where you are, and goes on. |
 | `/aeg macro` | Puts a macro on your cursor that targets who the current step is about. The addon keeps it up to date outside combat. |
 | `/aeg way <note>` | Saves where you stand, with your note, to describe a way that is hard to find. |
 | `/aeg way` | Shows the saved points to copy. |

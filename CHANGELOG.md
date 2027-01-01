@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.38.0
+
+- **Pause the route** with the new button in the title bar of the tracker, or with `/aeg pause`. While you do something else there is no next stop, no waypoint and no notice. Quests and loot are still ticked off. **Play** plans the route from where you are then.
+
 ## 0.37.1
 
 - **The Ancient Egg** led to Arathi, as if you could walk from there through the mountain. The way now goes through The Hinterlands. The same is fixed for other quests near the border of a zone, such as those of Myranda the Hag, Tirion Fordring and Nathanos Blightcaller.
