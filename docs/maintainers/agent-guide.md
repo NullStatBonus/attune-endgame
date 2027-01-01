@@ -37,3 +37,5 @@ Expect one result on Era and one on Forever. Zero matches, one missing client or
 leaves the check incomplete. Use `make test-lua` for route logic and `make test-intake` for intake
 changes when those are the smallest applicable checks. Keep the complete check at code completion.
 Keep the separate `make real` requirement before every install. Never commit real Attune data.
+
+A new step inside a dungeon gets its place in `inside` of `tools/guide.json`: the order in which the player meets the steps from the entrance on. `make real` reports a step without a place, and one that comes before what it needs.

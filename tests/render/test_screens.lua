@@ -41,6 +41,17 @@ ct.test("screens", {}, function(ctx)
     plan.stops = { run, s1 }; ns.Engine.trip = { key = run.key, now = 1, since = 0, there = true, steps = run.steps, legs = { leg("walk", run.place.name) } }
     ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-inside")
     local real = A.instance; A.instance = function() return run.place.instance.map end
+    do -- steps left behind, in the tracker and in the route window
+        local was, list, done, kept = ns.Engine.trip.steps, {}, ns.Engine.done, ns.db.char.run
+        for i, s in ipairs({ { "Kill", 9056 }, { "Item", 11230 }, { "Kill", 9033 }, { "Item", 11313 }, { "Item", 11312 } }) do
+            list[i] = { id = "r" .. i, type = s[1], ref = s[2], count = 1, needs = {}, text = "", same = s[1] .. ":" .. s[2] .. ":", place = run.place }
+        end
+        ns.Engine.trip.steps, ns.Engine.done = list, setmetatable({ r3 = true }, { __index = done })
+        ns.db.char.run = { map = run.place.instance.map, had = {}, steps = {}, done = {}, began = time(), tick = time(), secs = 0, bosses = 0 }
+        ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-behind")
+        ns.UI.Open("route"); ctx.advance(0.2); ctx.capture("window-behind"); ns.UI.window.Close()
+        ns.Engine.trip.steps, ns.Engine.done, ns.db.char.run = was, done, kept; ns.UI.Refresh()
+    end
     ns.Settings.Set("tracker.in-dungeons", "minimize"); ctx.advance(0.2); ctx.capture("tracker-minimized"); ns.UI.Peek(true); ctx.advance(0.2); ctx.capture("tracker-peek")
     ns.Settings.Set("tracker.in-dungeons", "show"); A.instance = real; ns.UI.Refresh()
     -- Which part, and what can go from the quest log.

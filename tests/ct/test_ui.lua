@@ -253,6 +253,7 @@ ct.test("a step says whom, where, how and for which quest", { failOnError = true
     local ns = stage(ctx)
     local W, U = ns.Words, ns.UI
     local held, bags, bank = { [4024] = true }, {}, {}
+    ns.Inside = {} -- as listed below: their order has a test of its own
     ns.Adapter.onQuest = function(id) return held[id] == true end
     ns.Adapter.inBags = function(id) return bags[id] or 0 end
     ns.Adapter.itemCount = function(id) return (bags[id] or 0) + (bank[id] or 0) end
@@ -727,6 +728,35 @@ ct.test("the tracker closes with its button, stays closed, and comes back from t
     ctx.ok(not (U.window and U.window.frame:IsShown()), "the route window does not open by itself")
     U.Open("route"); ctx.advance(0.2); U.show.buttons[1]:Click(); ctx.advance(0.2)
     ctx.ok(U.hud:IsShown() and not U.show.frame:IsShown(), "back")
+end)
+
+ct.test("inside a dungeon the steps come in the order the player meets them", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local U, E, A, W = ns.UI, ns.Engine, ns.Adapter, ns.Words
+    A.instance = function() return 230 end
+    local stop = brdRun(ns, { { "Kill", 8983 }, { "Item", 11313 }, { "Item", 11230 }, { "Kill", 9056 }, { "Pick Up", 4001 }, { "Work", 4001 } })
+    stop.steps[6].needs = { "x5" }
+    E.trip = { key = stop.key, legs = {}, now = 1, since = 0, there = true, steps = stop.steps }
+    ns.db.char.run = { map = 230, had = {}, began = time(), tick = time(), secs = 0, bosses = 0 }
+    local function look()
+        U.Refresh()
+        local _, _, at, _, of, behind = W.Lines(stop)
+        local n = 0
+        for _ in pairs(behind) do n = n + 1 end
+        return of[at] and of[at].id, n
+    end
+    local _, _, _, walk, of = W.Lines(stop)
+    local order = {}
+    for j = walk + 1, #of do order[#order + 1] = of[j].id end
+    ctx.eq(table.concat(order, " "), "x5 x6 x6 x4 x3 x3 x1 x2 x2", "from the entrance on, with the parts of a step together")
+    local id, n = look(); ctx.eq(id, "x5"); ctx.eq(n, 0)
+    E.done = { x4 = true }; id, n = look(); ctx.eq(id, "x3", "past the prison: on to what comes next"); ctx.eq(n, 3, "and the prison lies behind")
+    ctx.ok(U.hud.rest:GetText():find("3 steps behind you", 1, true), U.hud.rest:GetText()); ctx.eq(U.hud.was:GetText(), "2 steps done", "the way in, and this one")
+    E.done = { x4 = true, x1 = true, x2 = true, x3 = true }; id, n = look(); ctx.eq(id, "x5", "nothing ahead: back to what was left"); ctx.eq(n, 0)
+    E.done = { x1 = true }; stop.steps[2].needs = { "x5" }; id, n = look(); ctx.eq(id, "x5", "what is not open yet is never next"); stop.steps[2].needs = {}
+    E.done = {}; stop.steps[5].needs = { "x4" }; ctx.eq(look(), "x4", "nor when nothing is done yet"); stop.steps[5].needs = {}; E.done = { x1 = true }
+    ns.db.char.run.had["Kill:8983#1"] = true; ctx.eq(look(), "x5", "done on an earlier run says nothing about where the player is")
+    ns.db.char.run = nil; ctx.eq(look(), "x5", "no run known yet")
 end)
 
 ct.test("the route can be paused, and goes on from where the player is then", { failOnError = true }, function(ctx)

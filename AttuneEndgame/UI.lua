@@ -261,9 +261,9 @@ end
 local function brief(stop)
     local inside = stop.place.instance
     if not inside or inside.map ~= A.instance() then return stop.place.name, W.Title(stop, true) end
-    local lines, _, at, walk, of = W.Lines(stop, true)
+    local lines, _, at, walk, of, behind = W.Lines(stop, true)
     local done, all = 0, #lines - walk
-    for j = walk + 1, #lines do if j < at or of[j] and of[j].finished then done = done + 1 end end
+    for j = walk + 1, #lines do if j < at and not behind[j] or of[j] and of[j].finished then done = done + 1 end end
     return stop.place.name, L["%d of %d steps done"]:format(done, all)
 end
 -- Only for a library from before the shared title bar buttons.
@@ -497,7 +497,7 @@ end
 local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
 -- What the tracker says about the current stop. The way there ends at the stop. Once there, its tasks take the place of the way.
 local function trail(route, stop, next, goal)
-    local lines, _, at, walk, of = W.Lines(stop, true)
+    local lines, _, at, walk, of, behind = W.Lines(stop, true)
     local now, inside = lines[at], stop.place.instance
     local here, own = at > walk, goal == nil or goal.entry == inside or inside ~= nil and goal.entry == inside.of
     local last = here and #lines or walk
@@ -507,8 +507,15 @@ local function trail(route, stop, next, goal)
         if of[j] and of[j].finished then did = did + 1 else more = more + 1; coming = coming or lines[j] end
     end
     local o = { now = now, coming = coming, title = not here and title or nil }
+    local back = 0
+    for _ in pairs(behind) do back = back + 1 end
+    did = did - back
     if did > 0 then o.was = did == 1 and L["1 step done"] or L["%d steps done"]:format(did) end
     if more > 0 then o.rest = more == 1 and L["1 more step"] or L["%d more steps"]:format(more) end
+    if back > 0 then
+        local text = back == 1 and L["1 step behind you"] or L["%d steps behind you"]:format(back)
+        o.rest = o.rest and L["%s · %s"]:format(o.rest, text) or text
+    end
     if not here then
         o.where = L["%s · %s away"]:format(W.Where(stop), W.Time(stop.travel))
         if inside and W.Run(stop) then o.where = L["%s · %s"]:format(o.where, W.Run(stop)) end
@@ -835,12 +842,13 @@ local function routeRows()
             trailing = (i == 1 and L["%s away"] or L["then %s travel"]):format(W.Time(stop.travel)),
             expand = { title = L["Show the steps"], expanded = open == i } }
         if open == i then
-            local lines, for_, at, _, of = W.Lines(stop)
+            local lines, for_, at, _, of, behind = W.Lines(stop)
             for j, line in ipairs(lines) do
                 local text = ("%d.%d  %s"):format(i, j, line)
                 local step = of[j]
-                if i == 1 and not U.demo then text = (j < at or step and step.finished) and TICK .. dim(text) or j == at and gold(text) or text end
+                if i == 1 and not U.demo then text = (j < at and not behind[j] or step and step.finished) and TICK .. dim(text) or j == at and gold(text) or text end
                 local detail = of[j] and W.Detail(of[j])
+                if behind[j] then detail = detail and L["%s · %s"]:format(L["Behind you"], detail) or L["Behind you"] end
                 detail = detail and dim(detail)
                 rows[#rows + 1] = { id = ("s%d.%d"):format(i, j), title = text, trailing = step and not U.demo and i == 1 and j == at and link(L["Details"]) or nil, detail = detail and for_[j] and L["%s · %s"]:format(detail, for_[j]) or detail or for_[j], indent = 22,
                     tip = of[j] and W.Tip(of[j], line, not U.demo and L["Click for all details"] or nil) or nil }
@@ -983,6 +991,7 @@ local function sheetRows()
     if #sheet.run > 0 then head("h2", L["Inside"]) end
     local single = {}
     for _, s in ipairs(sheet.run) do for _, p in ipairs(W.Parts(s)) do single[#single + 1] = p end end
+    W.Inward(single, chosen.place.instance)
     for i, s in ipairs(single) do
         local title, hint = W.Do(s), W.Hint(s)
         if hint then title = L["%s. %s"]:format(title, hint) end

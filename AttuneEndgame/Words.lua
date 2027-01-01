@@ -660,8 +660,44 @@ end
 -- Fourth: how many of them lead there.
 -- brief: without the places, for the tracker, which shows the place on a line of its own.
 -- Fifth: { [number] = step } for the lines that are a step.
+-- Puts the single actions inside a dungeon in the order the player meets them. Anything without a place in it comes last.
+function W.Inward(single, door)
+    local order = door and ns.Inside[door.key]
+    if not order then return false end
+    local at = {}
+    for i, p in ipairs(single) do
+        local id, rank = p.type .. ":" .. tostring(p.ref), nil
+        for n = p.nth or 1, 1, -1 do rank = rank or order[id .. "#" .. n] end
+        at[p] = { rank or order[id] or math.huge, i }
+    end
+    table.sort(single, function(a, b) a, b = at[a], at[b]; if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
+    return true
+end
+-- Inside, the next action is the first open one after the last that was done on this run, so nobody is sent back for what lies behind.
+-- Once nothing is left ahead, it is the first open one. Returns it, and the open ones before it.
+local function ahead(of, walk, last, now)
+    local E, behind, open, from = ns.Engine, {}, {}, nil
+    local function done(s) return s.finished or E.done[s.id] end
+    for j = walk + 1, last do if of[j] and done(of[j]) and E.ThisRun(of[j]) then from = j end end
+    local function first(a, b)
+        for j = a, b do
+            local s = of[j]
+            if s and not done(s) then
+                -- A later part proves the ones before it, so those come first.
+                local held = false
+                for i = walk + 1, j - 1 do held = held or of[i] and of[i].id == s.id and not s.loose and not done(of[i]) end
+                if not held and E.Open(s) then return j end
+            end
+        end
+    end
+    now = from and first(from + 1, last) or first(walk + 1, last) or now
+    for j = walk + 1, now - 1 do if of[j] and not done(of[j]) then behind[j] = true end end
+    return now, behind
+end
+
+-- The last value: the lines that lie behind the player, still to be done.
 function W.Lines(stop, brief)
-    if stop.lines then return stop.lines, {}, 1, stop.walk or 1, {} end
+    if stop.lines then return stop.lines, {}, 1, stop.walk or 1, {}, {} end
     local E = ns.Engine
     local trip = E.trip and E.route and stop == E.route.stops[1] and E.trip.key == stop.key and E.trip or nil
     local out, whom, now, of = {}, {}, nil, {}
@@ -703,6 +739,10 @@ function W.Lines(stop, brief)
     local walk, said = #out, {} -- two versions of one quest at the same person are one line
     local single = {}
     for _, s in ipairs(steps) do for _, p in ipairs(W.Parts(s)) do single[#single + 1] = p end end
+    local inward, behind = W.Inward(single, door), {}
+    for i, s in ipairs(inward and trip and single or {}) do -- what is done stays in its place, so it says so itself
+        if E.done[s.id] and not s.finished then single[i] = setmetatable({ finished = true }, { __index = s }) end
+    end
     for _, s in ipairs(single) do
         out[#out + 1] = brief and s.goods and W.Buy(s) or W.Do(s)
         local about, hint = W.About(s), W.Hint(s)
@@ -731,7 +771,8 @@ function W.Lines(stop, brief)
         if not now and not s.finished and not (trip and E.done[s.id]) then now = first or #out end
     end
     -- All done: none is the current one until the new plan is there.
-    return out, whom, now or trip and #out + 1 or 1, walk, of
+    if inside and inward and now and now > walk then now, behind = ahead(of, walk, #out, now) end
+    return out, whom, now or trip and #out + 1 or 1, walk, of, behind
 end
 
 -- The steps a goal still needs. Kept while the finished steps are the same table.
