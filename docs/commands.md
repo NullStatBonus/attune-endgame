@@ -82,7 +82,7 @@ Run `/aeg help goals` to see every goal key with its name, and `/aeg get` to see
 - **Dungeons (default `on`):** `st`, `brd`, `lbrs`, `ubrs`, `dm`, `scholo`, `strat`, `blackmaw`, `shaper`
 - **Raids (default `on`; unopened raids are not routed until open):** `ony`, `barrow`, `hyjal`, `mc`, `bwl`, `zg`, `aq20`, `aq40`, `naxx`
 - **Keys (default `on`):** `brdkey`, `scholokey`
-- **Optional chains (default `off`):** `set2`. `quintessence` can be set, but has no steps until Molten Core opens.
+- **Optional chains (default `off`):** `set2`, `weekly` (the weekly dungeon quest). `quintessence` can be set, but has no steps until Molten Core opens.
 
 Example:
 

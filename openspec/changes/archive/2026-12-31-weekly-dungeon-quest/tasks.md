@@ -1,0 +1,4 @@
+- [x] The four quests, their items, bosses and places
+- [x] The goal, this week's quest and the reset
+- [x] The dungeon checklist names it
+- [x] Tests on Era and Forever

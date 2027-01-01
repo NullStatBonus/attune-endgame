@@ -13,6 +13,7 @@
 --   wings    parts with a door of their own. The goal is the whole dungeon, but each wing is a run. What a wing does not say, the dungeon says.
 --   pass     what opens its doors, a goal or an item. One in the group is enough. An attunement of a raid is for each player. from: the wing where the key drops.
 --   optional true: off until the player turns it on
+--   weekly   true: its steps come from ns.Weekly, not from Attune
 local _, ns = ...
 ns.Instances = {
     { key = "st", kind = "dungeon", name = "The Temple of Atal'Hakkar", levels = "50-60", attune = { Alliance = "370", Horde = "380" }, map = 109, at = { 0, -10170, -3996 }, minutes = 75 },
@@ -45,6 +46,16 @@ ns.Instances = {
 
     { key = "quintessence", kind = "extra", name = "Aqual Quintessence", levels = "60", optional = true, open = false },
     { key = "set2", kind = "extra", name = "Dungeon Set 2", title = "Dungeon Set 2 (Tier 0.5)", levels = "60", classSets = true, optional = true },
+    { key = "weekly", kind = "extra", name = "Weekly dungeon quest", levels = "60", weekly = true, optional = true },
+}
+
+-- The quests of Pix Xizzix. One of them is offered each week, and nobody can say which before talking to him: that is quest 0.
+-- items: { item, the dungeon it is in }
+ns.Weekly = {
+    { quest = 96075, items = { { 272017, "Upper Blackrock Spire" }, { 272018, "Lower Blackrock Spire" }, { 272019, "Blackrock Depths" } } },
+    { quest = 96076, items = { { 272020, "Dire Maul" }, { 272021, "Dire Maul" }, { 272022, "Dire Maul" } } },
+    { quest = 96087, items = { { 272023, "Scholomance" }, { 272024, "Stratholme" }, { 272025, "Stratholme" } } },
+    { quest = 96088, items = { { 272026, "The Temple of Atal'Hakkar" }, { 272027, "Blackmaw Hold" }, { 272028, "The Shapers Terrace" } } },
 }
 
 -- The places to run: the wings of a dungeon that has some, or else the dungeon itself.
@@ -70,6 +81,7 @@ ns.Wings = {
         [5122] = "stratdead", [5125] = "stratdead", [5212] = "stratdead", [5213] = "stratdead", [5243] = "stratdead", [5263] = "stratdead", [5463] = "stratdead", [5464] = "stratdead", [6163] = "stratdead" },
     work = { [7703] = "dmwest" },
     item = { [18261] = "dmeast", [18426] = "dmeast", [18501] = "dmeast", [12845] = "stratlive", [13172] = "stratlive", [13250] = "stratlive", [14679] = "stratlive",
+        [272020] = "dmeast", [272021] = "dmwest", [272022] = "dmnorth", [272024] = "stratdead", [272025] = "stratlive",
         [13174] = "stratdead", [13176] = "stratdead", [13180] = "stratdead", [13251] = "stratdead", [15880] = "stratdead" },
 }
 

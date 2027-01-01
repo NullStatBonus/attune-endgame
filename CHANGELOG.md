@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.40.0
+
+- **The weekly dungeon quest can be on your route.** Turn on **Weekly dungeon quest** under Goals. The route leads to Pix Xizzix in Booty Bay, then adds the three bosses of this week's quest to your dungeon runs, and the way back. Done this week, it leaves the route. After the weekly reset it comes back. It is off until you turn it on.
+
 ## 0.39.0
 
 - **Inside a dungeon, the steps come in the order you meet them**, from the entrance to the last boss. The tracker, the route window and the Dungeon checklist show the same order.

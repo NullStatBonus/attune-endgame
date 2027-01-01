@@ -38,6 +38,39 @@ ct.test("the route follows the player and the quests", { failOnError = true }, f
     ctx.eq(ns.Engine.route.stops[1].place.name, "Steppes Giver")
 end)
 
+ct.test("the weekly dungeon quest is asked for, taken, done, and comes back after the reset", { failOnError = true }, function(ctx)
+    local ns, world = stage(ctx, IRONFORGE)
+    local A, E, held, entry = ns.Adapter, ns.Engine, {}, nil
+    A.onQuest = function(id) return held[id] == true end
+    for _, e in ipairs(ns.Instances) do if e.weekly then entry = e end end
+    local function open()
+        E.Refresh("goals"); ctx.advance(6)
+        local out = {}
+        for _, stop in ipairs(E.route.stops) do for _, s in ipairs(stop.goals.weekly and stop.steps or {}) do if stop.serves[s.same].weekly then out[#out + 1] = s.type .. s.ref end end end
+        table.sort(out)
+        return table.concat(out, " ")
+    end
+    ctx.eq(open(), "", "off until the player turns it on")
+    held[96076] = true; ctx.eq(open(), "", "also when the quest is in the log"); held[96076] = nil
+    ctx.eq(ns.Adapter.questName(0), "the weekly dungeon quest")
+    E.SetEnabled("weekly", true)
+    if not entry then ctx.eq(open(), "", "this client has no such quest"); return end
+    ctx.eq(open(), "Pick Up0")
+    ctx.eq(ns.Words.Step({ type = "Pick Up", ref = 0 }), "Accept the weekly dungeon quest")
+    held[96076] = true
+    ctx.eq(open(), "Item272020 Item272021 Item272022 Turn In96076")
+    held[96076], world.quests[96076] = nil, true
+    ctx.eq(open(), "", "done this week")
+    ns.Personas.Choose("raider")
+    ctx.ok(E.Enabled(entry), "a persona leaves it on"); ctx.ok(ns.Personas.Kept(), "and is still the same persona")
+    world.quests[96076] = nil
+    ctx.advance(15)
+    ctx.eq(E.week, nil, "the reset is seen without any event")
+    ctx.eq(open(), "Pick Up0", "after the reset")
+    held[96088] = true
+    ctx.eq(open(), "Item272026 Item272027 Item272028 Turn In96088", "another one this week")
+end)
+
 ct.test("an item in the bank is a step, and Mother Smolderweb is done with her poison", { failOnError = true }, function(ctx)
     local ns = stage(ctx, IRONFORGE)
     local A, E, held, ready, bags, bank, ill = ns.Adapter, ns.Engine, {}, {}, {}, {}, nil

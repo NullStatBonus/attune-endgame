@@ -5,12 +5,13 @@
 --   side        only this faction can take it. level: from this level. rep: { faction id, reputation }, Neutral starts at 0
 --   after       quests that must be handed in before this one is offered. lead: a quest that only points to this one
 --   drop        the quest starts from an item: the creature that drops it, or true when several do. item: that item
---   inside      the work is in a dungeon this addon has no goal for
+--   inside      the work is in a dungeon, and neither its zone nor its place says so
 --   elite       the targets outside are elite. Missing says nothing: the rank may not be known
 --   work        the same, a uiMapID when only the zone is known, or true when no place is known
 -- A part that is missing is not known, except work: then there is nothing to do between taking and handing in.
 local _, ns = ...
 ns.Quests = {
+    [0] = { level = 60, inside = true, take = { 1434, 28.5, 75.8, "Pix Xizzix" } },
     [838] = { side = "Horde", level = 55, after = { 5098 }, take = { 1422, 26.5, 56.0, "High Executor Derrington" }, give = { 1422, 26.7, 56.3, "Apothecary Dithers" } },
     [964] = { side = "Horde", level = 55, after = { 838 }, take = { 1422, 26.7, 56.3, "Apothecary Dithers" }, work = { 1422, 44.5, 68.6 }, give = { 1422, 26.7, 56.3, "Apothecary Dithers" } },
     [1424] = { side = "Horde", level = 38, take = { 1435, 47.9, 54.8, "Fel'zerul" }, work = { 1435, 72.0, 49.4 }, give = { 1435, 47.9, 54.8, "Fel'zerul" } },
@@ -251,6 +252,10 @@ ns.Quests = {
     [95925] = { work = "The Shapers Terrace", give = 95925 },
     [95926] = { work = "The Shapers Terrace", give = 95926 },
     [95928] = { work = "The Shapers Terrace", give = 95928 },
+    [96075] = { level = 60, inside = true, take = { 1434, 28.5, 75.8, "Pix Xizzix" }, give = { 1434, 28.5, 75.8, "Pix Xizzix" } },
+    [96076] = { level = 60, inside = true, take = { 1434, 28.5, 75.8, "Pix Xizzix" }, give = { 1434, 28.5, 75.8, "Pix Xizzix" } },
+    [96087] = { level = 60, inside = true, take = { 1434, 28.5, 75.8, "Pix Xizzix" }, give = { 1434, 28.5, 75.8, "Pix Xizzix" } },
+    [96088] = { level = 60, inside = true, take = { 1434, 28.5, 75.8, "Pix Xizzix" }, give = { 1434, 28.5, 75.8, "Pix Xizzix" } },
     [97049] = { work = "The Shapers Terrace", give = 97049 },
     [97173] = { work = "Blackmaw Hold", give = 97173 },
     [97197] = { work = "Blackrock Depths", give = 97197 },
@@ -262,4 +267,4 @@ ns.Quests = {
 ns.Spots = { [1852] = { 1422, 45.6, 69.3, "Araj the Summoner" }, [8197] = { 1446, 64.9, 50.2, "Chronalis" }, [10182] = { 1443, 53.4, 6.8, "Rexxar" }, [10664] = { 1452, 52.7, 55.9, "Scryer" }, [10837] = { 1422, 26.5, 56.0, "High Executor Derrington" }, [10838] = { 1422, 42.7, 84.0, "Commander Ashlam Valorfist" }, [10929] = { 1452, 54.5, 51.2, "Haleh" }, [12899] = { 1437, 81.8, 48.2, "Axtroz" }, [12900] = { 1435, 74.2, 68.0, "Somnus" }, [13278] = { 1447, 79.2, 73.6, "Duke Hydraxis" }, [17804] = { 1453, 74.1, 90.3, "Squire Rowe" } }
 -- Those of them that are elite.
 ns.Elites = { [1852] = true, [8197] = true, [10182] = true, [10664] = true, [10929] = true, [12899] = true, [12900] = true, [13278] = true }
--- sha256 1d974009afc77d74c8a71a6e6451003ba1bdbbb4f41e2ed8e723980f394c0e37
+-- sha256 f6ca6a59b5f109f9c115204d8be6bfdf7774deb40c877a4cb711f6b96aeee6fb

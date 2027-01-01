@@ -32,6 +32,7 @@ for _, mode in ipairs(show and { "live" } or { "live", "prepared", "complete", "
                 local ok, err = xpcall(function()
                     local goals = {}
                     for _, g in ipairs(C.Read { data = real.data, lang = words, faction = side, class = class, entries = ns.Instances, zones = real.zones, places = ns.Places, quests = ns.Quests,
+                        weekly = extras and ns.Weekly[(side == "Horde" and 2 or 0) + (mode == "live" and 1 or 2)].quest or nil,
                         earn = n == 2 and { [576] = true } or nil,
                         shut = n == 1 and {} or { [5126] = true, [5127] = true, [5306] = true }, -- the first is a weaponsmith
                         market = { key = "market", at = T.ToWorld(ns.Markets[side][1][2], ns.Markets[side][1][3] / 100, ns.Markets[side][1][4] / 100), name = "auction house", market = true },

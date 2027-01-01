@@ -26,6 +26,7 @@ local function goals(keys, quests, more)
     return out
 end
 local function ask(have) return function(s) return s.type == "Level" or have[s.type .. (s.ref or "")] == true end end
+local function ask_done(quest) return function(s) return s.type == "Level" or C.QUEST[s.type] == true and s.ref == quest end end
 local function build(g, have, more)
     local o = { goals = g, done = C.Finished(g, ask(have or {})), start = IF, travel = T.New { faction = "Alliance", known = all } }
     for k, v in pairs(more or {}) do o[k] = v end
@@ -799,7 +800,7 @@ test("a dungeon put first also waits for the quests of other goals", function()
     for _, e in ipairs(ns.Instances) do if e.key == "onyxia" or e.key == "ony" then id = type(e.attune) == "table" and e.attune.Alliance or e.attune end end
     for _, r in ipairs(rows) do if r.ID_ATTUNE == "OTHER" then r.ID_ATTUNE = id end end
     local g = {}
-    for _, x in ipairs(C.Read { data = { attunes = { { ID = "390" }, { ID = id } }, questGivers = fix.data.questGivers, steps = rows }, lang = fix.lang, faction = "Alliance", class = "MAGE", entries = ns.Instances, zones = fix.zones, places = ns.Places }) do if #x.order > 0 then g[#g + 1] = x end end
+    for _, x in ipairs(C.Read { data = { attunes = { { ID = "390" }, { ID = id } }, questGivers = fix.data.questGivers, steps = rows }, lang = fix.lang, faction = "Alliance", class = "MAGE", entries = ns.Instances, zones = fix.zones, places = ns.Places }) do if #x.order > 0 and not x.entry.weekly then g[#g + 1] = x end end
     eq(#g, 2, "two goals")
     for _, order in ipairs { R.Order("P2001 P1001 P2002"), false } do
         local o = { goals = g, done = {}, start = SW, pin = "brd", travel = T.New { faction = "Alliance", known = all }, order = order, log = { have = 0, max = 40 }, onQuest = function() return false end }
@@ -1455,6 +1456,39 @@ test("every open dungeon and raid has a picture for its card", function()
             eq(head:byte(13) + 256 * head:byte(14), 256, e.key .. " width"); eq(head:byte(15) + 256 * head:byte(16), 128, e.key .. " height")
         end
     end
+end)
+test("the weekly dungeon quest: unknown, taken, and with the dungeons that are planned anyway", function()
+    local function week(quest, more) return goals({ weekly = true, brd = more, lbrs = more }, ns.Quests, { weekly = quest }) end
+    local function weekly(list) for _, x in ipairs(list) do if x.key == "weekly" then return x end end end
+    local ask = weekly(week())
+    local first = ask.order[#ask.order]
+    eq(first.type .. first.ref, "Pick Up0"); eq(first.place.name, "Pix Xizzix"); eq(first.place.map, 1434)
+    eq(ask.class, 2); assert(not C.Complete(ask, {}), "not known is not done")
+    -- Before a dungeon is entered with every quest, this one is asked for.
+    local all = week(nil, true)
+    local order = {}
+    for _, g in ipairs(all) do for _, s in ipairs(g.key ~= "weekly" and g.order or {}) do if s.place then order[#order + 1] = s.same end end end
+    local r = build(all, nil, { complete = true, order = order })
+    local pix, door
+    for i, s in ipairs(r.stops) do
+        if s.place.name == "Pix Xizzix" then pix = pix or i end
+        if s.place.instance then door = door or i end
+    end
+    assert(pix and door and pix < door, "Pix Xizzix before the first dungeon")
+    for _, v in ipairs(ns.Weekly) do
+        local g = weekly(week(v.quest))
+        local r = build({ g }, { ["Pick Up" .. v.quest] = true })
+        local n, runs = 0, {}
+        for _, s in ipairs(r.stops) do if s.place.instance then n = n + 1; for _, x in ipairs(s.steps) do runs[x.ref] = s.key end end end
+        eq(n, 3, v.quest); eq(r.stops[#r.stops].place.name, "Pix Xizzix"); eq(#r.stops, 4)
+        for _, item in ipairs(v.items) do assert(runs[item[1]], "nobody gets " .. item[1]) end
+        assert(C.Complete(g, C.Finished({ g }, ask_done(v.quest))), "handed in is done")
+    end
+    -- The same dungeon is one run for both goals.
+    local both = build(week(96075, true), { ["Pick Up96075"] = true }, { complete = true })
+    local runs = {}
+    for _, s in ipairs(both.stops) do if s.place.instance then runs[s.key] = (runs[s.key] or 0) + 1; if s.key == "in:brd" and s.goals.weekly then eq(s.goals.brd, true, "one run for both") end end end
+    eq(runs["in:brd"], 1)
 end)
 test("a full-size plan is valid, in slices, and quick", function()
     local g = dofile("tests/big.lua")(ns)

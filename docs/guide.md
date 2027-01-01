@@ -163,7 +163,7 @@ Each item says which goal and quest need it, and at which stop. *One of several 
 Shows all level 60 dungeons and raids as picture cards in two groups, then keys and optional chains as checkboxes.
 
 - **Cards.** A card shows the level, how many quests are done, and *On*, *Off*, *Done* or *Next on your route*. In the bar, gold is handed in and blue is in your quest log. The bar of a finished dungeon or raid is green. Click a card to turn it on or off.
-- **Defaults.** Dungeons, raids, and keys are on by default. The optional chain **Dungeon Set 2**, also called Tier 0.5, is off until you turn it on. Aqual Quintessence comes back when Molten Core opens.
+- **Defaults.** Dungeons, raids, and keys are on by default. The optional chain **Dungeon Set 2**, also called Tier 0.5, is off until you turn it on. So is the **Weekly dungeon quest** of Pix Xizzix in Booty Bay. Which bosses it asks for is known once you take it, so take it before you enter a dungeon. Hand it in before the weekly reset: an open one leaves your quest log then. Aqual Quintessence comes back when Molten Core opens.
 - **Unopened raids.** Raids that are not open yet are named under the raid cards and do not add steps until an update opens them.
 - **Waiting on.** Requirements the route cannot walk to, such as a character level or reputation threshold, are listed at the bottom of the Goals tab with your current progress and what is needed.
 
