@@ -1295,6 +1295,22 @@ test("The Love Potion is done outside, in two places, between two visits to the 
     d.steps[base + 1] = nil
     assert(ok, err)
 end)
+test("Elven Legends is taken first, done in the library of Dire Maul, and only then handed in", function()
+    local d, base = fix.data, #fix.data.steps
+    for id, side in pairs { [7481] = "Horde", [7482] = "Alliance" } do
+        d.steps[base + 1] = { ID_ATTUNE = side == "Horde" and "400" or "390", ID = "950", TYPE = "Quest", STEP = "", LOCATION = "Feralas", ID_WOWHEAD = tostring(id), FOLLOWS = "0", STAGE = "1", MARKER = "dungeon" }
+        local ok, err = pcall(function()
+            local g, step = goals({ brd = true }, { [id] = ns.Quests[id] }, { faction = side })[1], {}
+            for _, s in ipairs(g.order) do if s.ref == id then step[s.type] = s end end
+            local take, work, give = step["Pick Up"], step.Work, step["Turn In"]
+            assert(take and work and give, side .. ": three steps")
+            eq(work.place.key, "in:dmwest", side); eq(take.place.key, give.place.key, side)
+            eq(work.needs[1], take.id, side); eq(give.needs[1], work.id, side)
+        end)
+        d.steps[base + 1] = nil
+        assert(ok, err)
+    end
+end)
 test("one trip is followed from start to end, also at the dock and at sea", function()
     local function leg(kind, name, secs) return { kind = kind, name = name, secs = secs, at = { 0, 0, 0 } } end
     local function way(first, walk) -- the way from the n-th instruction on, as a new plan sees it

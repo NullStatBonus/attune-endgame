@@ -65,7 +65,7 @@ function ns.Locked(has)
 end
 -- Which wing a step is in: by quest, by item, and by quest for the work alone when that is in another wing.
 ns.Wings = {
-    quest = { [5528] = "dmnorth", [7703] = "dmnorth", [7461] = "dmwest", [5526] = "dmeast", [7441] = "dmeast", [7488] = "dmeast", [7489] = "dmeast",
+    quest = { [5528] = "dmnorth", [7703] = "dmnorth", [7461] = "dmwest", [7481] = "dmwest", [7482] = "dmwest", [5526] = "dmeast", [7441] = "dmeast", [7488] = "dmeast", [7489] = "dmeast",
         [5214] = "stratlive", [5251] = "stratlive", [5262] = "stratlive", [5282] = "stratlive", [5848] = "stratlive",
         [5122] = "stratdead", [5125] = "stratdead", [5212] = "stratdead", [5213] = "stratdead", [5243] = "stratdead", [5263] = "stratdead", [5463] = "stratdead", [5464] = "stratdead", [6163] = "stratdead" },
     work = { [7703] = "dmwest" },

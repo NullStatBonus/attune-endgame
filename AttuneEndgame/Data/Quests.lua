@@ -215,8 +215,8 @@ ns.Quests = {
     [7201] = { side = "Horde", level = 48, after = { 3906 }, take = { 1418, 2.9, 47.8, "Shadowmage Vivian Lagrave" }, work = "Blackrock Depths", give = { 1418, 2.9, 47.8, "Shadowmage Vivian Lagrave" } },
     [7441] = { level = 54, take = { 1444, 76.9, 37.4, "Azj'Tordin" }, work = "Dire Maul", give = { 1444, 76.9, 37.4, "Azj'Tordin" } },
     [7461] = { level = 56, take = "Dire Maul", work = "Dire Maul", give = "Dire Maul" },
-    [7481] = { side = "Horde", level = 54, take = { 1444, 74.4, 44.0, "Sage Korolusk" }, give = { 1444, 74.4, 44.0, "Sage Korolusk" } },
-    [7482] = { side = "Alliance", level = 54, take = { 1444, 31.2, 44.6, "Scholar Runethorn" }, give = { 1444, 31.2, 44.6, "Scholar Runethorn" } },
+    [7481] = { side = "Horde", level = 54, take = { 1444, 74.4, 44.0, "Sage Korolusk" }, work = "Dire Maul", give = { 1444, 74.4, 44.0, "Sage Korolusk" } },
+    [7482] = { side = "Alliance", level = 54, take = { 1444, 31.2, 44.6, "Scholar Runethorn" }, work = "Dire Maul", give = { 1444, 31.2, 44.6, "Scholar Runethorn" } },
     [7486] = { level = 55, take = { 1447, 79.2, 73.6, "Duke Hydraxis" }, give = { 1447, 79.2, 74.9, "Hydraxis' Coffer" } },
     [7488] = { side = "Alliance", level = 54, lead = 7494, take = { 1444, 30.4, 46.2, "Latronicus Moonspear" }, work = "Dire Maul", give = { 1444, 30.4, 46.2, "Latronicus Moonspear" } },
     [7489] = { side = "Horde", level = 54, lead = 7492, take = { 1444, 76.2, 43.8, "Talo Thornhoof" }, work = "Dire Maul", give = { 1444, 76.2, 43.8, "Talo Thornhoof" } },
@@ -262,4 +262,4 @@ ns.Quests = {
 ns.Spots = { [1852] = { 1422, 45.6, 69.3, "Araj the Summoner" }, [8197] = { 1446, 64.9, 50.2, "Chronalis" }, [10182] = { 1443, 53.4, 6.8, "Rexxar" }, [10664] = { 1452, 52.7, 55.9, "Scryer" }, [10837] = { 1422, 26.5, 56.0, "High Executor Derrington" }, [10838] = { 1422, 42.7, 84.0, "Commander Ashlam Valorfist" }, [10929] = { 1452, 54.5, 51.2, "Haleh" }, [12899] = { 1437, 81.8, 48.2, "Axtroz" }, [12900] = { 1435, 74.2, 68.0, "Somnus" }, [13278] = { 1447, 79.2, 73.6, "Duke Hydraxis" }, [17804] = { 1453, 74.1, 90.3, "Squire Rowe" } }
 -- Those of them that are elite.
 ns.Elites = { [1852] = true, [8197] = true, [10182] = true, [10664] = true, [10929] = true, [12899] = true, [12900] = true, [13278] = true }
--- sha256 282163095b4e2be5f929926005c41d0f40a141b2095d8444498c8ce860dad51e
+-- sha256 1d974009afc77d74c8a71a6e6451003ba1bdbbb4f41e2ed8e723980f394c0e37

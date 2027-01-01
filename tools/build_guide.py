@@ -50,6 +50,9 @@ def gaps(guide, quests):
         if not guide["quests"].get(q, {}).get("text"):
             out.append("quest %s: no text" % q)
         work = steps.get("Work:" + q)
+        spots = [re.search(k + r' = (\{[^}]*\}|"[^"]*")', row) for k in ("take", "give")]
+        if "work =" not in row and all(spots) and spots[0][1] == spots[1][1] and not any(int(q) in s["quests"] for k, s in steps.items() if k != "Work:" + q):
+            out.append("quest %s: taken and handed in by the same person, and nothing says what happens in between" % q)
         if "work =" in row and not work and q not in told:
             out.append("quest %s: no words for its work" % q)
     for k, s in steps.items():
