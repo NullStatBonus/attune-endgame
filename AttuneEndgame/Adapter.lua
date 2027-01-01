@@ -88,9 +88,39 @@ function A.questsHeld()
             local title, _, _, header, _, _, _, quest = call("GetQuestLogTitle", old, i)
             name, id, skip = title, quest, header
         end
-        if name and id and id > 0 and not skip then out[#out + 1] = { id = id, name = name, ready = A.questReady(id) } end
+        if name and id and id > 0 and not skip then out[#out + 1] = { id = id, name = name, ready = A.questReady(id), group = A.groupQuest(id) } end
     end
     return out
+end
+-- Whether the game marks a quest as one for a dungeon or raid.
+local GROUP = { [62] = true, [81] = true, [88] = true, [89] = true }
+function A.groupQuest(id)
+    local tag = call("GetQuestTagInfo", from(C_QuestLog, "GetQuestTagInfo") or GetQuestTagInfo, id)
+    return GROUP[type(tag) == "table" and tag.tagID or tag] == true
+end
+-- How far a quest in the log is: what is done, and of how many. nil when it does not count anything.
+function A.progress(id)
+    local list, done, all = call("GetQuestObjectives", from(C_QuestLog, "GetQuestObjectives"), id), 0, 0
+    for _, o in ipairs(type(list) == "table" and list or {}) do
+        done, all = done + (tonumber(A.open(o.numFulfilled)) or 0), all + (tonumber(A.open(o.numRequired)) or 0)
+    end
+    if all > 0 then return done, all end
+end
+-- Where the game itself points for a quest: a map and a spot on it, 0-1. Not every client knows.
+function A.questSpot(id)
+    local map, x, y = call("GetNextWaypoint", from(C_QuestLog, "GetNextWaypoint"), id)
+    if type(map) == "number" and type(x) == "number" and type(y) == "number" then return map, x, y end
+end
+-- Opens the game's quest log at a quest. Not in a fight: the game does not let addons open its windows then.
+function A.openQuest(id)
+    if A.inCombat() then return false end
+    if QuestMapFrame_OpenToQuestDetails then return (pcall(QuestMapFrame_OpenToQuestDetails, id)) end
+    for i = 1, call("GetNumQuestLogEntries", GetNumQuestLogEntries) or 0 do
+        if select(8, call("GetQuestLogTitle", GetQuestLogTitle, i)) == id and QuestLogFrame and QuestLog_SetSelection then
+            return (pcall(function() ShowUIPanel(QuestLogFrame); QuestLog_SetSelection(i); QuestLog_Update(QuestLogFrame) end))
+        end
+    end
+    return false
 end
 function A.questName(id) return call("GetQuestInfo", from(C_QuestLog, "GetQuestInfo") or from(C_QuestLog, "GetTitleForQuestID"), id) end
 function A.itemCount(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id, true) end

@@ -229,7 +229,8 @@ function E.Wing()
 end
 local function door()
     local map, near, far = A.instance(), nil, E.DOOR
-    if not map then char().wing = nil; return end
+    if not map then if not A.dead() then char().wing, char().picked, E.asking = nil, nil, nil end; return end -- on the way back to the body it stays
+    if char().picked and E.Wing() then return end -- what the player said counts, whatever door they came back through
     -- E.seen: the last look outside, also in a fight. E.last can be older.
     for _, e in ipairs(E.seen and ns.Runnable or {}) do
         local d = e.of and e.map == map and ns.Travel.Distance(E.seen, e.at)
@@ -242,6 +243,34 @@ local function door()
         if e and e.map == map and not e.of and ns.Route.Twins()["in:" .. e.key] then char().wing = e.key; return end
     end
 end
+
+-- The parts of the dungeon the player is in, when it has several.
+function E.Parts()
+    local map, out = A.instance(), {}
+    for _, e in ipairs(map and ns.Runnable or {}) do if e.map == map then out[#out + 1] = e end end
+    return #out > 1 and out or nil
+end
+-- What the player has to say: which of these parts they are running, and the one the route is here for.
+-- Both halves of Blackrock Spire share a door, so it is always asked there. A wing only when nobody saw its door.
+function E.Question()
+    local parts = E.Parts()
+    if not parts or not E.asking and E.Wing() and (char().picked or parts[1].of) then return end
+    for _, stop in ipairs(E.route and E.route.stops or {}) do
+        for _, e in ipairs(parts) do if stop.key == "in:" .. e.key then return parts, e end end
+    end
+    if E.asking then return parts end
+    -- Too far down the route to be a stop yet, but there is something to do here.
+    for _, g in ipairs(E.active or {}) do for _, s in ipairs(g.order) do
+        if s.place and s.place.instance and s.place.instance.map == parts[1].map and not E.done[s.id] then return parts end
+    end end
+end
+function E.Pick(key)
+    E.asking = nil
+    char().wing, char().picked = key, key
+    log("inside: the player says %s", key)
+    E.Refresh("part"); changed()
+end
+function E.Repick() E.asking = true; changed() end
 
 local below
 local function start()
@@ -491,6 +520,7 @@ end
 -- The place of a hand-in is worth keeping: it is right even where the data is not.
 -- A quest that leaves the log, handed in or given up, takes the finished actions of its steps along.
 function E.Dropped(quest)
+    if char().kept then char().kept[quest] = nil end
     for key in pairs(char().parts or {}) do
         for _, q in ipairs((ns.Steps[key] or {}).quests or {}) do if q == quest then char().parts[key] = nil; break end end
     end
@@ -605,7 +635,7 @@ local function left()
         end
         -- Something got done in the other half of the Spire, and nothing here: that is where the player is.
         local other
-        for _, had in ipairs(wing and not wing.of and E.had or {}) do
+        for _, had in ipairs(wing and not wing.of and not char().picked and E.had or {}) do
             local more = tally(had[1]) > had[2]
             if had[1] == "in:" .. wing.key then if more then other = nil; break end elseif more then other = had[1] end
         end
@@ -627,6 +657,7 @@ local function left()
         end
         E.inside = nil
     end
+    if not map and not A.dead() then char().wing, char().picked, E.asking = nil, nil, nil end
 end
 
 local function plan(why)
@@ -831,13 +862,18 @@ local function ran(run)
         tally[key] = t
         t[1], t[2] = t[1] + (run.done[id] and 1 or 0), t[2] + 1
     end
-    local key = N.Which(run, tally, keys)
+    -- What the player said counts. Two parts in one run cannot be told apart.
+    if run.part then keys, tally = { run.part }, { [run.part] = tally[run.part] } end
+    local key = run.part ~= "" and N.Which(run, tally, keys) or nil
     log("run: %s, %d min, %d bosses%s", key or tostring(keys[1]), run.secs / 60, run.bosses, key and "" or ", not counted")
     if key then times("runs")[key] = N.Add(times("runs")[key] or {}, run.secs); E.Refresh("times") end
 end
 local function watchRun()
     local run, over = N.Run(char().run, A.instance(), time(), A.afk(), A.dead())
     char().run = run
+    local part = run and A.instance() == run.map and char().picked
+    -- Another answer before anything is done corrects the first one. After that it is a second part.
+    if part and run.part ~= part then run.part = (not run.part or run.bosses == 0 and next(run.done or {}) == nil) and part or "" end
     if run and not run.steps and E.route then
         run.steps, run.done = {}, {}
         for _, stop in ipairs(E.route.stops) do

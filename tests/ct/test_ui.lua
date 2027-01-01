@@ -857,6 +857,78 @@ ct.test("inside Blackrock Spire the half is the one the route led to, until the 
     E.running = nil
 end)
 
+ct.test("in a dungeon with parts the player says which one they are running", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local E, A, U, map, ghost = ns.Engine, ns.Adapter, ns.UI, 229, false
+    local by = {}; for _, e in ipairs(ns.Runnable) do by[e.key] = e end
+    A.instance = function() return map end; A.dead = function() return ghost end
+    local function route(...)
+        local goal, stops = { key = "x", entry = by.brd, class = 2, steps = {}, order = {} }, {}
+        for i, key in ipairs({ ... }) do
+            local e = by[key]
+            local s = { id = "s" .. i, type = "Kill", ref = i, count = 1, needs = {}, text = "", same = "s" .. i, place = { key = "in:" .. key, at = e.at, instance = e, name = e.name } }
+            goal.steps[s.id], goal.order[i] = s, s
+            stops[i] = { number = i, key = "in:" .. key, place = s.place, ids = { s.id }, steps = { s }, goals = { x = true }, goalCount = 1, serves = {}, legs = {}, travel = 60, road = 60, work = 1, peak = 0, net = 0 }
+        end
+        E.active, E.done, E.goals, E.trip, E.running = { goal }, {}, { goal }, nil, true -- no plan comes in between
+        E.route = { stops = stops, blocked = {}, seconds = 60, hidden = 0 }
+        ns.db.char.wing, ns.db.char.picked, E.seen = nil, nil, nil
+    end
+    local function buttons() local out = {}; for _, b in pairs(U.hud.parts) do if b.frame:IsShown() then out[#out + 1] = b end end; return out end
+    route("lbrs", "ubrs"); E.Entered()
+    ctx.eq(U.hud.now:GetText(), "Which part are you running?"); ctx.eq(bare(U.hud.name:GetText()), "Blackrock Spire"); ctx.eq(#buttons(), 2)
+    ctx.eq(U.hud.part:GetText(), "Your route is here for Lower Blackrock Spire.")
+    ctx.ok(U.hud.parts["lbrs!"].frame:IsShown() and U.hud.parts.ubrs.frame:GetLeft() >= U.hud.parts["lbrs!"].frame:GetRight(), "side by side")
+    ns.Settings.Set("tracker.in-dungeons", "hide"); ctx.ok(U.hud:IsShown() and #buttons() == 2, "asked also when the tracker is hidden")
+    ns.Settings.Set("tracker.in-dungeons", "minimize"); ctx.ok(not U.hud.now:IsShown() and #buttons() == 2 and U.hud.count:GetText() == "Which part are you running?", "and when it is small")
+    ns.Settings.Set("tracker.in-dungeons", "show")
+    -- The half that the route did not lead to.
+    U.hud.parts.ubrs.buttons[1]:Click()
+    ctx.eq(E.Wing(), by.ubrs); ctx.eq(#buttons(), 0); ctx.eq(U.hud.part:GetText(), "You are running Upper Blackrock Spire."); ctx.ok(U.hud.change.frame:IsShown())
+    E.Tick(); E.done = { s1 = true }; E.Tick(); ctx.eq(E.Wing(), by.ubrs, "what the player said counts"); ctx.eq(ns.db.char.run.part, "ubrs", "the time is for that part")
+    E.Entered(); ctx.eq(#buttons(), 0, "kept after a reload")
+    map, ghost = nil, true; E.Entered(); E.Tick(); map, ghost = 229, false; E.Entered(); ctx.eq(E.Wing(), by.ubrs, "and after a death"); ctx.eq(#buttons(), 0)
+    U.hud.change.buttons[1]:Click(); ctx.eq(#buttons(), 2, "it can be changed"); U.hud.parts["lbrs!"].buttons[1]:Click(); ctx.eq(E.Wing(), by.lbrs)
+    map = nil; E.Entered(); map = 229; E.Entered(); ctx.eq(#buttons(), 2, "asked again on the next visit")
+    E.route.stops = {}; U.Refresh(); E.done = {}; ctx.eq(select("#", E.Question()) > 0 and #E.Question(), 2, "something to do here, further down the route")
+    E.done = { s1 = true, s2 = true }; ctx.eq(E.Question(), nil, "nothing to do here: nothing to ask")
+    -- A wrong click that is corrected at once.
+    ns.db.char.run = nil; route("lbrs", "ubrs"); E.Entered(); E.Pick("lbrs"); E.Tick(); E.Pick("ubrs"); E.Tick(); ctx.eq(ns.db.char.run.part, "ubrs")
+    map = nil; E.Entered()
+    -- A wing: only when nobody saw the door.
+    route("dmwest"); map = 429; E.seen = { by.dmwest.at[1], by.dmwest.at[2] + 20, by.dmwest.at[3] }; E.Entered(); ctx.eq(#buttons(), 0, "the door tells"); ctx.ok(U.hud.change.frame:IsShown())
+    map = nil; E.Entered(); E.seen = { 1, 0, 0 }; map = 429; E.Entered(); ctx.eq(#buttons(), 3, "summoned")
+    U.hud.parts.dmnorth.buttons[1]:Click(); ctx.eq(E.Wing(), by.dmnorth)
+    map, ghost = nil, true; E.Entered(); map, ghost, E.seen = 429, false, { by.dmwest.at[1], by.dmwest.at[2], by.dmwest.at[3] }; E.Entered(); ctx.eq(E.Wing(), by.dmnorth, "back through another door after a death")
+    route("brd"); map = 230; E.Entered(); ctx.eq(#buttons(), 0); ctx.ok(not U.hud.change.frame:IsShown(), "a dungeon without parts")
+    E.running = nil
+end)
+
+ct.test("quests that lead to no dungeon can make room for the ones here", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local E, A, U, W = ns.Engine, ns.Adapter, ns.UI, ns.Words
+    brdRun(ns, { { "Work", 4024 } })
+    A.questsHeld = function() return { { id = 900001, name = "Pelts", ready = false }, { id = 900002, name = "Letter", ready = true }, { id = 900003, name = "Group quest", ready = false, group = true }, { id = 4024, name = "On the route", ready = false },
+        { id = 4022, name = "Leads to a dungeon", ready = false } } end
+    A.progress = function(id) if id == 900001 then return 8, 10 end end
+    local opened; A.openQuest = function(id) opened = id; return true end
+    local function plan(later) E.route = { stops = E.route.stops, blocked = {}, seconds = 60, hidden = 0, later = later }; U.Refresh() end
+    plan({ key = "x", name = "Someone" }); ctx.ok(not U.hud.clean.frame:IsShown(), "time is the reason: nothing to ask")
+    plan({ key = "x", name = "Someone", room = "Blackrock Depths", n = 3 })
+    ctx.eq(bare(U.hud.note:GetText()), "3 quests here do not fit your quest log. 2 quests in it lead to no dungeon."); ctx.ok(U.hud.clean.frame:IsShown() and U.hud.notnow.frame:IsShown())
+    U.hud.clean.buttons[1]:Click(); ctx.advance(0.2)
+    local text = shown(U.cleanList.items)
+    ctx.ok(text:find("Hand in\nLetter\nLeads to no dungeon\nPelts", 1, true), text); ctx.ok(not text:find("Group quest", 1, true) and not text:find("On the route", 1, true) and not text:find("Leads to a dungeon", 1, true), text)
+    ctx.eq(bare(U.cleanList.items[4].detail), "8 of 10 done"); ctx.ok(U.cleanText:GetText():find("Room for 3 more quests", 1, true))
+    U.CleanPick("q900001"); ctx.eq(opened, 900001)
+    A.questSpot = function() return 1428, 0.5, 0.5 end; U.CleanPick("q900002"); ctx.eq(E.detour and E.detour.name, "Letter", "the way to hand it in"); E.Detour()
+    U.hud.notnow.buttons[1]:Click(); ctx.ok(not U.hud.clean.frame:IsShown()); ctx.ok(U.hud.note:GetText():find("Someone can wait", 1, true), "the reason, as before")
+    plan({ key = "y", name = "Another", room = "Blackrock Depths", n = 1 }); ctx.ok(not U.hud.clean.frame:IsShown(), "not asked again for the same quests")
+    local held = A.questsHeld(); held[6] = { id = 900004, name = "New", ready = false }; A.questsHeld = function() return held end
+    plan({ key = "y", name = "Another", room = "Blackrock Depths", n = 1 }); ctx.ok(U.hud.note:GetText():find("1 quest in it leads to no dungeon", 1, true), "only the new one is asked about")
+    held = {}; plan(nil); ctx.ok(U.cleanText:GetText():find("Every quest here fits now", 1, true)); ctx.eq(#U.cleanList.items, 0)
+end)
+
 ct.test("the minimap button shows and hides the tracker, and can be hidden", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
     ctx.ok(ns.UI.button:IsShown(), "shown by default")

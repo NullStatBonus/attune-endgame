@@ -41,6 +41,18 @@ ct.test("screens", {}, function(ctx)
     local real = A.instance; A.instance = function() return run.place.instance.map end
     ns.Settings.Set("tracker.in-dungeons", "minimize"); ctx.advance(0.2); ctx.capture("tracker-minimized"); ns.UI.Peek(true); ctx.advance(0.2); ctx.capture("tracker-peek")
     ns.Settings.Set("tracker.in-dungeons", "show"); A.instance = real; ns.UI.Refresh()
+    -- Which part, and what can go from the quest log.
+    local parts, question = {}, ns.Engine.Question
+    for _, e in ipairs(ns.Runnable) do if e.map == 429 then parts[#parts + 1] = e end end
+    ns.Engine.Question = function() return parts, parts[2] end; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-part")
+    ns.Engine.Question = question
+    local have, wing = ns.Engine.Parts, ns.Engine.Wing
+    ns.Engine.Parts, ns.Engine.Wing = function() return parts end, function() return parts[2] end; ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-part-known"); ns.Engine.Parts, ns.Engine.Wing = have, wing
+    local heldNow = A.questsHeld
+    A.questsHeld = function() return { { id = 900001, name = "Sample pelts", ready = false }, { id = 900002, name = "Sample hunt", ready = true }, { id = 900003, name = "Sample letter", ready = false } } end
+    A.progress = function(id) if id == 900001 then return 8, 10 end end
+    plan.later = { key = "x", name = "Sample Giver", room = "Blackrock Depths", n = 3 }; ns.Engine.route = setmetatable({}, { __index = plan }); ns.UI.Refresh(); ctx.advance(0.2); ctx.capture("tracker-offer")
+    ns.UI.Clean(); ctx.advance(0.2); ctx.capture("clean-up"); ns.UI.clean.Close(); ns.Engine.route, plan.later, A.questsHeld = plan, nil, heldNow; ns.UI.Refresh()
     plan.stops = { s1, run }
     ns.Settings.Set("tracker.background-opacity", 0); ctx.advance(0.2); ctx.capture("tracker-clear"); ns.Settings.Set("tracker.background-opacity", 100); ns.Settings.Move(); ctx.advance(0.2); ctx.capture("tracker-move"); ns.Settings.EndMove()
     ns.Engine.trip = old

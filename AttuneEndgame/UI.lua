@@ -63,7 +63,11 @@ function U.TrackerNote()
     if not U.demo then
         notes[1] = E.route and W.Full(E.route) or nil
         local later = E.route and E.route.later
-        if later and later.name then
+        local here, spare = W.Offer()
+        if here then
+            notes[#notes + 1] = (here == 1 and L["1 quest here does not fit your quest log."] or L["%d quests here do not fit your quest log."]:format(here)) .. " "
+                .. (spare == 1 and L["1 quest in it leads to no dungeon."] or L["%d quests in it lead to no dungeon."]:format(spare))
+        elseif later and later.name then
             notes[#notes + 1] = later.room and L["%s can wait: your quest log needs the room for %s."]:format(later.name, later.room) or L["%s can wait: their quests now would make your route longer."]:format(later.name)
         end
         if E.detour then notes[#notes + 1] = L["Your waypoint leads to %s. Open the step details to go back to the route."]:format(E.detour.name) end
@@ -305,6 +309,10 @@ function U.Tracker()
     h.now = label(h, "GameFontHighlightLarge", 1, 1, 1)
     h.tick = assert(l.NewControl(h, { kind = "button", title = L["Done"], tip = L["Go on to the next step"], width = 60, minWidth = 24, run = function() if U.ticking then E.Mark(U.ticking, true) end end }))
     h.back = label(h, "GameFontHighlightSmall", 1, 1, 1)
+    h.part, h.parts = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67), {}
+    h.change = assert(l.NewControl(h, { kind = "button", title = L["Change"], tip = L["Say which part of the dungeon you are running"], width = 60, minWidth = 24, emphasis = "quiet", run = E.Repick }))
+    h.clean = assert(l.NewControl(h, { kind = "button", title = L["Clean up"], tip = L["See which quests can go. The addon never drops a quest."], width = 84, minWidth = 24, run = function() U.Clean() end }))
+    h.notnow = assert(l.NewControl(h, { kind = "button", title = L["Not now"], tip = L["Keep these quests, and do not ask again for them"], width = 84, minWidth = 24, emphasis = "secondary", run = function() W.NotNow(); U.Refresh() end }))
     h.after = label(h, "GameFontHighlightSmall", 0.67, 0.67, 0.67)
     -- The current step stands on a gold band, between the one just done and the one after it.
     h.band = h:CreateTexture(nil, "ARTWORK"); h.band:SetColorTexture(1, 0.82, 0, 0.16)
@@ -338,9 +346,9 @@ function U.Tracker()
 end
 
 -- Windows come back where the player left them, with their size. Saved when moved, closed, and at logout or /reload.
-U.SIZE = { detail = { 380, 460 }, route = { 620, 600 }, settings = { 940, 620 }, intro = { 660, 576 } } -- what they start with
+U.SIZE = { detail = { 380, 460 }, clean = { 500, 440 }, route = { 620, 600 }, settings = { 940, 620 }, intro = { 660, 576 } } -- what they start with
 U.EDGE = 32 -- what stays free of the screen, as LibThatThat does for a new window
-local function views() return { route = U.window, settings = ns.window, intro = ns.Intro.window, detail = U.detail } end
+local function views() return { route = U.window, settings = ns.window, intro = ns.Intro.window, detail = U.detail, clean = U.clean } end
 -- The size that the player gave a window, or the one it starts with.
 local function chosenSize(id)
     local saved = profile().windows[id]
@@ -415,7 +423,7 @@ function U.Look()
         local style = ns.Dress({}).style or {}
         local function paint(s, color, r, g, b) if type(color) == "table" then s:SetTextColor(color[1], color[2], color[3]) else s:SetTextColor(r, g, b) end end
         for _, s in ipairs({ U.hud.name, U.hud.title }) do paint(s, style.heading, 1, 0.82, 0) end
-        for _, s in ipairs({ U.hud.count, U.hud.where, U.hud.whom, U.hud.after, U.hud.was, U.hud.next, U.hud.rest }) do paint(s, style.muted, 0.67, 0.67, 0.67) end
+        for _, s in ipairs({ U.hud.count, U.hud.where, U.hud.whom, U.hud.after, U.hud.was, U.hud.next, U.hud.rest, U.hud.part }) do paint(s, style.muted, 0.67, 0.67, 0.67) end
         paint(U.hud.now, style.text, 1, 1, 1); paint(U.hud.note, style.warning, 1, 0.7, 0.28)
         -- LibThatThat has no line of its own for this: these take the line color of its theme.
         local c = style.edge or { 0.35, 0.35, 0.35 }
@@ -545,10 +553,16 @@ local function readiness(goal, p)
     return state(goal, p)
 end
 
+-- One button for each part of a dungeon. quiet: the route is here for another one.
+local function partButton(e, quiet)
+    local h, id = U.hud, e.key .. (quiet and "" or "!")
+    h.parts[id] = h.parts[id] or assert(lib(17, "NewControl").NewControl(h, { kind = "button", title = W.PART[e.key], width = 72, minWidth = 24, emphasis = quiet and "secondary" or nil, run = function() E.Pick(e.key) end }))
+    return h.parts[id]
+end
 local DOT = { done = "dot", now = "dot", later = "ring", stop = "ring" }
 function U.DrawTracker()
     if not U.ready then return end
-    if (small() == "hide" or not profile().tracker) and not U.moving and not U.sampling then if U.hud then U.hud:Hide() end; return end
+    if (small() == "hide" and not E.Question() or not profile().tracker) and not U.moving and not U.sampling then if U.hud then U.hud:Hide() end; return end
     local h = U.Tracker()
     if not h then return end
     local t, route = profile().hud, U.Route()
@@ -568,13 +582,17 @@ function U.DrawTracker()
     local goal, p, first = U.Ahead()
     if waiting then goal = nil end
     if stop and not waiting then o = trail(route, stop, next, goal) end
-    local mini, run, far = not waiting and small() ~= nil, nil, nil
+    local mini, run, far, ask, lead = not waiting and small() ~= nil, nil, nil, nil, nil
+    if not U.demo and not waiting then ask, lead = E.Question() end
     if mini then
         if stop then run, far = brief(stop) else far = title end
         goal, o, title, late = nil, nil, nil, nil
     end
+    if ask then goal, o, title, late, run, far = nil, nil, nil, nil, W.Whole(ask), mini and L["Which part are you running?"] or nil end
     h.list.frame:SetShown(not mini); h.gear:SetShown(not mini)
-    for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.back, h.after, h.note }) do s:Hide() end
+    for _, s in ipairs({ h.count, h.bar, h.state, h.help, h.divider, h.band, h.was, h.now, h.next, h.rest, h.title, h.where, h.ready, h.whom, h.back, h.after, h.note, h.part }) do s:Hide() end
+    for _, b in pairs(h.parts) do b.frame:Hide() end
+    for _, b in ipairs({ h.change, h.clean, h.notnow }) do b.frame:Hide() end
     for _, s in ipairs(h.dots) do s:Hide() end
     for _, s in ipairs(h.links) do s:Hide() end
     h.clear.frame:SetShown(goal ~= nil and first)
@@ -591,6 +609,19 @@ function U.DrawTracker()
         y = y - s:GetStringHeight() - (gap or 3)
     end
     if mini then y = y + 4; put(h.count, far, 10) end
+    local function button(b, x, width) b.Refresh(width); b.frame:ClearAllPoints(); b.frame:SetPoint("TOPLEFT", x, y); b.frame:Show() end
+    if ask then
+        if not mini then
+            y = y - 5
+            local top = y
+            put(h.now, L["Which part are you running?"], 16, 0)
+            h.band:ClearAllPoints(); h.band:SetPoint("TOPLEFT", 6, top + 5); h.band:SetSize(288, top - y + 10); h.band:Show()
+            y = y - 11
+        end
+        for i, e in ipairs(ask) do button(partButton(e, e ~= lead and lead ~= nil), 10 + (i - 1) * 78, 72) end
+        y = y - 32
+        if not mini and lead then put(h.part, L["Your route is here for %s."]:format(W.Goal(lead)), 10) end
+    end
     if goal then
         h.clear.Refresh(48); h.clear.frame:ClearAllPoints(); h.clear.frame:SetPoint("TOPRIGHT", -116, -4)
         h.bar:ClearAllPoints(); h.bar:SetPoint("TOPLEFT", 10, y); h.bar.Paint(280, p); h.bar:Show()
@@ -651,13 +682,23 @@ function U.DrawTracker()
     else
         put(h.title, title, 10, 5); put(h.where, title and where, 10, 5)
     end
-    put(h.note, not waiting and not mini and U.TrackerNote() or nil, 10)
+    -- In a dungeon with parts: which one, and a way to say that it is another.
+    local wing = o and not U.demo and E.Parts() and E.Wing()
+    if wing then
+        local top = y - 6
+        y = top
+        put(h.part, L["You are running %s."]:format(W.Goal(wing)), 10)
+        local below = y
+        h.part:SetWidth(210); y = top + 8; button(h.change, 230, 60); y = math.min(below, top - 14)
+    end
+    put(h.note, not waiting and not mini and not ask and U.TrackerNote() or nil, 10)
+    if h.note:IsShown() and not U.demo and W.Offer() then button(h.clean, 10, 84); button(h.notnow, 100, 84); y = y - 32 end
     h.more.frame:SetShown(late == true)
     if late then h.more.frame:ClearAllPoints(); h.more.frame:SetPoint("TOPLEFT", 10, y); y = y - 32 end
     for _, b in ipairs(h.placing) do b.frame:SetShown(U.moving == true) end
     h:SetHeight((waiting and 110 or -y + 6) + (U.moving and 32 or 0))
     U.Look()
-    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.how, h.ready, h.whom, h.back, h.after, h.note }) do s:SetAlpha(t.text / 100) end
+    for _, s in ipairs({ h.name, h.count, h.state, h.help, h.was, h.now, h.next, h.rest, h.title, h.where, h.how, h.ready, h.whom, h.back, h.after, h.note, h.part }) do s:SetAlpha(t.text / 100) end
     for _, list in ipairs({ { h.bar, h.divider }, h.dots, h.links }) do for _, s in ipairs(list) do s:SetAlpha(t.icon / 100) end end
     if not U.dragged then place() end
     h:Show()
@@ -1760,6 +1801,67 @@ function U.Details(step, stop)
     U.detail.Open(); U.detail.Refresh(); U.Look()
 end
 
+-- The quests that can go to make room for the ones beside the player. The addon only shows them: handing in or dropping is up to the player.
+local function wayTo(q)
+    local give = ns.Quests[q.id] and ns.Quests[q.id].give
+    local map, x, y, who
+    if q.ready and type(give) == "table" then map, x, y, who = give[1], give[2] / 100, give[3] / 100, give[4] elseif q.ready then map, x, y = A.questSpot(q.id) end
+    local at = map and ns.Travel.ToWorld(map, x, y)
+    return at and { at = at, map = map, name = who or q.name } or nil
+end
+local function cleanRows()
+    local rows, list, off = {}, W.Cleanup()
+    local function add(head, some, test)
+        local first = true
+        for _, q in ipairs(some) do
+            if test == nil or q.ready == test then
+                if first then first = false; rows[#rows + 1] = { id = "h" .. head, title = head, separator = true } end
+                local done, all = A.progress(q.id)
+                local to = wayTo(q)
+                rows[#rows + 1] = { id = "q" .. q.id, title = q.name, trailing = link(not to and L["Open in quest log"] or E.Heads(to) and L["Back to the route"] or L["Show the way"]),
+                    detail = dim(q.ready and L["Ready to hand in"] or not all and L["In progress"] or done == 0 and L["Not started"] or L["%d of %d done"]:format(done, all)) }
+            end
+        end
+    end
+    add(L["Hand in"], list, true); add(L["Leads to no dungeon"], list, false); add(L["For goals you turned off"], off)
+    return rows
+end
+function U.CleanPick(id)
+    local quest = tonumber(id:match("^q(%d+)$"))
+    local list, off = W.Cleanup()
+    for _, some in ipairs({ list, off }) do for _, q in ipairs(some) do
+        if q.id == quest then
+            local to = wayTo(q)
+            if to then E.Detour(to) elseif not A.openQuest(q.id) then ns.Say(L["The quest log cannot open now. Open it yourself and look for %s."]:format(q.name)) end
+            return
+        end
+    end end
+end
+local function drawClean(body, width, _, height)
+    if not U.cleanList then
+        U.cleanText = label(body, "GameFontHighlightSmall", 1, 1, 1); U.cleanText:SetPoint("TOPLEFT", 0, 0)
+        U.cleanList = assert(lib(17, "NewTracker").NewTracker(body, { items = function() return finish(cleanRows()) end, search = false, rowHeight = 34, empty = L["Nothing to clean up."], select = U.CleanPick }))
+    end
+    local n = E.route and E.route.later and E.route.later.n
+    U.cleanText:SetWidth(width - 8)
+    U.cleanText:SetText((not n and L["Every quest here fits now."] or n == 1 and L["Room for 1 more quest lets you take everything here."] or L["Room for %d more quests lets you take everything here."]:format(n))
+        .. " " .. L["Hand in or drop these yourself. Attune Endgame never drops a quest."])
+    local y = U.cleanText:GetStringHeight() + 10
+    local room = math.max(140, (height or 380) - y - 4)
+    U.cleanList.frame:ClearAllPoints(); U.cleanList.frame:SetPoint("TOPLEFT", 0, -y)
+    assert(U.cleanList.Refresh(width, room))
+    return y + room
+end
+function U.Clean()
+    if not U.clean then
+        local l = lib(17, "NewWindow")
+        if not l then return end
+        U.clean = assert(l.NewWindow(ns.Glyphs(ns.Dress { title = L["Make room in your quest log"], width = U.SIZE.clean[1], height = U.SIZE.clean[2], render = drawClean })))
+        U.Scale("clean", U.clean); U.Settle("clean", U.clean)
+    end
+    U.clean.Open(); U.clean.Refresh(); U.Look()
+end
+
 function U.Toggle()
     if U.window and U.window.frame:IsShown() then U.window.Close() else U.Open() end
 end
@@ -1770,6 +1872,7 @@ function U.Refresh()
     U.Look() -- also when the tracker is hidden
     if U.window and U.window.frame:IsShown() then U.window.Refresh() end
     U.RefreshDetails()
+    if U.clean and U.clean.frame:IsShown() then U.clean.Refresh() end
     U.CoverWindow()
     ns.Intro.Refresh()
     if ns.window and ns.window.frame:IsShown() and ns.Settings.Status() ~= U.status then U.status = ns.Settings.Status(); ns.window.Refresh() end

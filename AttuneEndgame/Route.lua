@@ -872,13 +872,16 @@ function R.Build(o)
                 for _, stop in ipairs(out) do if stop.place.instance then first = stop.place.name; break end end
                 -- What is said about somebody who is passed by. chosen: the quests that were left out.
                 local function later(route, chosen, why)
-                    local nearest = math.huge
+                    local nearest, seen, n = math.huge, {}, 0
                     for _, stop in ipairs(list) do for _, id in ipairs(now[stop.ids[1]] and stop.ids or {}) do
+                        local quest = owner[id].steps[id].ref or id
+                        if chosen[id] and not seen[quest] then seen[quest], n = true, n + 1 end
                         local secs = o.travel.Cost(o.start, stop.place.at, o.travel.State())
                         if chosen[id] and secs < nearest and not (route.stops[1] and route.stops[1].key == stop.key) then
                             nearest, route.later = secs, { key = stop.key, name = stop.place.name, room = why == "room" and first or nil }
                         end
                     end end
+                    if route.later and why == "room" then route.later.n = n end -- how many quests do not fit
                 end
                 if early_ids then
                     local with = prepared(keys, early_ids, stay)
