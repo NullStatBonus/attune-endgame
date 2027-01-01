@@ -1,0 +1,3 @@
+- [x] The zone of a place comes from its map
+- [x] A test over all quest places, and the way to the egg for both factions
+- [x] Changelog

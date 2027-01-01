@@ -684,6 +684,23 @@ test("what comes first: attunements before the rest, or only without one more ru
     w = words(build(g, have, { front = "lbrs" })); assert(index(w, "Quest1003") < index(w, "Turn In1006"), table.concat(w, " "))
     for id, p in pairs(R.PRIORITIES) do assert(p.unlock == nil or ns.Shorten.UNLOCK[p.unlock], id) end
 end)
+test("a place near a border counts in the zone its quest names", function()
+    local zones = 0
+    for id, q in pairs(ns.Quests) do for _, p in ipairs({ q.take or false, type(q.work) == "table" and q.work or false, q.give or false }) do
+        if type(p) == "table" and type(p[1]) == "number" and ns.Walks.bends[p[1]] then
+            local zone = T.Zone(T.ToWorld(p[1], p[2] / 100, p[3] / 100))
+            assert(zone == p[1] or type(zone) == "string", id .. ": " .. tostring(zone) .. " for " .. p[1]); zones = zones + 1
+        end
+    end end
+    assert(zones > 200, zones)
+    -- The cave of the Ancient Egg is 330 yards from Hammerfall, behind a mountain.
+    local egg, far = T.ToWorld(1425, 0.576, 0.868), T.ToWorld(1446, 0.67, 0.224)
+    for _, side in ipairs { "Alliance", "Horde" } do
+        local legs = T.New({ faction = side, known = all }).Legs(far, egg, "the cave")
+        local last = legs[#legs - 1]
+        assert(last.kind == "fly" and last.name:find("The Hinterlands", 1, true), side .. " lands at " .. tostring(last.name))
+    end
+end)
 test("quests wait for level, reputation and the right faction", function()
     local q = { [1005] = { level = 61, take = { 1455, 30, 60, "x" } } }
     local r = build(goals({ ony = true }, q), nil, { done = C.Finished(goals({ ony = true }, q), function() return false end) })
@@ -1079,7 +1096,8 @@ local function split()
     return { goals = { g }, done = {}, start = T.ToWorld(1447, 0.43, 0.38), travel = T.New { faction = "Alliance", known = {} }, onQuest = function() return false end, log = { have = 5, max = 20 }, order = order, shakes = 3 }
 end
 test("a zone is finished before the route leaves it", function()
-    eq(T.Zone(T.ToWorld(1447, 0.413, 0.201)), 1452, "the grid is coarse there")
+    local near = T.ToWorld(1447, 0.413, 0.201)
+    eq(T.Zone({ near[1], near[2], near[3] }), 1452, "the grid is coarse there"); eq(T.Zone(near), 1447, "the map is not")
     local function check(o, why)
         local stops = R.Build(o).stops
         for i = 1, 10 do eq(stops[i] and stops[i].key, "a" .. i, why) end

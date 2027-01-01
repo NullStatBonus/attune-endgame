@@ -53,11 +53,13 @@ end
 
 -- The zone a point lies in: what one can cross without a gate, a pass or a bridge. Cities belong to the zone around them.
 -- Three places are zones of their own: Sardor Isle, the village below Teldrassil and the inside of Blackrock Mountain.
+-- p.map: the map the point was given on. It is sure, and the grid is coarse near a border.
 function T.Zone(p)
     if p[1] == 1 then
         if p[2] > 8350 and p[3] > 300 then return p[2] < T.TREE and "village" or 1438 end
         if p[2] < -3900 and p[2] > -4900 and p[3] > 2900 then return "sardor" end
     elseif p[1] == 0 and p[2] > -7750 and p[2] < -7150 and p[3] > -1350 and p[3] < -900 then return "blackrock" end
+    if ns.Walks.bends[p.map] then return p.map end
     local g = ns.Walks.grid[p[1]]
     if not g then return end
     -- The map runs from north to south and from west to east, the world the other way round.
@@ -178,7 +180,7 @@ end
 -- Map position (0-1) to world and back, from the client's own zone rectangles.
 function T.ToWorld(map, mx, my)
     local z = ns.TravelData.zones[map]
-    if z then return { z[1], z[4] - my * (z[4] - z[2]), z[5] - mx * (z[5] - z[3]) } end
+    if z then return { z[1], z[4] - my * (z[4] - z[2]), z[5] - mx * (z[5] - z[3]), map = map } end
 end
 
 function T.ToMap(p, map)

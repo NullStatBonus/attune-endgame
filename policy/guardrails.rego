@@ -91,6 +91,7 @@ deny contains msg if {
 
 # G3: a lesson stays learned only while its test exists. Never remove a line to get a green run.
 lessons := {
+	"#178 a place counts in the zone of its map": "a place near a border counts in the zone its quest names",
 	"#173 a quest back to its giver still has its work": "Elven Legends is taken first, done in the library of Dire Maul, and only then handed in",
 	"#116 the two halves of Blackrock Spire are two runs": "Lower and Upper Blackrock Spire are two runs, with something else between them",
 	"#116 the half is the one the route led to": "inside Blackrock Spire the half is the one the route led to, until the other one moves on",
