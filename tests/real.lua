@@ -38,6 +38,44 @@ for _, mode in ipairs(show and { "live" } or { "live", "prepared", "complete", "
                         log = function(t, ...) if t:find("FAILED") then fail(who, t:format(...)) end end }) do
                         if extras or g.entry.open ~= false and not g.entry.optional then goals[#goals + 1] = g end
                     end
+                    -- Every step inside has its place in the order of the dungeon, and comes after what it needs there (#169).
+                    for _, g in ipairs(mode == "live" and goals or {}) do for _, s in ipairs(g.order) do
+                        local door = s.place and s.place.instance
+                        local row = door and door.kind == "dungeon" and (ns.Inside[door.key] or {})
+                        local function spots(step)
+                            local id, first, last = step.type .. ":" .. tostring(step.ref), nil, nil
+                            local about = ns.Steps[id]
+                            for nth = 1, about and about.parts and #about.parts or 1 do
+                                local at
+                                for k = nth, 1, -1 do at = at or row[id .. "#" .. k] end
+                                at = at or row[id]
+                                if not at then return end
+                                if last and at < last then fail(who, door.key .. ": the parts of " .. id .. " are out of order") end
+                                first, last = first or at, at
+                            end
+                            return first, last
+                        end
+                        local own = row and spots(s)
+                        if row and not own then fail(who, ("%s: %s %s has no place in the order inside"):format(door.key, s.type, tostring(s.ref))) end
+                        local function late(step, seen)
+                            local n, hits, text = 0, 0, nil
+                            for _, id in ipairs(step.needs) do
+                                local need = g.steps[id]
+                                if need and not seen[id] then
+                                    seen[id] = true
+                                    local bad
+                                    if need.place and need.place.instance == door then
+                                        local _, last = spots(need)
+                                        bad = last and last > own and need.type .. " " .. tostring(need.ref) or nil
+                                    elseif not need.place then bad = late(need, seen) end
+                                    n, hits, text = n + 1, hits + (bad and 1 or 0), text or bad
+                                end
+                            end
+                            return (not step.any and hits > 0 or n > 0 and hits == n) and text or nil
+                        end
+                        local before = own and late(s, {})
+                        if before then fail(who, ("%s: %s %s comes before %s, which it needs"):format(door.key, s.type, tostring(s.ref), before)) end
+                    end end
                     -- The character is 60 and has every reputation. Items and kills come from the route.
                     local told = {}
                     local done = C.Finished(goals, function(s) return C.GATE[s.type] == true or s.type == "Gold" end)

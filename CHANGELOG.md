@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.39.0
+
+- **Inside a dungeon, the steps come in the order you meet them**, from the entrance to the last boss. The tracker, the route window and the Dungeon checklist show the same order.
+- **Took another way?** The tracker goes on with what comes next from there, and says how many steps lie behind you. They come back once nothing is left ahead.
+
 ## 0.38.0
 
 - **Pause the route** with the new button in the title bar of the tracker, or with `/aeg pause`. While you do something else there is no next stop, no waypoint and no notice. Quests and loot are still ticked off. **Play** plans the route from where you are then.

@@ -1,0 +1,5 @@
+- [x] An order for every dungeon, wing and half
+- [x] `make real` reports a step without a place, and one that comes before what it needs
+- [x] Tracker, route window and checklist show it
+- [x] Test on Era and Forever
+- [x] Guide and changelog

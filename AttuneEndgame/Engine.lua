@@ -842,6 +842,14 @@ function E.PartDone(step)
     for _, id in ipairs(not part.goal and part.boss or {}) do if (char().slain or {})[id] then return true end end
     return false
 end
+-- Whether an action was done on this run, and not before it. Without a run that was seen from its start, nobody knows.
+local function single(step) return step.type .. ":" .. tostring(step.ref) .. "#" .. (step.nth or 1) end
+function E.ThisRun(step) local run = char().run; return run ~= nil and run.had ~= nil and A.instance() == run.map and not run.had[single(step)] end
+-- Whether nothing has to come before a step any more.
+function E.Open(step)
+    for _, g in ipairs(E.goals or {}) do if g.steps[step.id] then return ns.Chains.Ready(g, g.steps[step.id], E.done) end end
+    return true
+end
 function E.Mark(step, on)
     if step.way == "in" then
         if E.trip then E.trip.entered = on end
@@ -885,13 +893,24 @@ end
 local function watchRun()
     local run, over = N.Run(char().run, A.instance(), time(), A.afk(), A.dead())
     char().run = run
+    if over then -- first, so what is left of it does not count as done on a new run
+        char().slain = nil
+        forget(function(_, kept) return kept.inside end)
+        ran(over)
+    end
     local part = run and A.instance() == run.map and char().picked
     -- Another answer before anything is done corrects the first one. After that it is a second part.
     if part and run.part ~= part then run.part = (not run.part or run.bosses == 0 and next(run.done or {}) == nil) and part or "" end
     if run and not run.steps and E.route then
-        run.steps, run.done = {}, {}
+        run.steps, run.done, run.had = {}, {}, {}
         for _, stop in ipairs(E.route.stops) do
             local dungeon = stop.place.instance
+            for _, step in ipairs(dungeon and dungeon.map == run.map and stop.steps or {}) do
+                for _, p in ipairs(ns.Words.Parts(step)) do if p.finished then run.had[single(p)] = true end end
+            end
+            for _, step in ipairs(E.trip and E.trip.key == stop.key and E.trip.steps or {}) do
+                if E.done[step.id] then for _, p in ipairs(ns.Words.Parts(step)) do run.had[single(p)] = true end end
+            end
             for _, id in ipairs(dungeon and dungeon.map == run.map and stop.ids or {}) do
                 local step = E.Step(id)
                 if step and not TALK[step.type] then run.steps[id] = dungeon.key end
@@ -905,11 +924,6 @@ local function watchRun()
             local step = not run.done[id] and E.Step(id)
             if step and (E.done[id] or ask(step)) then run.done[id] = true end
         end
-    end
-    if over then
-        char().slain = nil
-        forget(function(_, kept) return kept.inside end)
-        ran(over)
     end
 end
 
