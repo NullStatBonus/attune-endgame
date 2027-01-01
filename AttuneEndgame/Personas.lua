@@ -51,7 +51,7 @@ local function part(entry) return entry.key == "set2" and "set2" or PARTS[ns.Cha
 function P.Content()
     local p, out = ns.db.profile, {}
     for _, entry in ipairs(ns.Instances) do
-        if (entry.attune or entry.classSets) and entry.open ~= false and p.show[ns.Chains.Class(entry)] ~= false and E.Enabled(entry) then out[part(entry)] = true end
+        if (entry.attune or entry.classSets or entry.weekly) and entry.open ~= false and p.show[ns.Chains.Class(entry)] ~= false and E.Enabled(entry) then out[part(entry)] = true end
     end
     out.outside = p.where == "outside" or nil
     return out
@@ -87,7 +87,7 @@ function P.Kept()
     if not who or who.custom then return who end
     if p.where ~= who.where or p.order ~= who.order then return end
     for i, show in ipairs(who.show) do if (p.show[i] ~= false) ~= show then return end end
-    for _, entry in ipairs(ns.Instances) do if entry.open ~= false and E.Enabled(entry) ~= on(who, entry) then return end end
+    for _, entry in ipairs(ns.Instances) do if entry.open ~= false and not entry.weekly and E.Enabled(entry) ~= on(who, entry) then return end end
     return who
 end
 
@@ -106,7 +106,7 @@ function P.Choose(id)
     if not who then return end
     p.persona = id
     if not who.custom then
-        p.show, p.where, p.goals, p.order, ns.db.char.pin = { unpack(who.show) }, who.where, {}, who.order, nil
+        p.show, p.where, p.goals, p.order, ns.db.char.pin = { unpack(who.show) }, who.where, { weekly = (p.goals or {}).weekly }, who.order, nil -- the weekly quest goes with any of them
         for _, entry in ipairs(ns.Instances) do
             local want = on(who, entry)
             if want == (entry.optional == true) then p.goals[entry.key] = want end

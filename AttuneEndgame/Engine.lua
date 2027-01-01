@@ -546,11 +546,16 @@ function E.HandedIn(quest)
     E.Refresh("quest turned in")
 end
 
+-- This week's dungeon quest, when it is in the log or handed in. After the weekly reset it is neither.
+local function weekly()
+    for _, week in ipairs(E.Enabled({ key = "weekly", optional = true }) and ns.Weekly or {}) do if A.onQuest(week.quest) or A.questDone(week.quest) then return week.quest end end
+end
+
 E.CELL = 4000 -- yards: about a zone away, the rides to the dungeons are compared again
 -- What decides which dungeon is best next. While it stays the same, nothing is compared again.
 function sign(ask)
     local log, n = ask.log or {}, 0
-    local out = { ns.db.profile.where, tostring(ask.complete), tostring(ask.unlock), log.have or 0, log.max or 0, E.net_key, tostring(ns.db.profile.teleports), tostring(A.bindLocation()), tostring(ask.half),
+    local out = { ns.db.profile.where, tostring(ask.complete), tostring(ask.unlock), log.have or 0, log.max or 0, E.net_key, tostring(ns.db.profile.teleports), tostring(A.bindLocation()), tostring(ask.half), tostring(E.week),
         ask.start[1], math.floor(ask.start[2] / E.CELL), math.floor(ask.start[3] / E.CELL) }
     for k, g in ipairs(ask.goals) do
         out[#out + 1] = g.key
@@ -687,13 +692,15 @@ local function plan(why)
     local known = E.goals
     local shut, trades = E.Shut()
     E.looked = trades
-    if not known or E.data ~= data or E.stale or E.trades ~= trades then
+    local week = weekly()
+    if week ~= E.week then log("weekly dungeon quest: %s", tostring(week)) end
+    if not known or E.week ~= week or E.data ~= data or E.stale or E.trades ~= trades then
         E.zones = E.zones or A.zones()
         E.stale = nil -- first, so an entrance learned meanwhile counts for the next plan
         local shop, bank = market()
         known = ns.Chains.Read({ data = data, lang = lang, faction = faction, class = class, entries = ns.Instances,
-            zones = E.zones, places = ns.Places, shut = shut, earn = char().earn, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = shop, bank = bank, log = log, pause = pause })
-        E.data, E.trades = data, trades
+            zones = E.zones, places = ns.Places, shut = shut, weekly = week, earn = char().earn, entrances = shared().entrances, quests = ns.Quests, handins = shared().handins, market = shop, bank = bank, log = log, pause = pause })
+        E.data, E.trades, E.week = data, trades, week
     end
     E.gold = {} -- which sums this plan finds in the purse
     E.ticks = {}
@@ -989,6 +996,7 @@ end
 
 -- Ticks what is done at the current stop at once. The new plan follows.
 function E.Check()
+    if E.route and weekly() ~= E.week then E.Refresh("weekly") end -- no event tells of the weekly reset
     local stop = E.route and E.route.stops[1]
     if not stop or not E.done then return end
     local ask, done = asker(select(3, A.attune())), nil

@@ -4132,6 +4132,60 @@
     "https://wow-forever.gg/db/quests/99435-the-great-masquerade/",
     "https://metaforge.app/wow-forever/patch-notes?v=2403040-19"
    ]
+  },
+  "0": {
+   "name": "Weekly dungeon quest",
+   "text": "Pix Xizzix in Booty Bay has one quest for dungeons each week. Take it before you enter a dungeon: it asks for an item from three last bosses. Once it is in your log, they are on your route.",
+   "confidence": "high",
+   "check": [],
+   "sources": [
+    "https://www.wowhead.com/forever/quest=96088/in-demand-titan-relics",
+    "https://wowforever.wclbox.com/en/renwu/96088"
+   ]
+  },
+  "96075": {
+   "name": "In Demand - Blackrock Legal Records",
+   "text": "Loot one item each from General Drakkisath in Upper Blackrock Spire, Overlord Wyrmthalak in Lower Blackrock Spire and Emperor Dagran Thaurissan in Blackrock Depths. Hand them in to Pix Xizzix before the weekly reset: an open one leaves your quest log then. Everyone in the group needs the quest before the bosses die.",
+   "visits": 3,
+   "confidence": "high",
+   "check": [],
+   "sources": [
+    "https://www.wowhead.com/forever/quest=96075/in-demand-blackrock-legal-records",
+    "https://db.icy-veins.com/wow-forever/quests/96075"
+   ]
+  },
+  "96076": {
+   "name": "In Demand - Ancient Elven Curiosities",
+   "text": "Loot one item each from Alzzin the Wildshaper in Dire Maul East, Prince Tortheldrin in Dire Maul West and King Gordok in Dire Maul North. Hand them in to Pix Xizzix before the weekly reset: an open one leaves your quest log then. Everyone in the group needs the quest before the bosses die.",
+   "visits": 3,
+   "confidence": "high",
+   "check": [],
+   "sources": [
+    "https://www.wowhead.com/forever/quest=96076/in-demand-ancient-elven-curiosities",
+    "https://wowforever.wclbox.com/en/renwu/96076"
+   ]
+  },
+  "96087": {
+   "name": "In Demand - Plague Records",
+   "text": "Loot one item each from Darkmaster Gandling in Scholomance, and Baron Rivendare and Balnazzar in the two sides of Stratholme. Hand them in to Pix Xizzix before the weekly reset: an open one leaves your quest log then. Everyone in the group needs the quest before the bosses die.",
+   "visits": 3,
+   "confidence": "high",
+   "check": [],
+   "sources": [
+    "https://leprestore.com/guides/world-of-warcraft-forever/wow-forever-in-demand-plague-records/",
+    "https://talentsforever.com/dungeons/quests"
+   ]
+  },
+  "96088": {
+   "name": "In Demand - Titan Relics",
+   "text": "Loot one item each from the Shade of Eranikus in the Sunken Temple, Varrox Bleakhoof in Blackmaw Hold and Nanaya in the Shapers Terrace. Hand them in to Pix Xizzix before the weekly reset: an open one leaves your quest log then. Everyone in the group needs the quest before the bosses die.",
+   "visits": 3,
+   "confidence": "high",
+   "check": [],
+   "sources": [
+    "https://www.wowhead.com/forever/quest=96088/in-demand-titan-relics",
+    "https://wowforever.wclbox.com/en/renwu/96088"
+   ]
   }
  },
  "steps": {
@@ -8164,6 +8218,140 @@
     9123
    ],
    "how": "It costs nothing when you are Exalted"
+  },
+  "Item:272017": {
+   "quests": [
+    96075
+   ],
+   "what": "Kill {General Drakkisath}",
+   "where": "The last room, past {The Beast}",
+   "how": "Loot Nefarion's Remit",
+   "boss": [
+    3069
+   ]
+  },
+  "Item:272018": {
+   "quests": [
+    96075
+   ],
+   "what": "Kill {Overlord Wyrmthalak}",
+   "where": "The last hall",
+   "how": "Loot the Overseer's License",
+   "boss": [
+    275
+   ]
+  },
+  "Item:272019": {
+   "quests": [
+    96075
+   ],
+   "what": "Kill {Emperor Dagran Thaurissan}",
+   "where": "The Imperial Seat, behind {Magmus}",
+   "how": "Loot the Bronzebeard Wedding Contract",
+   "boss": [
+    2790
+   ]
+  },
+  "Item:272020": {
+   "quests": [
+    96076
+   ],
+   "what": "Kill {Alzzin the Wildshaper}",
+   "where": "The last room",
+   "how": "Loot the Felvine Seed. {Old Ironbark} opens the door to him once {Zevrim Thornhoof} is dead",
+   "boss": [
+    346
+   ]
+  },
+  "Item:272021": {
+   "quests": [
+    96076
+   ],
+   "what": "Kill {Prince Tortheldrin}",
+   "where": "The Athenaeum",
+   "how": "Loot the Ancient Memento. {Immol'thar} has to be dead first",
+   "boss": [
+    361
+   ]
+  },
+  "Item:272022": {
+   "quests": [
+    96076
+   ],
+   "what": "Kill {King Gordok}",
+   "where": "The throne room",
+   "how": "Loot the Earthstone Diamond Pinky Ring",
+   "boss": [
+    368
+   ]
+  },
+  "Item:272023": {
+   "quests": [
+    96087
+   ],
+   "what": "Kill {Darkmaster Gandling}",
+   "where": "The Headmaster's Study",
+   "how": "Loot the Headmaster's Records. He appears once the bosses of the six rooms around the study are dead"
+  },
+  "Item:272024": {
+   "quests": [
+    96087
+   ],
+   "what": "Kill {Baron Rivendare}",
+   "where": "The Slaughter House",
+   "how": "Loot the Grain Shipment Orders",
+   "boss": [
+    484
+   ]
+  },
+  "Item:272025": {
+   "quests": [
+    96087
+   ],
+   "what": "Kill {Balnazzar}",
+   "where": "The end of the Scarlet Bastion",
+   "how": "Loot Dathrohan's Correspondence. {Grand Crusader Dathrohan} turns into him",
+   "boss": [
+    478
+   ]
+  },
+  "Item:272026": {
+   "quests": [
+    96088
+   ],
+   "what": "Kill the {Shade of Eranikus}",
+   "where": "The Chamber of the Dreamer",
+   "how": "Loot Ysera's Tear",
+   "boss": [
+    493,
+    2959,
+    3584
+   ]
+  },
+  "Item:272027": {
+   "quests": [
+    96088
+   ],
+   "what": "Kill {Varrox Bleakhoof}",
+   "where": "The last cavern, at the pool below the hole",
+   "how": "Loot the Mark of Xavius",
+   "boss": [
+    3334
+   ]
+  },
+  "Item:272028": {
+   "quests": [
+    96088
+   ],
+   "what": "Kill {Nanaya}",
+   "where": "The Shapers Terrace",
+   "how": "Loot Freya's Sigil. Nanaya is the last boss"
+  },
+  "Pick Up:0": {
+   "quests": [
+    0
+   ],
+   "how": "Your route then names the three bosses it asks for"
   }
  },
  "ways": {
@@ -9134,7 +9322,8 @@
    "Item:13626",
    "Item:13471",
    "Work:5382",
-   "Item:13448"
+   "Item:13448",
+   "Item:272023"
   ],
   "stratlive": [
    "Work:5282",
@@ -9142,6 +9331,7 @@
    "Item:12845",
    "Work:5251",
    "Item:14679",
+   "Item:272025",
    "Item:13250",
    "Pick Up:5262"
   ],
@@ -9153,6 +9343,7 @@
    "Item:13174",
    "Item:13176",
    "Item:15880",
+   "Item:272024",
    "Item:13251",
    "Quest:5125#2",
    "Work:5463",
@@ -9196,6 +9387,7 @@
    "Pick Up:4201",
    "Turn In:4201",
    "Item:277129",
+   "Item:272019",
    "Work:4362",
    "Turn In:4362",
    "Pick Up:4363",
@@ -9232,6 +9424,7 @@
    "Item:12263",
    "Kill:10220",
    "Kill:9568",
+   "Item:272018",
    "Pick Up:5089",
    "Work:4903#3",
    "Turn In:4867"
@@ -9248,14 +9441,17 @@
    "Kill:10429",
    "Pick Up:5160",
    "Pick Up:5047",
-   "Kill:10363"
+   "Kill:10363",
+   "Item:272017"
   ],
   "dmeast": [
    "Item:18261",
    "Item:18426",
+   "Item:272020",
    "Item:18501"
   ],
   "dmnorth": [
+   "Item:272022",
    "Pick Up:7703#1",
    "Quest:5528#1",
    "Pick Up:7703#2",
@@ -9276,6 +9472,7 @@
    "Work:7703#4",
    "Work:7461#5",
    "Work:7703#5",
+   "Item:272021",
    "Work:7481",
    "Work:7482",
    "Turn In:7461"
@@ -9292,6 +9489,7 @@
    "Item:10662",
    "Work:3528",
    "Item:6212#2",
+   "Item:272026",
    "Quest:3373"
   ],
   "blackmaw": [
@@ -9302,7 +9500,8 @@
    "Work:97173",
    "Work:97198",
    "Work:92066",
-   "Work:92065"
+   "Work:92065",
+   "Item:272027"
   ],
   "shaper": [
    "Pick Up:95790",
@@ -9314,7 +9513,8 @@
    "Item:271912",
    "Item:271771",
    "Item:276235",
-   "Item:271894"
+   "Item:271894",
+   "Item:272028"
   ]
  }
 }

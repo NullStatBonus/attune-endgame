@@ -44,12 +44,28 @@ end
 -- The need decides, not the place: a step inside a dungeon is class 1 when an attunement chain has it.
 function C.Class(entry)
     if entry.kind == "key" or entry.kind == "raid" then return 1 end
-    return entry.kind == "dungeon" and 2 or 3
+    return (entry.kind == "dungeon" or entry.weekly) and 2 or 3
+end
+
+-- The weekly dungeon quest in the shape of Attune's rows. quest: this week's, or 0 while it is not known.
+local function weekly(attune, quest, lang, zone)
+    local out, items = {}, {}
+    local function row(id, kind, ref, follows, where) out[#out + 1] = { ID_ATTUNE = attune, ID = id, TYPE = kind, STEP = "", ID_WOWHEAD = ref, FOLLOWS = follows, STAGE = #out + 1, LOCATION = where } end
+    row(1, "Pick Up", quest, "0", zone)
+    for _, week in ipairs(ns.Weekly) do
+        if week.quest == quest then
+            for i, item in ipairs(week.items) do items[i] = 1 + i; row(1 + i, "Item", item[1], "1", C.Word(lang, item[2])) end
+            row(8, "Turn In", quest, table.concat(items, ","), zone)
+            row(9, "End", nil, "8")
+        end
+    end
+    return out
 end
 
 -- o: data, lang, faction, class, entries, zones = { [localized zone name] = uiMapID }, places, entrances = { [instance map] = point },
 --    market = the place of an auction house, for crafted and bought items, bank = the place of a bank, for quest items that were left there,
 --    shut = { [quest] = true } that this character is not offered, earn = { [faction id] = true } to earn on the route,
+--    weekly = this week's dungeon quest, or nil while it is not known
 --    quests = ns.Quests, handins = { [quest] = point } learned from the player's own hand-ins
 -- Returns goals = { { key, entry, steps = { id = step }, order = { step, ... } } } with every step placed.
 function C.Read(o)
@@ -179,12 +195,13 @@ function C.Read(o)
     for _, entry in ipairs(o.entries) do
         for _, ref in ipairs(entry.open == false and entry.only or {}) do closed[ref] = true end
     end
-    local goals = {}
+    local goals, week = {}, "weekly" .. (o.weekly or 0)
+    byAttune[week] = weekly(week, o.weekly or 0, o.lang, zoneName[1434])
     for _, entry in ipairs(o.entries) do
         if o.pause then o.pause() end
         local goal = { key = entry.key, entry = entry, steps = {}, order = {} }
         local offers, last = {}, {} -- the first step of every quest, and [quest] = the id of the step that hands it in
-        for _, attune in ipairs(C.Ids(entry, o.faction, o.class)) do
+        for _, attune in ipairs(entry.weekly and { week } or C.Ids(entry, o.faction, o.class)) do
             -- Attune names the faction of a chain. Never follow the other side's.
             local mine = side[attune] == nil or side[attune] == "Both" or side[attune] == o.faction
             if not mine and o.log then o.log("FAILED: chain %s is for the other faction", attune) end
@@ -352,6 +369,12 @@ function C.Read(o)
         end)
         goal.class = C.Class(entry)
         C.Mark(goal)
+        -- Any dungeon may be one of this week's, so whoever enters them with every quest asks first.
+        if entry.weekly and not o.weekly and goal.order[1] then
+            local all = {}
+            for _, e in ipairs(ns.Runnable) do if e.kind == "dungeon" then all["in:" .. e.key] = true end end
+            goal.feeds = { [week .. "-1"] = all }
+        end
         goals[#goals + 1] = goal
     end
     return goals

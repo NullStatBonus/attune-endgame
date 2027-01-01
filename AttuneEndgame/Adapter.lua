@@ -41,7 +41,8 @@ function A.attuneKeys()
     return { extra and extra ~= "" and name .. " " .. extra or name, realm and name .. "-" .. realm or name, name }
 end
 
-function A.questDone(id) return call("IsQuestFlaggedCompleted", from(C_QuestLog, "IsQuestFlaggedCompleted") or IsQuestFlaggedCompleted, id) end
+-- Quest 0 is the weekly dungeon quest while nobody knows which one it is, see ns.Weekly. The game is never asked for it.
+function A.questDone(id) return id ~= 0 and call("IsQuestFlaggedCompleted", from(C_QuestLog, "IsQuestFlaggedCompleted") or IsQuestFlaggedCompleted, id) end
 function A.knows(spell)
     return (call("IsPlayerSpell", IsPlayerSpell, spell) or call("IsSpellKnown", IsSpellKnown, spell)) == true
 end
@@ -64,7 +65,7 @@ function A.skill(line, book)
     end
     return any and not hidden and 0 or nil
 end
-function A.onQuest(id) return call("IsOnQuest", from(C_QuestLog, "IsOnQuest"), id) end
+function A.onQuest(id) return id ~= 0 and call("IsOnQuest", from(C_QuestLog, "IsOnQuest"), id) end
 -- Everything the quest asks for is done.
 function A.questReady(id)
     return call("ReadyForTurnIn", from(C_QuestLog, "ReadyForTurnIn") or from(C_QuestLog, "IsComplete") or IsQuestComplete, id) == true
@@ -122,7 +123,14 @@ function A.openQuest(id)
     end
     return false
 end
-function A.questName(id) return call("GetQuestInfo", from(C_QuestLog, "GetQuestInfo") or from(C_QuestLog, "GetTitleForQuestID"), id) end
+function A.questName(id)
+    if id == 0 then return ns.L["the weekly dungeon quest"] end
+    return call("GetQuestInfo", from(C_QuestLog, "GetQuestInfo") or from(C_QuestLog, "GetTitleForQuestID"), id)
+end
+-- Only WoW Forever has the weekly dungeon quest.
+if (select(4, GetBuildInfo()) or 0) < 16000 then
+    for _, list in ipairs({ ns.Instances, ns.Runnable }) do for i = #list, 1, -1 do if list[i].weekly then table.remove(list, i) end end end
+end
 function A.itemCount(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id, true) end
 -- Bags only, without the bank.
 function A.inBags(id) return call("GetItemCount", from(C_Item, "GetItemCount") or GetItemCount, id) end

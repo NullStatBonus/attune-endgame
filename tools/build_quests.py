@@ -78,6 +78,10 @@ LINKS.update({i: {**LINKS.get(i, {}), "work": w} for i, w in {
     5342: ["Weldon Barov"], 5344: ["Alexi Barov"], 5803: ["Araj the Summoner"], 5804: ["Araj the Summoner"], 6022: ["Dark Summoner", "Gibbering Ghoul"],
     6582: ["Scryer"], 6583: ["Somnus"], 6584: ["Chronalis"], 6585: ["Axtroz"], 6804: ["Blighted Surge", "Plague Ravager"],
 }.items()})
+# The weekly dungeon quest, which the source lacks. 0 stands for this week's while nobody knows which it is (#157).
+PIX = (1434, 28.5, 75.8, "Pix Xizzix")
+for i in (0, 96075, 96076, 96087, 96088):
+    LINKS[i] = {"level": 60, "inside": True, "take": PIX, "give": PIX}
 CYRUS, THEODORA = (1428, 95.1, 31.6, "Cyrus Therepentous"), (1418, 3.0, 47.8, "Hierophant Theodora Mulvadania")
 for i, take, give in ((4023, CYRUS, CYRUS), (4061, THEODORA, THEODORA), (99435, (*GATE, "Squire Rowe"), (1453, 80.2, 38.3, "Highlord Bolvar Fordragon"))):
     LINKS[i].update(take=take, give=give)
@@ -320,6 +324,8 @@ def main():
             need = re.search(r"must (?:also )?be (Honored|Revered|Exalted) with the (Argent Dawn)", q.get("objectives_text") or "")
             if need:
                 parts.append("rep = { %d, %d }" % (FACTIONS[need[2]], STANDING[need[1]]))
+        if link.get("level"):
+            parts.append("level = %d" % link["level"])
         if q and q.get("start_item") and not q.get("giver") and not row.get("take") and not row.get("drop"):
             sys.exit("%d %s starts from an item. Say in LINKS where it drops." % (i, q.get("name")))
         if row.get("drop"):
@@ -354,7 +360,7 @@ def main():
 --   side        only this faction can take it. level: from this level. rep: { faction id, reputation }, Neutral starts at 0
 --   after       quests that must be handed in before this one is offered. lead: a quest that only points to this one
 --   drop        the quest starts from an item: the creature that drops it, or true when several do. item: that item
---   inside      the work is in a dungeon this addon has no goal for
+--   inside      the work is in a dungeon, and neither its zone nor its place says so
 --   elite       the targets outside are elite. Missing says nothing: the rank may not be known
 --   work        the same, a uiMapID when only the zone is known, or true when no place is known
 -- A part that is missing is not known, except work: then there is nothing to do between taking and handing in.

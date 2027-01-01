@@ -1249,6 +1249,12 @@ function W.Sheet(route, stop)
             end
         end
     end
+    -- This week's quest may be for any dungeon.
+    for _, goal in ipairs(stop.place.instance.kind == "dungeon" and goals or {}) do
+        for _, s in ipairs(goal.entry.weekly and goal.order or {}) do
+            if s.type == "Pick Up" and s.ref == 0 and ns.Chains.Ready(goal, s, E.done) then list(s) end
+        end
+    end
     kit(sheet)
     for _, n in ipairs(sheet.collect) do
         if n.done then sheet.got = sheet.got + 1 elseif not away and (not n.stop or n.stop > stop.number) then sheet.missed = sheet.missed + 1 end

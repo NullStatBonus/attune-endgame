@@ -84,6 +84,16 @@ ct.test("screens", {}, function(ctx)
     plan.stops = stops; ns.UI.window.Close(); ns.UI.Refresh()
     for _, tab in ipairs({ "route", "sheet", "shop", "goals", "done" }) do ns.UI.Open(tab); ctx.advance(0.2); ctx.capture("window-" .. tab) end
     ns.UI.Open("sheet"); ns.UI.pick.buttons[1]:Click(); ctx.advance(0.2); ctx.capture("menu-dungeons"); ns.UI.menu.Close()
+    -- The weekly dungeon quest: not taken yet, then in the log. Classic Era has none.
+    ns.Engine.SetEnabled("weekly", true); ns.Engine.Pin("weekly"); ctx.advance(3); ns.UI.Open("goals"); ctx.advance(0.2)
+    local function down(f) if f.SetVerticalScroll and f:IsVisible() then f:SetVerticalScroll(900) end; for _, c in ipairs({ f:GetChildren() }) do down(c) end end
+    down(ns.UI.window.frame or ns.UI.window); ctx.advance(0.2); ctx.capture("weekly-goals")
+    local named, count = A.questName, A.itemCount
+    A.questName = function(id) return id == 0 and "the weekly dungeon quest" or id == 96075 and "In Demand - Blackrock Legal Records" or named(id) end
+    A.itemCount = function(id) return id > 272000 and id < 272100 and 0 or count(id) end
+    ns.UI.sheet = "in:brd"; ns.UI.Open("sheet"); ctx.advance(0.2); ctx.capture("weekly-sheet"); ns.UI.Open("route"); ctx.advance(0.2); ctx.capture("weekly-ask")
+    local took = A.onQuest; A.onQuest = function(id) return id == 96075 or took(id) end; ns.Engine.Refresh("goals"); ctx.advance(3); ns.UI.window.Refresh(); ctx.advance(0.2); ctx.capture("weekly-taken")
+    A.onQuest, A.questName, A.itemCount = took, named, count; ns.Engine.Pin(nil); ns.Engine.SetEnabled("weekly", false); ctx.advance(3)
     for _, key in ipairs({ "ony", "ubrs", "hyjal" }) do ns.UI.sheet = "in:" .. key; ns.UI.window.Refresh(); ctx.advance(0.1); ctx.capture("window-sheet-" .. key) end
     A.onQuest = function(id) return id == 1001 or id == 1002 end; A.itemCount = function() return 0 end
     ns.Engine.Refresh("test"); ctx.advance(3)
