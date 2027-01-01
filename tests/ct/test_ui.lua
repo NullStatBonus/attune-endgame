@@ -301,6 +301,7 @@ end)
 
 ct.test("the details window tells everything about a step, and says what completes it", { failOnError = true }, function(ctx)
     local ns = stage(ctx)
+    ns.Inside = {} -- as listed below
     local W, U, E = ns.Words, ns.UI, ns.Engine
     ns.Adapter.onQuest = function(id) return id == 4024 end
     ns.Adapter.inBags = function(id) return id == 11231 and 1 or 0 end
