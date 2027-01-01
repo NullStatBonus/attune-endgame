@@ -833,6 +833,7 @@ local function routeRows()
         rows[#rows + 1] = { id = "never", title = dim(L["Finish or drop these yourself. Attune Endgame never drops a quest."]) }
         rows[#rows + 1] = { id = "stops", title = L["Your route"], separator = true }
     end
+    local pieces = not U.demo and ns.Gear.Pieces() or {}
     for i, stop in ipairs(not U.Message() and route.stops or {}) do
         local paint = stop.beyond and dim or i == 1 and gold or tostring
         if stop.beyond and not late then late = true; rows[#rows + 1] = { id = "late", title = L["Beyond your travel limit"], separator = true } end
@@ -841,7 +842,7 @@ local function routeRows()
         if ready then where = yes and green(ready) or amber(ready) end
         local help = not U.demo and W.Help(stop)
         if help then where = L["%s · %s"]:format(amber(help == "group" and L["Needs a group"] or L["Elite: bring help"]), where) end
-        local loot = U.demo and 0 or #ns.Gear.In(stop.place.instance)
+        local loot = #ns.Gear.In(stop.place.instance, pieces)
         if loot > 0 then where = L["%s · %s"]:format(where, amber(loot == 1 and L["1 piece of your gear can drop"] or L["%d pieces of your gear can drop"]:format(loot))) end
         rows[#rows + 1] = { id = "s" .. i, title = paint(L["%d. %s"]:format(i, W.Title(stop))), detail = W.For(stop) and L["%s · %s"]:format(where, W.For(stop)) or where,
             trailing = (i == 1 and L["%s away"] or L["then %s travel"]):format(W.Time(stop.travel)),

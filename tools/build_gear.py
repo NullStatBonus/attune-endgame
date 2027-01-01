@@ -98,8 +98,18 @@ class World:
                     self.boss[b["name"]] = (DUNGEONS[d["slug"]], d["name"])
                 for t in d.get("trash") or []:
                     self.trash.setdefault(t["item_id"], set()).add((DUNGEONS[d["slug"]], d["name"]))
+        # A quest for both factions can follow one that is only for one of them.
+        text = (ROOT / "AttuneEndgame" / "Data" / "Quests.lua").read_text()
+        known = {int(n): (re.search(r'side = "(\w+)"', rest), re.search(r"after = \{([^}]*)\}", rest)) for n, rest in re.findall(r"^    \[(\d+)\] = (.*)$", text, re.M)}
+        def faction(n, seen=()):
+            side, after = known.get(n, (None, None))
+            if side: return side[1]
+            found = {faction(int(a), seen + (n,)) for a in re.findall(r"\d+", after[1] if after else "") if int(a) not in seen}
+            return found.pop() if len(found) == 1 else None
         for q in db("quests"):
             ids = [q] + (q.get("variants") or [])
+            if q.get("side") not in ("Alliance", "Horde"):
+                q["side"] = faction(q.get("id")) or q.get("side")
             self.quests[q["slug"]] = {"ids": [v["id"] for v in ids if v.get("id")], "zone": q.get("zone"), "side": q.get("side"), "classes": q.get("classes") or []}
             for r in ((q.get("rewards") or {}).get("items") or []) + ((q.get("rewards") or {}).get("choice_items") or []):
                 self.rewards.setdefault(r["item_slug"], []).append({"kind": "quest", "link": q["slug"], "text": ""})

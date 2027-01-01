@@ -22,7 +22,11 @@ function G.Choose(what, id) mine()[what] = id; ns.UI.Refresh() end
 
 -- Worn, in the bags or in the bank.
 function G.Have(item) return (A.itemCount(item) or 0) > 0 end
-function G.Named(item) return ns.GearData.items[item] ~= nil end
+function G.Named(item)
+    if ns.GearData.items[item] then return true end
+    for _, about in pairs(ns.GearData.items) do if about.cost and about.cost[1] == item then return true end end
+    return false
+end
 
 -- The quests that give a piece. Each faction can have its own.
 function G.Quests(about) return about.quests and (about.quests[A.faction()] or about.quests) or {} end
@@ -52,10 +56,10 @@ function G.Pieces()
     end
     return out
 end
--- What can still drop in a dungeon.
-function G.In(entry)
+-- What can still drop in a dungeon. pieces: from G.Pieces, for who asks about many dungeons at once.
+function G.In(entry, pieces)
     local out = {}
-    for _, p in ipairs(entry and G.Pieces() or {}) do if p.from == "drop" and p.at == entry.key and not p.have then out[#out + 1] = p end end
+    for _, p in ipairs(entry and (pieces or G.Pieces()) or {}) do if p.from == "drop" and p.at == entry.key and not p.have then out[#out + 1] = p end end
     return out
 end
 
@@ -66,16 +70,21 @@ function G.Reachable(piece) return dungeon(piece.at) ~= nil end
 function G.Run(item, on)
     local own = mine()
     own.runs = own.runs or {}
-    own.runs[item] = on or nil
+    own.runs[item] = on and time() or nil
     ns.Engine.stale = true
     ns.Engine.Refresh("gear")
 end
--- A run in this dungeon is over. Whatever dropped, the runs that were added for it are done.
-function G.Ran(key)
-    for item in pairs(mine().runs or {}) do
+-- A run in this dungeon is over. Whatever dropped, the runs that were added for it are done. One added after seen,
+-- when the player was last inside, is for the next run.
+function G.Ran(key, seen)
+    for item, added in pairs(mine().runs or {}) do
         local about = ns.GearData.items[item]
-        if not about or about.at == key then G.Run(item, false) end
+        if not about or about.at == key and added <= seen then G.Run(item, false) end
     end
+end
+-- The run for a piece that is here now is done, also when the piece is sold later.
+function G.Got()
+    for item in pairs(mine().runs or {}) do if G.Have(item) then mine().runs[item], ns.Engine.stale = nil, true end end
 end
 -- The added runs in the shape of Attune's rows, or nil when there are none.
 function G.Rows(lang)

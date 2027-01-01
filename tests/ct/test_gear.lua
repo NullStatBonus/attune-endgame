@@ -91,6 +91,32 @@ ct.test("gear: nothing adds a run by itself, and an added run ends with the run,
     ctx.eq(ns.Gear.Have(3), false, "nothing dropped, and the route moved on")
     U.Pick("gearon:3"); ctx.advance(3); world.items[3] = 1; ctx.fire("BAG_UPDATE_DELAYED"); ctx.advance(12)
     ctx.ok(not dungeon(ns, "scholo"), "it dropped")
+    world.items[3] = nil; ctx.fire("BAG_UPDATE_DELAYED"); ctx.advance(12)
+    ctx.ok(not dungeon(ns, "scholo"), "sold, and not back on the route")
+    -- Asked for after coming out: that is the next run.
+    U.Pick("gearon:3"); ctx.advance(3)
+    local added = ns.db.char.gear.runs[3]
+    ns.Gear.Ran("scholo", added - 1); ctx.ok(ns.db.char.gear.runs[3], "the run before it does not count")
+    ns.Gear.Ran("brd", added + 1); ctx.ok(ns.db.char.gear.runs[3], "another dungeon does not count")
+    -- The goal goes with its last run, and a pin on it too.
+    E.Pin("gear"); ctx.advance(3); ctx.eq(ns.db.char.pin, "gear")
+    U.Pick("gearoff:3"); ctx.advance(3); ctx.eq(ns.db.char.pin, nil, "nothing left to pin")
+end)
+
+ct.test("gear: a run of one wing ends what was added for that wing, also after a reload", { failOnError = true }, function(ctx)
+    local ns = stage(ctx)
+    local A, E = ns.Adapter, ns.Engine
+    local ran = {}
+    ns.Gear.Ran = function(key, seen) ran[#ran + 1] = key; ctx.ok(seen, "when the player was last inside") end
+    A.instance = function() return 229 end
+    ns.db.char.wing, ns.db.char.picked = "ubrs", "ubrs"
+    E.Tick(); ctx.advance(6)
+    ctx.eq(ns.db.char.run.wing, "ubrs")
+    ns.db.char.run.secs = 1500
+    A.instance = function() end; E.Tick(); ctx.advance(2)
+    E.within = nil -- as after a reload
+    ns.db.char.run.left = ns.Learn.OUT - 1; ctx.advance(12)
+    ctx.eq(table.concat(ran, " "), "ubrs")
 end)
 
 ct.test("gear: the route, the checklist and the tracker name what can drop", { failOnError = true }, function(ctx)

@@ -559,6 +559,7 @@ function sign(ask)
         ask.start[1], math.floor(ask.start[2] / E.CELL), math.floor(ask.start[3] / E.CELL) }
     for k, g in ipairs(ask.goals) do
         out[#out + 1] = g.key
+        if g.entry.gear then for _, s in ipairs(g.order) do out[#out + 1] = tostring(s.ref) end end -- its steps are numbered anew
         for i, s in ipairs(g.order) do if ask.done[s.id] then n = (n * 31 + k * 1000 + i) % 1000003 end end
     end
     out[#out + 1] = n
@@ -715,6 +716,7 @@ local function plan(why)
         if on and (ns.db.profile.show[g.class] ~= false or g.key == char().pin or g.entry.gear) then goals[#goals + 1] = g end
         if g.key == char().pin and (not on or ns.Chains.Complete(g, E.done)) then char().pin = nil end
     end
+    if char().pin == ns.Gear.ENTRY.key and not ns.Gear.Rows(lang) then char().pin = nil end -- its last run is gone, and the goal with it
     -- Attunements come before something only while both are left.
     local first, left = ns.Route.PRIORITIES[ns.db.profile.order] or {}, {}
     for _, g in ipairs(goals) do if #g.order > 0 and not ns.Chains.Complete(g, E.done) then left[g.class == 1] = true end end
@@ -906,12 +908,13 @@ local function watchRun()
         char().slain = nil
         forget(function(_, kept) return kept.inside end)
         ran(over)
-        -- E.within: the wing the player was in. Going in for a moment is no run.
+        -- Going in for a moment is no run.
         local one, more
         for _, e in ipairs(ns.Runnable) do if e.map == over.map then one, more = more == nil and e or nil, true end end
-        local where = E.within or one
-        if where and where.map == over.map and over.secs >= N.RUN[1] then ns.Gear.Ran(where.key) end
+        local key = over.wing or one and one.key
+        if key and over.secs >= N.RUN[1] then ns.Gear.Ran(key, over.seen or over.tick) end
     end
+    if run and A.instance() == run.map then run.seen, run.wing = time(), E.Wing() and E.Wing().key or run.wing end
     local part = run and A.instance() == run.map and char().picked
     -- Another answer before anything is done corrects the first one. After that it is a second part.
     if part and run.part ~= part then run.part = (not run.part or run.bosses == 0 and next(run.done or {}) == nil) and part or "" end
@@ -1179,7 +1182,7 @@ E.events = {
         for _, e in ipairs(ns.Runnable) do named = named or e.pass and e.pass.item == item end
         if named then ns.UI.Refresh() end
     end,
-    BAG_UPDATE_DELAYED = function() E.Soon(); E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
+    BAG_UPDATE_DELAYED = function() ns.Gear.Got(); E.Soon(); E.Refresh("bags") end, UPDATE_FACTION = function() E.Refresh("reputation") end,
 }
 -- Every way to talk to someone.
 for _, event in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW" }) do
