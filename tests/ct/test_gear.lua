@@ -35,6 +35,8 @@ local function dungeon(ns, key) for i, s in ipairs(ns.Engine.route.stops) do if 
 ct.test("gear: the shipped lists are for WoW Forever only", { failOnError = true }, function(ctx)
     local forever = (select(4, GetBuildInfo()) or 0) >= 16000
     ctx.eq(ctx.ns.GearData.lists.HUNTER ~= nil, forever)
+    -- Leather with a mail twin: the same stats with half the armor.
+    for _, leather in ipairs({ 271955, 272105 }) do ctx.eq(ctx.ns.GearData.items[leather], nil, "the mail twin of " .. leather .. " is better") end
     for _, e in pairs(ctx.ns.GearData.lists) do
         for _, build in ipairs(e.order) do
             ctx.ok(ctx.ns.Words.BUILD[build], build)

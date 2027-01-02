@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.41.1
+
+- **The Gear tab prefers mail.** Armor and mana now count when pieces are compared, so leather is listed only where its other stats are clearly better.
+
 ## 0.41.0
 
 - **Gear** is a new tab in the route window, for Hunters on WoW Forever so far. It lists the best pieces you can get before raids, which ones you have, and where the others come from. Choose how you fight, and whether you want what is easier to get or the best there is. Open it with `/aeg gear`.

@@ -58,9 +58,10 @@ def candidates():
 # What a point is worth, in attack power. A Hunter gets 2 ranged and 1 melee attack power from a point of Agility, and 1% critical
 # strike from 53 points. 10 points of Hit or Crit are 1%. 1 damage a second is 14 attack power.
 AGI, STR, INT, STA, HIT, CRIT, AP, RANGED_AP = 3, 4, 5, 7, 31, 32, 38, 39
-RANGED = {AGI: 2.5, INT: 0.1, STA: 0.1, HIT: 2.8, CRIT: 2.6, AP: 1, RANGED_AP: 1}
+RANGED = {AGI: 2.5, INT: 0.3, STA: 0.1, HIT: 2.8, CRIT: 2.6, AP: 1, RANGED_AP: 1}
 MELEE = {AGI: 1.5, STR: 1, STA: 0.1, HIT: 2.8, CRIT: 2.6, AP: 1}
 CAP = 80 # points of Hit: every blow lands on an enemy of level 62, and more is worth little
+ARMORED = 0.05 # a point of armor: mail has about twice that of leather, so leather has to be clearly better
 BUILDS = {"ranged": (RANGED, {"Ranged": 14}), "two": (MELEE, {"Weapon": 14, "Ranged": 2}), "dual": (MELEE, {"Weapon": 14, "Off": 7, "Ranged": 2})}
 SLOTS = ["Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger", "Finger", "Trinket", "Trinket", "Weapon", "Off", "Ranged"]
 SLOT = {"finger": "Finger", "main-hand": "Weapon", "two-hand": "Weapon", "one-hand": "Weapon", "off-hand": "Off", "ranged": "Ranged", "back": "Back", "neck": "Neck", "trinket": "Trinket", **{s: s.capitalize() for s in ARMOR}}
@@ -210,6 +211,7 @@ def total(outfit, build):
     weights, dps = BUILDS[build]
     points, value, sets = {}, 0.0, {}
     for slot, i in outfit:
+        value += (i.get("armor") or 0) * ARMORED
         for s in i["stats"] or []:
             points[s["stat"]] = points.get(s["stat"], 0) + s["value"]
         if slot in dps and i.get("damage"):
